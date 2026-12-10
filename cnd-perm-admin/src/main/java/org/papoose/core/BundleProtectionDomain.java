@@ -37,16 +37,16 @@ public class BundleProtectionDomain extends ProtectionDomain implements Permissi
 
     public void added(ConditionalPermissionInfo info)
     {
-        //Todo: change body of implemented methods use File | Settings | File Templates.
+        // TODO: Implement this method.
     }
 
     public void replaced(ConditionalPermissionInfo info)
     {
-        //Todo: change body of implemented methods use File | Settings | File Templates.
+        // TODO: Implement this method.
     }
 
     public void removed(ConditionalPermissionInfo info)
     {
-        //Todo: change body of implemented methods use File | Settings | File Templates.
+        // TODO: Implement this method.
     }
 }

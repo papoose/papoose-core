@@ -14,16 +14,16 @@ class AdminPermissionCollection extends PermissionCollection
 {
     public void add(Permission permission)
     {
-        //Todo: change body of implemented methods use File | Settings | File Templates.
+        // TODO: Implement this method.
     }
 
     public boolean implies(Permission permission)
     {
-        return false;  //Todo: change body of implemented methods use File | Settings | File Templates.
+        return false;  // TODO: Implement this method.
     }
 
     public Enumeration<Permission> elements()
     {
-        return null;  //Todo: change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 }

@@ -61,7 +61,7 @@ public class BundleGeneration extends Generation
 
     public URL getResource(String name)
     {
-        return null;  //Todo change body of created methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public ReadWriteLock getLock()
@@ -71,22 +71,22 @@ public class BundleGeneration extends Generation
 
     public Enumeration<URL> getResources(String name)
     {
-        return null;  //Todo change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public Class<?> loadClass(String name)
     {
-        return null;  //Todo change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public boolean hasPermission(Object object)
     {
-        return true;  //Todo change body of implemented methods use File | Settings | File Templates.
+        return true;  // TODO: Implement this method.
     }
 
     public void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException
     {
-        //Todo change body of implemented methods use File | Settings | File Templates.
+        // TODO: Implement this method.
     }
 
     @Override

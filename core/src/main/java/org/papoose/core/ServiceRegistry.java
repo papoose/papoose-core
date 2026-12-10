@@ -672,7 +672,7 @@ class ServiceRegistry
     {
         synchronized (lock)
         {
-            //Todo: change body of created methods use File | Settings | File Templates.
+            // TODO: Implement this method.
         }
     }
 
@@ -680,7 +680,7 @@ class ServiceRegistry
     {
         synchronized (lock)
         {
-            //Todo: change body of created methods use File | Settings | File Templates.
+            // TODO: Implement this method.
         }
     }
 

@@ -276,7 +276,7 @@ public class BundleController implements Bundle
             Papoose framework = getFramework();
             BundleGeneration bundleGeneration = (BundleGeneration) getCurrentGeneration();
 
-            //Todo change body of implemented methods use File | Settings | File Templates.
+            // TODO: Complete this method.
         }
         finally
         {
@@ -308,7 +308,7 @@ public class BundleController implements Bundle
             Papoose framework = getFramework();
             BundleGeneration bundleGeneration = (BundleGeneration) getCurrentGeneration();
 
-            //Todo change body of implemented methods use File | Settings | File Templates.
+            // TODO: Complete this method.
         }
         finally
         {
@@ -386,7 +386,7 @@ public class BundleController implements Bundle
     {
         if (getState() == UNINSTALLED) throw new IllegalStateException("This bundle is uninstalled");
 
-        return new ServiceReference[0];  //Todo change body of implemented methods use File | Settings | File Templates.
+        return new ServiceReference[0];  // TODO: Implement this method.
     }
 
     /**
@@ -396,7 +396,7 @@ public class BundleController implements Bundle
     {
         if (getState() == UNINSTALLED) throw new IllegalStateException("This bundle is uninstalled");
 
-        return new ServiceReference[0];  //Todo change body of implemented methods use File | Settings | File Templates.
+        return new ServiceReference[0];  // TODO: Implement this method.
     }
 
     /**
@@ -807,7 +807,7 @@ public class BundleController implements Bundle
 
         try
         {
-            return null;  //Todo change body of implemented methods use File | Settings | File Templates.
+            return null;  // TODO: Implement this method.
         }
         finally
         {

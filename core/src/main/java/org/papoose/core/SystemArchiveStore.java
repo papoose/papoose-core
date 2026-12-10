@@ -143,12 +143,12 @@ class SystemArchiveStore implements ArchiveStore
 
     public List<NativeCodeDescription> getBundleNativeCodeList()
     {
-        return null;  //To change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public List<String> getBundleRequiredExecutionEnvironment()
     {
-        return null;  //To change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public List<ExportDescription> getExportDescriptions()
@@ -173,7 +173,7 @@ class SystemArchiveStore implements ArchiveStore
 
     public FragmentDescription getFragmentDescription()
     {
-        return null;  //To change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public ResourceLocation registerClassPathElement(String classPathElement) throws BundleException
@@ -183,12 +183,12 @@ class SystemArchiveStore implements ArchiveStore
 
     public LazyActivationDescription getLazyActivationDescription()
     {
-        return null;  //Todo: change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public boolean isLazyActivationPolicy()
     {
-        return false;  //Todo: change body of implemented methods use File | Settings | File Templates.
+        return false;  // TODO: Implement this method.
     }
 
     public String loadLibrary(String libname)
@@ -208,32 +208,32 @@ class SystemArchiveStore implements ArchiveStore
 
     public InputStream getInputStreamForCodeSource() throws IOException
     {
-        return null;  //To change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public InputStream getInputStreamForEntry(String path) throws IOException
     {
-        return null;  //To change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public InputStream getInputStreamForResource(int location, String path) throws IOException
     {
-        return null;  //To change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public Certificate[] getCertificates()
     {
-        return new Certificate[0];  //Todo: change body of implemented methods use File | Settings | File Templates.
+        return new Certificate[0];  // TODO: Implement this method.
     }
 
     public boolean isSingleton()
     {
-        return false;  //Todo: change body of implemented methods use File | Settings | File Templates.
+        return false;  // TODO: Implement this method.
     }
 
     public void assignNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException
     {
-        //To change body of implemented methods use File | Settings | File Templates.
+        // TODO: Implement this method.
     }
 
     public void close()

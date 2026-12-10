@@ -183,7 +183,7 @@ public final class AdminPermission extends BasicPermission
 
     private static Object obtainSigner(BundleController bundleController)
     {
-        return new Object();  //Todo: change body of created methods use File | Settings | File Templates.
+        return new Object();  // TODO: Implement this method.
     }
 
     private static short convertActions(String actions)

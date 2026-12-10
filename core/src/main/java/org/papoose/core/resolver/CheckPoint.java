@@ -232,7 +232,7 @@ public class CheckPoint
     {
         CheckPoint checkPoint = new CheckPoint(this);
 
-        return checkPoint;  //Todo: change body of created methods use File | Settings | File Templates.
+        return checkPoint;  // TODO: Implement this method.
     }
 
     // add a wire to the bundle being resolved
@@ -310,21 +310,21 @@ public class CheckPoint
     {
         CheckPoint checkPoint = new CheckPoint(this);
 
-        return checkPoint;  //Todo: change body of created methods use File | Settings | File Templates.
+        return checkPoint;  // TODO: Implement this method.
     }
 
     public CheckPoint newCheckPoint(UnBound unBound, FragmentGeneration fragmentGeneration) throws IncompatibleException
     {
         CheckPoint checkPoint = new CheckPoint(this);
 
-        return checkPoint;  //Todo: change body of created methods use File | Settings | File Templates.
+        return checkPoint;  // TODO: Implement this method.
     }
 
     public CheckPoint newCheckPoint(BoundHost bound, FragmentGeneration fragmentGeneration) throws IncompatibleException
     {
         CheckPoint checkPoint = new CheckPoint(this);
 
-        return checkPoint;  //Todo: change body of created methods use File | Settings | File Templates.
+        return checkPoint;  // TODO: Implement this method.
     }
 
     private void checkSingltonViolation(BundleGeneration bundleGeneration) throws IncompatibleException

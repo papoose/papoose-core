@@ -100,17 +100,17 @@ public class ConditionalPermissionAdminImpl implements ConditionalPermissionAdmi
 
     public ConditionalPermissionUpdate newConditionalPermissionUpdate()
     {
-        return null;  //Todo change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public ConditionalPermissionInfo newConditionalPermissionInfo(String name, ConditionInfo[] conditions, PermissionInfo[] permissions, String access)
     {
-        return null;  //Todo change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public ConditionalPermissionInfo newConditionalPermissionInfo(String encodedConditionalPermissionInfo)
     {
-        return null;  //Todo change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public void bundleChanged(BundleEvent event)
@@ -137,12 +137,12 @@ public class ConditionalPermissionAdminImpl implements ConditionalPermissionAdmi
 
         }
 
-        //Todo: change body of implemented methods use File | Settings | File Templates.
+        // TODO: Complete this method.
     }
 
     public ProtectionDomain assignProtectionDomain(BundleGeneration bundle, CodeSource codesource, PermissionCollection permissions)
     {
-        return null;  //Todo: change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     private class ConditionalPermissionInfoImpl implements ConditionalPermissionInfo
@@ -206,12 +206,12 @@ public class ConditionalPermissionAdminImpl implements ConditionalPermissionAdmi
 
         public String getAccessDecision()
         {
-            return null;  //Todo change body of implemented methods use File | Settings | File Templates.
+            return null;  // TODO: Implement this method.
         }
 
         public String getEncoded()
         {
-            return null;  //Todo change body of implemented methods use File | Settings | File Templates.
+            return null;  // TODO: Implement this method.
         }
     }
 

@@ -27,7 +27,7 @@ public class FragmentGeneration extends Generation
 
     public void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException
     {
-        //To change body of implemented methods use File | Settings | File Templates.
+        // TODO: Implement this method.
     }
 
     public BundleGeneration getHost()
@@ -42,21 +42,21 @@ public class FragmentGeneration extends Generation
 
     public URL getResource(String name)
     {
-        return null;  //To change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public Enumeration<URL> getResources(String name)
     {
-        return null;  //To change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public Class<?> loadClass(String name)
     {
-        return null;  //To change body of implemented methods use File | Settings | File Templates.
+        return null;  // TODO: Implement this method.
     }
 
     public boolean hasPermission(Object object)
     {
-        return false;  //To change body of implemented methods use File | Settings | File Templates.
+        return false;  // TODO: Implement this method.
     }
 }
