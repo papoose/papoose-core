@@ -20,17 +20,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+
+import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import static org.ops4j.pax.exam.CoreOptions.mavenBundle;
-import static org.ops4j.pax.exam.CoreOptions.options;
-import static org.ops4j.pax.exam.CoreOptions.papoose;
-import static org.ops4j.pax.exam.CoreOptions.provision;
-import org.ops4j.pax.exam.Inject;
-import org.ops4j.pax.exam.Option;
-import static org.ops4j.pax.exam.container.def.PaxRunnerOptions.compendiumProfile;
-import org.ops4j.pax.exam.junit.Configuration;
-import org.ops4j.pax.exam.junit.JUnit4TestRunner;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceReference;
@@ -39,35 +31,21 @@ import org.osgi.framework.ServiceReference;
 /**
  * @version $Revision: $ $Date: $
  */
-@RunWith(JUnit4TestRunner.class)
-public class FrameworkTest
+public class FrameworkTest extends BaseTest
 {
-    @Inject
-    protected BundleContext context = null;
+    protected BundleContext context;
 
-    @Configuration
-    public static Option[] configure()
+    @Before
+    public void provision() throws Exception
     {
-        return options(
-                // equinox(),
-                // felix(),
-                papoose(),
-                compendiumProfile(),
-                // org.ops4j.pax.exam.container.def.PaxRunnerOptions.vmOption("-Xmx1024M -Xrunjdwp:transport=dt_socket,server=y,suspend=y,address=5005"),
-                // this is necessary to let junit runner not timeout the remote process before attaching debugger
-                // setting timeout to 0 means wait as long as the remote service comes available.
-                // starting with version 0.5.0 of PAX Exam this is no longer required as by default the framework tests
-                // will not be triggered till the framework is not started
-                // waitForFrameworkStartupFor(Constants.WAIT_5_MINUTES),
+        framework.start();
+        context = framework.getBundleContext();
 
-                provision(
-                        mavenBundle().groupId("org.papoose.test.bundles").artifactId("test-share").version("1.1.0"),
-                        mavenBundle().groupId("org.papoose.core.tck.bundles").artifactId("service-a").version("1.0.0"),
-                        mavenBundle().groupId("org.papoose.core.tck.bundles").artifactId("service-b").version("2.0.0"),
-                        mavenBundle().groupId("org.papoose.core.tck.bundles").artifactId("service-consumer").version("1.0.0"),
-                        mavenBundle().groupId("org.papoose.test.bundles").artifactId("test-bundle").version("1.1.0").noStart()
-                )
-        );
+        context.installBundle("mvn:org.papoose.test.bundles/test-share/1.1.0").start();
+        context.installBundle("mvn:org.papoose.core.tck.bundles/service-a/1.0.0").start();
+        context.installBundle("mvn:org.papoose.core.tck.bundles/service-b/2.0.0").start();
+        context.installBundle("mvn:org.papoose.core.tck.bundles/service-consumer/1.0.0").start();
+        context.installBundle("mvn:org.papoose.test.bundles/test-bundle/1.1.0");
     }
 
     @Test
