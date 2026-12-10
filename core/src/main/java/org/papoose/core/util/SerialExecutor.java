@@ -11,8 +11,8 @@ import java.util.logging.Logger;
 
 /**
  * A handy wrapper class that conveniently queues runnables for execution.
- * <p/>
- * Use this class when you need to have multiple queues feeding a single
+ *
+ * <p>Use this class when you need to have multiple queues feeding a single
  * thread pool.
  */
 public class SerialExecutor implements Executor
@@ -40,7 +40,7 @@ public class SerialExecutor implements Executor
     /**
      * Executes the given command at some time in the future.  The command
      * may execute in a new thread, in a pooled thread, or in the calling
-     * thread, at the discretion of the <tt>Executor</tt> that this class was
+     * thread, at the discretion of the {@code Executor} that this class was
      * constructed with.
      *
      * @param runnable the runnable task

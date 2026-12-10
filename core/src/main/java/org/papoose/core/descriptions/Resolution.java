@@ -4,9 +4,16 @@
 package org.papoose.core.descriptions;
 
 /**
- *
+ * The resolution of a package import or a required bundle.
  */
 public enum Resolution
 {
-    MANDATORY, OPTIONAL
+    /**
+     * The dependency is mandatory.
+     */
+    MANDATORY,
+    /**
+     * The dependency is optional.
+     */
+    OPTIONAL
 }

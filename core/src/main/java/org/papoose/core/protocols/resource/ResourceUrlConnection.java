@@ -12,7 +12,8 @@ import org.papoose.core.BundleManager;
 
 
 /**
- *
+ * A URL connection that reads a resource of one generation of a bundle.
+ * The path of the URL, without the first character, is the path of the resource.
  */
 public class ResourceUrlConnection extends URLConnection
 {
@@ -22,6 +23,15 @@ public class ResourceUrlConnection extends URLConnection
     private final int location;
     private InputStream inputStream;
 
+    /**
+     * Creates a connection to a resource of one generation of a bundle.
+     *
+     * @param url the URL that this connection opens
+     * @param bundleManager the bundle manager that supplies the input stream
+     * @param bundleId the ID of the bundle
+     * @param generation the generation of the bundle
+     * @param location the location value that the bundle manager passes to the archive store
+     */
     public ResourceUrlConnection(URL url, BundleManager bundleManager, long bundleId, int generation, int location)
     {
         super(url);

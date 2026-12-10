@@ -9,8 +9,8 @@ import org.osgi.service.packageadmin.RequiredBundle;
 
 /**
  * {@inheritDoc}
- * <p/>
- * Developer's notes: This class' thread safety is protected by an internal
+ *
+ * <p>Developer's notes: This class' thread safety is protected by an internal
  * monitor instead of "this" so that bundles that obtain an instance of this
  * class cannot inadvertently, or maliciously, lock this object and hence lock
  * the framework.
@@ -23,6 +23,14 @@ public class RequiredBundleImpl implements RequiredBundle
     private Bundle bundle;
     private Bundle[] requiringBundles;
 
+    /**
+     * Creates a description of a required bundle.
+     *
+     * @param symbolicName     the symbolic name of the bundle
+     * @param version          the version of the bundle
+     * @param bundle           the bundle
+     * @param requiringBundles the bundles that require the bundle
+     */
     public RequiredBundleImpl(String symbolicName, Version version, Bundle bundle, Bundle[] requiringBundles)
     {
         assert symbolicName != null;

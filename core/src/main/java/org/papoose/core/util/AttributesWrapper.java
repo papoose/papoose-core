@@ -10,6 +10,11 @@ import java.util.jar.Attributes;
  */
 public class AttributesWrapper extends Attributes
 {
+    /**
+     * Creates a wrapper that holds a copy of the given attributes.
+     *
+     * @param attributes the attributes to copy
+     */
     public AttributesWrapper(Attributes attributes)
     {
         super(attributes);

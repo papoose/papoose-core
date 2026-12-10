@@ -12,8 +12,8 @@ import org.papoose.core.descriptions.ExportDescription;
  * the proper order.  This wrapper assumes that <code>BundleImpl</code>
  * classes initially sort by their resolution status, i.e. resolved bundles
  * appear before un-resolved bundles.
- * <p/>
- * TODO: So why don't we include status in compareTo()?
+ *
+ * <p>TODO: So why don't we include status in compareTo()?
  */
 public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWrapper>
 {
@@ -21,6 +21,14 @@ public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWra
     private final Candidate candidate;
     private final Version version;
 
+    /**
+     * Creates a wrapper for an export description of a candidate.
+     * The constructor reads the version from the "version" parameter of the
+     * export description.
+     *
+     * @param exportDescription the export description to wrap
+     * @param candidate the candidate that supplies the export description
+     */
     public ExportDescriptionWrapper(ExportDescription exportDescription, Candidate candidate)
     {
         this.exportDescription = exportDescription;
@@ -30,11 +38,21 @@ public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWra
         assert version != null;
     }
 
+    /**
+     * Returns the wrapped export description.
+     *
+     * @return the wrapped export description
+     */
     public ExportDescription getExportDescription()
     {
         return exportDescription;
     }
 
+    /**
+     * Returns the candidate that supplies the export description.
+     *
+     * @return the candidate that supplies the export description
+     */
     public Candidate getCandidate()
     {
         return candidate;

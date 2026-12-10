@@ -12,7 +12,7 @@ import org.papoose.core.BundleManager;
 
 
 /**
- *
+ * A URL connection that reads the code source of one generation of a bundle.
  */
 public class CodesourceUrlConnection extends URLConnection
 {
@@ -21,6 +21,14 @@ public class CodesourceUrlConnection extends URLConnection
     private final int generation;
     private InputStream inputStream;
 
+    /**
+     * Creates a connection to the code source of one generation of a bundle.
+     *
+     * @param url the URL that this connection opens
+     * @param bundleManager the bundle manager that supplies the input stream
+     * @param bundleId the ID of the bundle
+     * @param generation the generation of the bundle
+     */
     public CodesourceUrlConnection(URL url, BundleManager bundleManager, long bundleId, int generation)
     {
         super(url);

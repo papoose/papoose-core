@@ -19,7 +19,7 @@ import org.osgi.framework.InvalidSyntaxException;
  * Indicates the caller's authority to perform specific privileged
  * administrative operations on or to get sensitive information about a bundle.
  * The actions for this permission are:
- * <p/>
+ *
  * <pre>
  *  Action               Methods
  *  class                Bundle.loadClass
@@ -47,11 +47,10 @@ import org.osgi.framework.InvalidSyntaxException;
  *  startlevel           StartLevel.setStartLevel
  *                       StartLevel.setInitialBundleStartLevel
  * </pre>
- * <p/>
- * <p/>
- * The special action "*" will represent all actions.
- * <p/>
- * The name of this permission is a filter expression. The filter gives access
+ *
+ * <p>The special action "*" will represent all actions.
+ *
+ * <p>The name of this permission is a filter expression. The filter gives access
  * to the following parameters:
  * <ul>
  * <li>signer - A Distinguished Name chain used to sign a bundle. Wildcards in
@@ -65,14 +64,49 @@ import org.osgi.framework.InvalidSyntaxException;
  */
 public final class AdminPermission extends BasicPermission
 {
+    /** The {@code class} action. It covers {@code Bundle.loadClass}. */
     public final static String CLASS = "class";
+    /**
+     * The {@code execute} action. It covers {@code Bundle.start},
+     * {@code Bundle.stop} and {@code StartLevel.setBundleStartLevel}.
+     */
     public final static String EXECUTE = "execute";
+    /**
+     * The {@code extensionLifecycle} action. It covers install, update and
+     * uninstall of extension bundles.
+     */
     public final static String EXTENSIONLIFECYCLE = "extensionLifecycle";
+    /**
+     * The {@code lifecycle} action. It covers
+     * {@code BundleContext.installBundle}, {@code Bundle.update} and
+     * {@code Bundle.uninstall}.
+     */
     public final static String LIFECYCLE = "lifecycle";
+    /**
+     * The {@code listener} action. It covers the addition and removal of a
+     * {@code SynchronousBundleListener}.
+     */
     public final static String LISTENER = "listener";
+    /**
+     * The {@code metadata} action. It covers {@code Bundle.getHeaders} and
+     * {@code Bundle.getLocation}.
+     */
     public final static String METADATA = "metadata";
+    /**
+     * The {@code resolve} action. It covers
+     * {@code PackageAdmin.refreshPackages} and
+     * {@code PackageAdmin.resolveBundles}.
+     */
     public final static String RESOLVE = "resolve";
+    /**
+     * The {@code resource} action. It covers the resource and entry methods
+     * of {@code Bundle}.
+     */
     public final static String RESOURCE = "resource";
+    /**
+     * The {@code startlevel} action. It covers {@code StartLevel.setStartLevel}
+     * and {@code StartLevel.setInitialBundleStartLevel}.
+     */
     public final static String STARTLEVEL = "startlevel";
 
     private final static int CLASS_BIT = 0x01;
@@ -86,9 +120,19 @@ public final class AdminPermission extends BasicPermission
     private final static int STARTLEVEL_BIT = 0x18;
     private final static int ALL_BIT = 0x1F;
 
+    /** The bit mask of the actions that this permission grants. */
     private final short actions;
+
+    /**
+     * The object that this permission matches against. The filter constructor
+     * stores the filter that the name gives. The bundle constructor stores a
+     * dictionary of the bundle's signer, id, location and name.
+     */
     private final Object target;
 
+    /**
+     * Creates a permission with the filter {@code (id=*)} and all actions.
+     */
     public AdminPermission()
     {
         this("(id=*)", "*");
@@ -96,23 +140,22 @@ public final class AdminPermission extends BasicPermission
 
     /**
      * Create a new AdminPermission.
-     * <p/>
-     * This constructor must only be used to create a permission that is going
+     *
+     * <p>This constructor must only be used to create a permission that is going
      * to be checked.
-     * <p/>
-     * Examples:
-     * <p/>
+     *
+     * <p>Examples:
+     *
      * <pre>
      * (signer=\*,o=ACME,c=US)
      * (&amp;(signer=\*,o=ACME,c=US)(name=com.acme.*)(location=http://www.acme.com/bundles/*))
      * (id&gt;=1)
      * </pre>
-     * <p/>
-     * <p/>
-     * When a signer key is used within the filter expression the signer value
+     *
+     * <p>When a signer key is used within the filter expression the signer value
      * must escape the special filter chars ('*', '(', ')').
-     * <p/>
-     * Null arguments are equivalent to "*".
+     *
+     * <p>Null arguments are equivalent to "*".
      *
      * @param filter  A filter expression that can use signer, location, id, and
      *                name keys. A value of &quot;*&quot; or <code>null</code> matches
@@ -275,9 +318,8 @@ public final class AdminPermission extends BasicPermission
     /**
      * Returns the canonical string representation of the
      * <code>AdminPermission</code> actions.
-     * <p/>
-     * <p/>
-     * Always returns present <code>AdminPermission</code> actions in the
+     *
+     * <p>Always returns present <code>AdminPermission</code> actions in the
      * following order: <code>class</code>, <code>execute</code>,
      * <code>extensionLifecycle</code>, <code>lifecycle</code>,
      * <code>listener</code>, <code>metadata</code>, <code>resolve</code>,
@@ -343,9 +385,8 @@ public final class AdminPermission extends BasicPermission
      * Determines if the specified permission is implied by this object. This
      * method throws an exception if the specified permission was not
      * constructed with a bundle.
-     * <p/>
-     * <p/>
-     * This method returns <code>true</code> if the specified permission is an
+     *
+     * <p>This method returns <code>true</code> if the specified permission is an
      * AdminPermission AND
      * <ul>
      * <li>this object's filter matches the specified permission's bundle ID,
@@ -355,8 +396,8 @@ public final class AdminPermission extends BasicPermission
      * </ul>
      * AND this object's actions include all of the specified permission's
      * actions.
-     * <p/>
-     * Special case: if the specified permission was constructed with "*"
+     *
+     * <p>Special case: if the specified permission was constructed with "*"
      * filter, then this method returns <code>true</code> if this object's
      * filter is "*" and this object's actions include all of the specified
      * permission's actions

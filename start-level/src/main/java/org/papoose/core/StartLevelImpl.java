@@ -21,7 +21,10 @@ import org.papoose.core.spi.StartManager;
 import org.papoose.core.util.SerialExecutor;
 
 /**
+ * Implements the OSGi start level service.
  *
+ * <p>This class also implements the start manager of the framework and a
+ * synchronous bundle listener.
  */
 public class StartLevelImpl implements StartManager, StartLevel, SynchronousBundleListener
 {
@@ -35,6 +38,18 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
     private volatile int startLevel = 0;
     private volatile int initialBundleStartLevel = 1;
 
+    /**
+     * Starts the service for a framework.
+     *
+     * <p>This method saves the start manager of the framework. Then it sets
+     * this object as the start manager. If the system bundle context has a
+     * {@link StartLevelStore} service, this method uses that service as the
+     * store. Otherwise it uses a new {@link DefaultStartLevelStore}. This
+     * method starts the store, adds this object as a bundle listener, and
+     * registers this object as a {@link StartLevel} service.
+     *
+     * @param framework the framework that the service belongs to
+     */
     public void start(Papoose framework)
     {
         this.framework = framework;
@@ -63,6 +78,13 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         this.serviceRegistration = systemBundleContext.registerService(StartLevel.class.getName(), this, null);
     }
 
+    /**
+     * Stops the service.
+     *
+     * <p>This method unregisters the service, removes this object as a bundle
+     * listener, and stops the store. It sets the start manager of the
+     * framework back to the start manager that {@link #start(Papoose)} saved.
+     */
     public void stop()
     {
         serviceRegistration.unregister();

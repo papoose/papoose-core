@@ -12,7 +12,8 @@ import org.papoose.core.BundleManager;
 
 
 /**
- *
+ * A URL connection that reads an entry of one generation of a bundle.
+ * The path of the URL, without the first character, is the path of the entry.
  */
 public class EntryUrlConnection extends URLConnection
 {
@@ -21,6 +22,14 @@ public class EntryUrlConnection extends URLConnection
     private final int generation;
     private InputStream inputStream;
 
+    /**
+     * Creates a connection to an entry of one generation of a bundle.
+     *
+     * @param url the URL that this connection opens
+     * @param bundleManager the bundle manager that supplies the input stream
+     * @param bundleId the ID of the bundle
+     * @param generation the generation of the bundle
+     */
     public EntryUrlConnection(URL url, BundleManager bundleManager, long bundleId, int generation)
     {
         super(url);

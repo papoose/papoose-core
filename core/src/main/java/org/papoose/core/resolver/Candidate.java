@@ -24,6 +24,11 @@ public class Candidate
      */
     private final Generation generation;
 
+    /**
+     * Creates a candidate for a generation.
+     *
+     * @param generation the generation that identifies this candidate
+     */
     public Candidate(Generation generation)
     {
         assert generation != null;

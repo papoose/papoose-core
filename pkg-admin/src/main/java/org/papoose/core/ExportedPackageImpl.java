@@ -10,8 +10,8 @@ import org.osgi.service.packageadmin.ExportedPackage;
 
 /**
  * {@inheritDoc}
- * <p/>
- * Developer's notes: This class' thread safety is protected by an internal
+ *
+ * <p>Developer's notes: This class' thread safety is protected by an internal
  * monitor instead of "this" so that bundles that obtain an instance of this
  * class cannot inadvertently, or maliciously, lock this object and hence lock
  * the framework.
@@ -26,10 +26,15 @@ public class ExportedPackageImpl implements ExportedPackage, Comparable<Exported
 
     /**
      * {@inheritDoc}
-     * <p/>
-     * Developer's notes: The spec states that the version can be null.
+     *
+     * <p>Developer's notes: The spec states that the version can be null.
      * However, I just don't see how this can happen since there's always a
      * default value which I proceed to set when the bundle is loaded.
+     *
+     * @param name             the name of the package
+     * @param version          the version of the package
+     * @param exportingBundle  the bundle that exports the package
+     * @param importingBundles the bundles that import the package
      */
     public ExportedPackageImpl(String name, Version version, Bundle exportingBundle, Bundle[] importingBundles)
     {

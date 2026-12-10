@@ -49,7 +49,10 @@ import org.papoose.core.util.SecurityUtils;
 
 
 /**
- *
+ * Manages the installed bundles of a framework instance. The bundle manager
+ * installs, resolves, starts, stops and uninstalls bundles. It also delivers
+ * bundle, framework and service events to the listeners of the installed
+ * bundles.
  */
 public class BundleManager
 {
@@ -65,6 +68,12 @@ public class BundleManager
     private final AtomicLong bundleCounter = new AtomicLong(0);
 
 
+    /**
+     * Creates a bundle manager with a {@link DefaultProtectionDomainFactory}.
+     *
+     * @param framework the framework instance
+     * @param store     the store of the bundle stores and the archive stores
+     */
     public BundleManager(Papoose framework, Store store)
     {
         this.framework = framework;
@@ -72,6 +81,11 @@ public class BundleManager
         this.protectionDomainFactory = new DefaultProtectionDomainFactory();
     }
 
+    /**
+     * Returns the store of this bundle manager.
+     *
+     * @return the store
+     */
     public Store getStore()
     {
         return store;
@@ -87,6 +101,19 @@ public class BundleManager
         return protectionDomainFactory;
     }
 
+    /**
+     * Opens an input stream on the code source of a generation of an installed
+     * bundle.
+     *
+     * @param bundleId     the id of the bundle
+     * @param generationId the generation number
+     * @return the input stream from the archive store of the generation
+     * @throws IOException if no installed bundle has the id, if the bundle has no
+     *                     generation with the generation id, or if the archive
+     *                     store cannot open the stream. The method also throws
+     *                     this exception if an interrupt stops the wait for the
+     *                     read lock.
+     */
     public InputStream getInputStreamForCodesource(long bundleId, int generationId) throws IOException
     {
         try
@@ -117,6 +144,19 @@ public class BundleManager
         throw new IOException("Unable to find archive store generation " + generationId + " for bundle " + bundleId);
     }
 
+    /**
+     * Opens an input stream on an entry of a generation of an installed bundle.
+     *
+     * @param bundleId     the id of the bundle
+     * @param generationId the generation number
+     * @param path         the path of the entry
+     * @return the input stream from the archive store of the generation
+     * @throws IOException if no installed bundle has the id, if the bundle has no
+     *                     generation with the generation id, or if the archive
+     *                     store cannot open the stream. The method also throws
+     *                     this exception if an interrupt stops the wait for the
+     *                     read lock.
+     */
     public InputStream getInputStreamForEntry(long bundleId, int generationId, String path) throws IOException
     {
         try
@@ -147,6 +187,20 @@ public class BundleManager
         throw new IOException("Unable to find archive store generation " + generationId + " for bundle " + bundleId);
     }
 
+    /**
+     * Opens an input stream on a resource of a generation of an installed bundle.
+     *
+     * @param bundleId     the id of the bundle
+     * @param generationId the generation number
+     * @param location     the resource location that the archive store uses
+     * @param path         the path of the resource
+     * @return the input stream from the archive store of the generation
+     * @throws IOException if no installed bundle has the id, if the bundle has no
+     *                     generation with the generation id, or if the archive
+     *                     store cannot open the stream. The method also throws
+     *                     this exception if an interrupt stops the wait for the
+     *                     read lock.
+     */
     public InputStream getInputStreamForResource(long bundleId, int generationId, int location, String path) throws IOException
     {
         try
@@ -177,17 +231,43 @@ public class BundleManager
         throw new IOException("Unable to find archive store generation " + generationId + " for bundle " + bundleId);
     }
 
+    /**
+     * Returns the installed bundle with the given id.
+     *
+     * @param bundleId the id of the bundle
+     * @return the bundle, or {@code null} if no installed bundle has the id
+     */
     public BundleController getBundle(long bundleId)
     {
         return installedBundles.get(bundleId);
     }
 
+    /**
+     * Returns the installed bundles.
+     *
+     * @return a new array of the installed bundles
+     */
     public BundleController[] getBundles()
     {
         Collection<BundleController> bundles = installedBundles.values();
         return bundles.toArray(new BundleController[bundles.size()]);
     }
 
+    /**
+     * Installs the system bundle. The system bundle gets the id 0 and the bundle
+     * store that {@link Store#obtainSystemBundleStore()} returns. If the
+     * installation fails, the method removes the bundle store with the id 0.
+     *
+     * @param version the version of the system bundle
+     * @return the system bundle
+     * @throws BundleException if the manager already has a system bundle, if a
+     *                         bundle with the same symbolic name and version
+     *                         exists, or if the installation fails. The method
+     *                         also throws this exception if an interrupt stops
+     *                         the wait for the write lock.
+     * @throws FatalError      if the method cannot remove the bundle store after a
+     *                         failure
+     */
     public Bundle installSystemBundle(Version version) throws BundleException
     {
         try
@@ -257,6 +337,30 @@ public class BundleManager
         }
     }
 
+    /**
+     * Installs a bundle from an input stream. If a bundle with the same location
+     * exists, the method returns that bundle and does not read the stream.
+     * Otherwise, the method gives the bundle a new id and sets its state to
+     * {@code INSTALLED}. Then the method fires an {@code INSTALLED} bundle event.
+     * If the installation fails, the method removes the bundle store of the new
+     * id.
+     *
+     * <p>The caller must have {@link AdminPermission#LIFECYCLE} for the bundle. For
+     * an extension bundle, the caller must also have
+     * {@link AdminPermission#EXTENSIONLIFECYCLE}.
+     *
+     * @param location    the location of the bundle
+     * @param inputStream the input stream of the bundle archive
+     * @return the installed bundle
+     * @throws BundleException   if a bundle with the same symbolic name and
+     *                           version exists, or if the installation fails. The
+     *                           method also throws this exception if an interrupt
+     *                           stops the wait for the write lock.
+     * @throws SecurityException if the caller does not have the necessary
+     *                           {@link AdminPermission}
+     * @throws FatalError        if the method cannot remove the bundle store after
+     *                           a failure
+     */
     public Bundle installBundle(String location, InputStream inputStream) throws BundleException
     {
         try
@@ -361,6 +465,16 @@ public class BundleManager
         return bundle;
     }
 
+    /**
+     * Resolves an installed bundle. For each generation in the solutions of the
+     * resolver, the method creates a class loader and sets the state to
+     * {@code RESOLVED}. Then the method fires a {@code RESOLVED} bundle event.
+     *
+     * @param target the bundle to resolve
+     * @return {@code true} if the resolution succeeds. {@code false} if the state
+     *         of the bundle is not {@code INSTALLED}, if the resolver finds no
+     *         solution, or if the resolution throws a {@link BundleException}.
+     */
     public boolean resolve(Bundle target)
     {
         if (target.getState() != Bundle.INSTALLED) return false;
@@ -385,6 +499,15 @@ public class BundleManager
         return true;
     }
 
+    /**
+     * Resolves a dynamic import of a bundle. The method finishes the resolution of
+     * each other bundle in the solutions of the resolver.
+     *
+     * @param target            the bundle that imports the package
+     * @param importDescription the import description of the package
+     * @return the wire for the import, or {@code null} if the resolver finds no
+     *         solution or throws a {@link BundleException}
+     */
     public Wire resolve(Bundle target, ImportDescription importDescription)
     {
         assert target != null;
@@ -507,6 +630,15 @@ public class BundleManager
         fireBundleEvent(new BundleEvent(BundleEvent.RESOLVED, bundleGeneration.getBundleController()));
     }
 
+    /**
+     * Loads the bundle stores and the archive stores from the store. The method
+     * installs a bundle for each bundle store and fires an {@code INSTALLED}
+     * bundle event for it. The method increases the bundle counter to at least
+     * the highest bundle id that it loads.
+     *
+     * @throws FatalError if the store cannot load the bundle stores, or if the
+     *                    method cannot load a bundle
+     */
     public void loadBundles()
     {
         List<BundleStore> bundleStores;
@@ -563,6 +695,10 @@ public class BundleManager
         }
     }
 
+    /**
+     * Removes all bundles from this bundle manager and sets the bundle counter to
+     * 0. The method does not change the store.
+     */
     public void unloadBundles()
     {
         try
@@ -588,6 +724,27 @@ public class BundleManager
         }
     }
 
+    /**
+     * Starts a bundle generation. If the generation is {@code ACTIVE}, the method
+     * does nothing. If {@code options} is not {@link Bundle#START_TRANSIENT}, the
+     * method sets the autostart setting of the bundle to
+     * {@link AutostartSetting#ACTIVATION_POLICY} for a lazy activation policy, or
+     * to {@link AutostartSetting#EAGER} for other bundles. The method resolves the
+     * bundle if its state is {@code INSTALLED}.
+     *
+     * <p>For a lazy activation policy, the first call sets the state to
+     * {@code STARTING}, fires a {@code LAZY_ACTIVATION} bundle event and returns.
+     * A later call with {@link Bundle#START_ACTIVATION_POLICY} also returns. In
+     * all other cases, the method calls
+     * {@link #performActivation(BundleGeneration)}.
+     *
+     * @param bundleGeneration the bundle generation to start
+     * @param options          the options of {@link Bundle#start(int)}
+     * @throws BundleException if the wait for the write lock of the
+     *                         generation takes more than 10 seconds, if an
+     *                         interrupt stops that wait, if the resolution of
+     *                         the bundle fails, or if the activation fails
+     */
     public void beginStart(BundleGeneration bundleGeneration, int options) throws BundleException
     {
         try
@@ -648,6 +805,24 @@ public class BundleManager
         }
     }
 
+    /**
+     * Activates a bundle generation in the {@code STARTING} state. For a
+     * generation in a different state, the method does nothing. The method fires
+     * a {@code STARTING} bundle event and turns off lazy activation in the class
+     * loader. If the bundle has a bundle activator class, the method creates an
+     * instance and calls its {@code start} method. Then the method sets the state
+     * to {@code ACTIVE} and fires a {@code STARTED} bundle event.
+     *
+     * <p>If the activator fails, the method sets the state to {@code STOPPING} and
+     * then to {@code RESOLVED}. It fires a {@code STOPPING} and a {@code STOPPED}
+     * bundle event.
+     *
+     * @param bundleGeneration the bundle generation to activate
+     * @throws BundleException if the wait for the write lock of the
+     *                         generation takes more than 10 seconds, if an
+     *                         interrupt stops that wait, or if the method
+     *                         cannot load, create or start the bundle activator
+     */
     public void performActivation(BundleGeneration bundleGeneration) throws BundleException
     {
         try
@@ -739,6 +914,27 @@ public class BundleManager
         }
     }
 
+    /**
+     * Stops a bundle generation. If {@code options} is not
+     * {@link Bundle#STOP_TRANSIENT}, the method sets the autostart setting of the
+     * bundle to {@link AutostartSetting#STOPPED}. If the generation is not
+     * {@code ACTIVE}, the method does nothing more.
+     *
+     * <p>For an active generation, the method sets the state to {@code STOPPING}
+     * and fires a {@code STOPPING} bundle event. It calls
+     * {@link #performDeactivation(BundleController)}, unregisters the services of
+     * the bundle and clears the listeners of the bundle. Then it sets the state to
+     * {@code RESOLVED} and fires a {@code STOPPED} bundle event.
+     *
+     * @param bundleGeneration the bundle generation to stop
+     * @param options          the options of {@link Bundle#stop(int)}
+     * @throws BundleException if the wait for the write lock of the
+     *                         generation takes more than 10 seconds, if an
+     *                         interrupt stops that wait, or if the
+     *                         deactivation throws an exception. For a failed
+     *                         deactivation, the method completes the stop before
+     *                         it throws the exception.
+     */
     public void beginStop(BundleGeneration bundleGeneration, int options) throws BundleException
     {
         try
@@ -789,6 +985,15 @@ public class BundleManager
         }
     }
 
+    /**
+     * Calls the {@code stop} method of the bundle activator of a bundle. Then the
+     * method removes the bundle activator from the bundle controller. If the
+     * bundle has no bundle activator, the method does nothing.
+     *
+     * @param bundleController the bundle to deactivate
+     * @throws Exception the exception that the {@code stop} method of the bundle
+     *                   activator throws
+     */
     public void performDeactivation(final BundleController bundleController) throws Exception
     {
         final BundleActivator bundleActivator = bundleController.getBundleActivator();
@@ -805,6 +1010,22 @@ public class BundleManager
         }
     }
 
+    /**
+     * Uninstalls a bundle. If the current generation is {@code ACTIVE}, the method
+     * stops it first. A failure of the stop gives a framework {@code ERROR}
+     * event. The method tells the resolver to remove each generation that has no
+     * export with a reference count above 0.
+     *
+     * <p>If no generation has such an export, the method removes the bundle from
+     * this bundle manager and from the store. The method then sets the state to
+     * {@code UNINSTALLED} and fires an {@code UNINSTALLED} bundle event.
+     *
+     * @param bundle the bundle to uninstall
+     * @throws BundleException if the wait for the write lock of the current
+     *                         generation takes more than 10 seconds, if an
+     *                         interrupt stops that wait, or if the store cannot
+     *                         remove the bundle store
+     */
     public void uninstall(Bundle bundle) throws BundleException
     {
         BundleController bundleController = (BundleController) bundle;
@@ -915,6 +1136,16 @@ public class BundleManager
         }
     }
 
+    /**
+     * Delivers a bundle event to the bundle listeners of all installed bundles.
+     * The method calls each synchronous bundle listener in the calling thread.
+     * For an event that is not {@code LAZY_ACTIVATION}, {@code STARTING} or
+     * {@code STOPPING}, the method also calls each bundle listener on the serial
+     * executor of its bundle. If a listener throws, the method fires a framework
+     * {@code ERROR} event.
+     *
+     * @param event the bundle event
+     */
     public void fireBundleEvent(final BundleEvent event)
     {
         Collection<BundleController> bundles = installedBundles.values();
@@ -964,6 +1195,14 @@ public class BundleManager
         }
     }
 
+    /**
+     * Delivers a framework event to the framework listeners of all installed
+     * bundles. The method calls each listener on the serial executor of its
+     * bundle. If a listener throws and the event is not {@code ERROR}, the method
+     * fires a framework {@code ERROR} event.
+     *
+     * @param event the framework event
+     */
     public void fireFrameworkEvent(final FrameworkEvent event)
     {
         for (final BundleController bundle : installedBundles.values())
@@ -992,6 +1231,16 @@ public class BundleManager
         }
     }
 
+    /**
+     * Delivers a service event to the service listeners of the installed bundles.
+     * For each class name of the service, the method skips a bundle that does not
+     * have {@link ServicePermission#GET} for that class. The method gives the
+     * event to the listeners for all services of the bundle. The other service
+     * listeners of the bundle get the event only if the service reference is
+     * assignable to the bundle for that class.
+     *
+     * @param event the service event
+     */
     public void fireServiceEvent(ServiceEvent event)
     {
         ServiceReference reference = event.getServiceReference();
@@ -1039,6 +1288,14 @@ public class BundleManager
         }
     }
 
+    /**
+     * Delivers the modification of a service to the service listeners of the
+     * installed bundles. The method uses the same bundle and permission checks as
+     * {@link #fireServiceEvent(ServiceEvent)}.
+     *
+     * @param reference the reference of the modified service
+     * @param old       the service properties before the modification
+     */
     public void fireModifiedServiceEvent(ServiceReference reference, Dictionary<String, Object> old)
     {
         String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
@@ -1058,6 +1315,16 @@ public class BundleManager
         }
     }
 
+    /**
+     * Delivers the modification of a service to the given listeners. If a
+     * listener throws, the method fires a framework {@code ERROR} event for the
+     * bundle.
+     *
+     * @param reference the reference of the modified service
+     * @param old       the service properties before the modification
+     * @param listeners the listeners that receive the event
+     * @param bundle    the bundle of the listeners
+     */
     protected void fireModifiedServiceEvent(ServiceReference reference, Dictionary<String, Object> old, Set<ServiceListenerWithFilter> listeners, Bundle bundle)
     {
         for (final ServiceListenerWithFilter listener : listeners)
@@ -1084,21 +1351,39 @@ public class BundleManager
         }
     }
 
+    /**
+     * Takes the read lock of this bundle manager. The method waits until the lock
+     * is free.
+     *
+     * @throws InterruptedException if an interrupt stops the wait
+     */
     public void readLock() throws InterruptedException
     {
         readWriteLock.readLock().lockInterruptibly();
     }
 
+    /**
+     * Releases the read lock of this bundle manager.
+     */
     public void readUnlock()
     {
         readWriteLock.readLock().unlock();
     }
 
+    /**
+     * Takes the write lock of this bundle manager. The method waits until the lock
+     * is free.
+     *
+     * @throws InterruptedException if an interrupt stops the wait
+     */
     public void writeLock() throws InterruptedException
     {
         readWriteLock.writeLock().lockInterruptibly();
     }
 
+    /**
+     * Releases the write lock of this bundle manager.
+     */
     public void writeUnlock()
     {
         readWriteLock.writeLock().unlock();

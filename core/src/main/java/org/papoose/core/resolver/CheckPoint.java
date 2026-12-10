@@ -24,7 +24,11 @@ import org.papoose.core.util.ToStringCreator;
 
 
 /**
- *
+ * A state of the resolver search.
+ * A check point holds the current bound host, the resolved bound hosts, and
+ * the unresolved candidates.
+ * It also holds the used candidate bundles and the unused candidates.
+ * The current bound host is the host that the resolver tries to resolve.
  */
 public class CheckPoint
 {
@@ -37,6 +41,15 @@ public class CheckPoint
     private final Map<String, Candidate> singletons = new HashMap<>();
 
 
+    /**
+     * Creates a check point with one unbound candidate for a generation.
+     * This check point has no current bound host.
+     *
+     * @param generation the generation to resolve
+     * @param canonicalSet the candidates that start as unused
+     * @throws IncompatibleException never. This constructor declares the
+     *         exception but does not throw it.
+     */
     public CheckPoint(Generation generation, Set<Candidate> canonicalSet) throws IncompatibleException
     {
         assert generation != null;
@@ -55,6 +68,22 @@ public class CheckPoint
         }
     }
 
+    /**
+     * Creates a check point with a bound host for a bundle generation and one
+     * import description.
+     * The constructor adds a wiring to the bound host for each package name
+     * of each wire of the class loader of the bundle generation.
+     * The constructor moves the bound host and its fragments from the unused
+     * candidates to the used candidate bundles.
+     *
+     * @param bundleGeneration the bundle generation of the bound host
+     * @param importDescription the import description that supplies the
+     *                          imports of the bound host
+     * @param canonicalSet the candidates that start as unused
+     * @throws IncompatibleException if the bundle generation is a singleton
+     *         and a candidate in the canonical set is a singleton with the
+     *         same symbolic name
+     */
     public CheckPoint(BundleGeneration bundleGeneration, ImportDescription importDescription, Set<Candidate> canonicalSet) throws IncompatibleException
     {
         assert bundleGeneration != null;
@@ -144,36 +173,78 @@ public class CheckPoint
         }
     }
 
+    /**
+     * Returns the current bound host.
+     *
+     * @return the current bound host, or {@code null} if this check point
+     *         has no current bound host
+     */
     public BoundHost getResolving()
     {
         return resolving;
     }
 
+    /**
+     * Returns the resolved bound hosts.
+     * The caller gets the list that this check point holds, not a copy.
+     *
+     * @return the resolved bound hosts
+     */
     public List<BoundHost> getResolved()
     {
         return resolved;
     }
 
+    /**
+     * Returns the unresolved candidates.
+     * The caller gets the list that this check point holds, not a copy.
+     *
+     * @return the unresolved candidates
+     */
     public List<UnBound> getUnResolved()
     {
         return unResolved;
     }
 
+    /**
+     * Returns the used candidate bundles.
+     * The caller gets the set that this check point holds, not a copy.
+     *
+     * @return the used candidate bundles
+     */
     public Set<CandidateBundle> getUsed()
     {
         return used;
     }
 
+    /**
+     * Returns the unused candidates.
+     * The caller gets the set that this check point holds, not a copy.
+     *
+     * @return the unused candidates
+     */
     public Set<Candidate> getUnused()
     {
         return unused;
     }
 
+    /**
+     * Returns whether this check point has no unresolved candidates.
+     *
+     * @return {@code true} if the list of unresolved candidates is empty,
+     *         {@code false} otherwise
+     */
     public boolean isDone()
     {
         return unResolved.isEmpty();
     }
 
+    /**
+     * Reads the first unresolved candidate and returns this check point.
+     * This method does not change this check point.
+     *
+     * @return this check point
+     */
     public CheckPoint nextBundle()
     {
         UnBound next = unResolved.get(0);
@@ -183,6 +254,11 @@ public class CheckPoint
         return this;
     }
 
+    /**
+     * Adds the current bound host to the resolved bound hosts, and then
+     * clears the current bound host.
+     * If this check point has no current bound host, this method does nothing.
+     */
     public void resolveCompleted()
     {
         if (resolving != null)
@@ -192,6 +268,20 @@ public class CheckPoint
         }
     }
 
+    /**
+     * Creates a copy of this check point in which the current bound host
+     * requires a resolved host.
+     * This method marks the required bundle as a re-export if the visibility
+     * of the require description is {@link Visibility#REEXPORT}.
+     * This method does not change the used and unused candidates.
+     *
+     * @param resolvedHost the resolved host to require
+     * @param requireDescription the require description of the required
+     *                           bundle
+     * @return the new check point
+     * @throws IncompatibleException if the current bound host is incompatible
+     *         with its fragments
+     */
     public CheckPoint newCheckPointUsed(Resolved resolvedHost, RequireDescription requireDescription) throws IncompatibleException
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -201,6 +291,21 @@ public class CheckPoint
         return checkPoint;
     }
 
+    /**
+     * Creates a copy of this check point in which the current bound host
+     * requires a resolved host.
+     * This method marks the required bundle as a re-export if the visibility
+     * of the require description is {@link Visibility#REEXPORT}.
+     * This method moves the resolved host from the unused candidates to the
+     * used candidate bundles.
+     *
+     * @param resolvedHost the resolved host to require
+     * @param requireDescription the require description of the required
+     *                           bundle
+     * @return the new check point
+     * @throws IncompatibleException if the current bound host is incompatible
+     *         with its fragments
+     */
     public CheckPoint newCheckPointUnused(Resolved resolvedHost, RequireDescription requireDescription) throws IncompatibleException
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -212,6 +317,20 @@ public class CheckPoint
         return checkPoint;
     }
 
+    /**
+     * Creates a copy of this check point in which a used bound host gets a
+     * candidate required bundle.
+     * The used bound host that is equal to {@code bound} gets a required
+     * bundle wrapper for itself.
+     * This method marks the required bundle as a re-export if the visibility
+     * of the require description is {@link Visibility#REEXPORT}.
+     *
+     * @param bound the bound host to change in the copy
+     * @param requireDescription the require description of the required bundle
+     * @return the new check point
+     * @throws IncompatibleException if the bound host is incompatible with
+     *         its fragments
+     */
     public CheckPoint newCheckPoint(BoundHost bound, RequireDescription requireDescription) throws IncompatibleException
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -228,6 +347,14 @@ public class CheckPoint
         return checkPoint;
     }
 
+    /**
+     * Creates a copy of this check point for an unbound candidate and a
+     * require description.
+     *
+     * @param unBound the unbound candidate
+     * @param requiredBundle the require description
+     * @return the new check point
+     */
     public CheckPoint newCheckPoint(UnBound unBound, RequireDescription requiredBundle)
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -236,6 +363,13 @@ public class CheckPoint
     }
 
     // add a wire to the bundle being resolved
+    /**
+     * Creates a copy of this check point in which the current bound host has
+     * an added candidate wiring.
+     *
+     * @param candidateWiring the candidate wiring to add
+     * @return the new check point
+     */
     public CheckPoint newCheckPoint(CandidateWiring candidateWiring)
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -247,6 +381,17 @@ public class CheckPoint
 
     // add a wire to the bundle being resolved
     // move resolved to used
+    /**
+     * Creates a copy of this check point in which the current bound host has
+     * an added candidate wiring.
+     * This method moves the resolved candidate bundle from the unused
+     * candidates to the used candidate bundles.
+     *
+     * @param candidateWiring the candidate wiring to add
+     * @param resolved the resolved candidate bundle to move to the used
+     *                 candidate bundles
+     * @return the new check point
+     */
     public CheckPoint newCheckPoint(CandidateWiring candidateWiring, Resolved resolved)
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -261,6 +406,17 @@ public class CheckPoint
     // add a wire to the bundle being resolved
     // move the unbound to to be resolved
     // add the unbound to used
+    /**
+     * Creates a copy of this check point in which the current bound host has
+     * an added candidate wiring.
+     * This method moves the unbound candidate from the unused candidates to
+     * the unresolved candidates.
+     *
+     * @param candidateWiring the candidate wiring to add
+     * @param unBound the unbound candidate to move to the unresolved
+     *                candidates
+     * @return the new check point
+     */
     public CheckPoint newCheckPoint(CandidateWiring candidateWiring, UnBound unBound)
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -272,6 +428,21 @@ public class CheckPoint
         return checkPoint;
     }
 
+    /**
+     * Creates a copy of this check point with a new current bound host for a
+     * host and its fragments.
+     * If this check point has a current bound host, this method adds that
+     * bound host to the resolved bound hosts of the copy.
+     * This method moves the new bound host and its fragments from the unused
+     * candidates to the used candidate bundles.
+     *
+     * @param host the host bundle generation
+     * @param fragments the fragment generations to bind to the host
+     * @return the new check point
+     * @throws IncompatibleException if the host is incompatible with its
+     *         fragments, or if the host is a singleton and a candidate in this
+     *         check point is a singleton with the same symbolic name
+     */
     public CheckPoint newCheckPoint(BundleGeneration host, List<FragmentGeneration> fragments) throws IncompatibleException
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -297,6 +468,13 @@ public class CheckPoint
     }
 
     // remove overlapping import
+    /**
+     * Creates a copy of this check point in which the current bound host
+     * records the package name of an import as a removed import.
+     *
+     * @param targetImport the import to record as removed
+     * @return the new check point
+     */
     public CheckPoint newCheckPoint(ImportDescriptionWrapper targetImport)
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -306,6 +484,16 @@ public class CheckPoint
         return checkPoint;
     }
 
+    /**
+     * Creates a copy of this check point for a resolved host and a fragment
+     * generation.
+     *
+     * @param resolvedHost the resolved host
+     * @param fragmentGeneration the fragment generation
+     * @return the new check point
+     * @throws IncompatibleException if the host is incompatible with the
+     *         fragment
+     */
     public CheckPoint newCheckPoint(Resolved resolvedHost, FragmentGeneration fragmentGeneration) throws IncompatibleException
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -313,6 +501,16 @@ public class CheckPoint
         return checkPoint;  // TODO: Implement this method.
     }
 
+    /**
+     * Creates a copy of this check point for an unbound candidate and a
+     * fragment generation.
+     *
+     * @param unBound the unbound candidate
+     * @param fragmentGeneration the fragment generation
+     * @return the new check point
+     * @throws IncompatibleException if the host is incompatible with the
+     *         fragment
+     */
     public CheckPoint newCheckPoint(UnBound unBound, FragmentGeneration fragmentGeneration) throws IncompatibleException
     {
         CheckPoint checkPoint = new CheckPoint(this);
@@ -320,6 +518,16 @@ public class CheckPoint
         return checkPoint;  // TODO: Implement this method.
     }
 
+    /**
+     * Creates a copy of this check point for a bound host and a fragment
+     * generation.
+     *
+     * @param bound the bound host
+     * @param fragmentGeneration the fragment generation
+     * @return the new check point
+     * @throws IncompatibleException if the host is incompatible with the
+     *         fragment
+     */
     public CheckPoint newCheckPoint(BoundHost bound, FragmentGeneration fragmentGeneration) throws IncompatibleException
     {
         CheckPoint checkPoint = new CheckPoint(this);

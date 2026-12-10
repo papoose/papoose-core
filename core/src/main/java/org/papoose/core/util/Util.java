@@ -35,13 +35,21 @@ import org.papoose.core.descriptions.Visibility;
 
 
 /**
- *
+ * Static methods that the framework uses to parse manifest headers, call methods by reflection, and work with streams,
+ * names, and combinations.
  */
 public final class Util
 {
     private final static String CLASS_NAME = Util.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
 
+    /**
+     * Returns the name of a bundle state, for example {@code "ACTIVE"}. For a value that is not a bundle state, this method
+     * returns {@code "UNKNOWN"}.
+     *
+     * @param state the bundle state, as a constant of {@link Bundle}
+     * @return the name of the bundle state
+     */
     public static String bundleStateToString(int state)
     {
         switch (state)
@@ -62,6 +70,13 @@ public final class Util
         return "UNKNOWN";
     }
 
+    /**
+     * Copies all bytes from an input stream to an output stream. This method does not close the streams.
+     *
+     * @param input  the stream to read from
+     * @param output the stream to write to
+     * @throws IOException if a read or a write fails
+     */
     public static void copy(InputStream input, OutputStream output) throws IOException
     {
         byte[] buffer = new byte[4096];
@@ -70,6 +85,12 @@ public final class Util
         while ((len = input.read(buffer)) != -1) output.write(buffer, 0, len);
     }
 
+    /**
+     * Closes a closeable. If the closeable is {@code null}, this method does nothing.
+     * This method logs an {@link IOException} as a warning and does not throw it.
+     *
+     * @param closeable the closeable to close, or {@code null}
+     */
     public static void close(Closeable closeable)
     {
         try
@@ -82,6 +103,19 @@ public final class Util
         }
     }
 
+    /**
+     * Calls the setter of a property on an object.
+     *
+     * <p>The name of the setter is {@code set} followed by the property name with an uppercase first letter.
+     * This method removes each hyphen in the property name and changes the next letter to uppercase.
+     * The class of the object must declare the setter. The parameter type of the setter must be the class of the
+     * value, or a superclass or an interface of that class.
+     *
+     * @param pojo     the object that declares the setter
+     * @param property the name of the property
+     * @param value    the value to set
+     * @return {@code true} if this method called the setter, or {@code false} if it found no setter or the call failed
+     */
     public static boolean callSetter(Object pojo, String property, Object value)
     {
         try
@@ -181,6 +215,13 @@ public final class Util
         }
     }
 
+    /**
+     * Returns whether each dot-separated part of a package name is a Java identifier.
+     *
+     * @param path the package name
+     * @return {@code true} if each part is a Java identifier, otherwise {@code false}
+     * @see #isJavaIdentifier(String)
+     */
     public static boolean isValidPackageName(String path)
     {
         for (String token : path.split("\\."))
@@ -234,6 +275,12 @@ public final class Util
         return values.toArray(new String[values.size()]);
     }
 
+    /**
+     * Joins the parts of a name into one string. This method replaces each empty part with {@code "*"}.
+     *
+     * @param parts the parts of the name
+     * @return the joined name
+     */
     public static String encodeName(String[] parts)
     {
         StringBuilder builder = new StringBuilder();
@@ -252,6 +299,14 @@ public final class Util
         return builder.toString();
     }
 
+    /**
+     * Returns whether a token is a Java identifier.
+     * A Java identifier is not empty, starts with a Java identifier start character, and contains only Java identifier
+     * part characters after that.
+     *
+     * @param token the token to test
+     * @return {@code true} if the token is a Java identifier, otherwise {@code false}
+     */
     public static boolean isJavaIdentifier(String token)
     {
         assert token != null;
@@ -305,6 +360,14 @@ public final class Util
         return list.toArray(new String[list.size()]);
     }
 
+    /**
+     * Returns whether a string contains a pattern at a given index.
+     *
+     * @param pattern the characters to find
+     * @param string  the string to search
+     * @param start   the index in the string where the pattern must start
+     * @return {@code true} if the pattern starts at the index, otherwise {@code false}
+     */
     public static boolean match(String pattern, String string, int start)
     {
         assert pattern != null;
@@ -318,6 +381,12 @@ public final class Util
         return j == pattern.length();
     }
 
+    /**
+     * Reads a symbolic name from a string and returns the string.
+     *
+     * @param string the symbolic name
+     * @return the given string
+     */
     public static String checkSymbolName(String string)
     {
         assert string != null;
@@ -326,11 +395,48 @@ public final class Util
         return string;
     }
 
+    /**
+     * Parses a header clause. This method discards the paths of the clause.
+     *
+     * @param string            the header clause
+     * @param pojo              the object that receives the directives through its setters
+     * @param parameters        the map that receives the attributes
+     * @param preventDuplicates {@code true} to reject an attribute key that occurs more than once
+     * @throws BundleException if the header clause is not valid
+     * @see #parseParameters(String, Object, Map, boolean, Set)
+     */
     public static void parseParameters(String string, Object pojo, Map<String, Object> parameters, boolean preventDuplicates) throws BundleException
     {
         parseParameters(string, pojo, parameters, preventDuplicates, new HashSet<>(0));
     }
 
+    /**
+     * Parses a header clause into paths, attributes, and directives.
+     * A {@code ;} separates the parts of the clause.
+     * <ul>
+     * <li>A path goes into the set of paths. This method changes a path of {@code *} to an empty string, and removes the
+     * {@code *} from a path that ends with {@code .*}.</li>
+     * <li>An attribute has the form {@code key=value} and goes into the map of parameters.</li>
+     * <li>A directive has the form {@code key:=value}. This method gives each directive to the object through
+     * {@link #callSetter(Object, String, Object)}.</li>
+     * </ul>
+     *
+     * <p>This method changes the values of some directives before it calls the setter.
+     * The {@code visibility}, {@code resolution}, and {@code extension} directives become enum constants.
+     * The {@code uses} directive becomes a set of package names. The {@code mandatory} directive becomes a list of
+     * attribute names. The {@code include} and {@code exclude} directives become lists of names that
+     * {@link #parseNameAndValidate(String)} splits.
+     *
+     * @param string            the header clause
+     * @param pojo              the object that receives the directives through its setters
+     * @param parameters        the map that receives the attributes
+     * @param preventDuplicates {@code true} to reject an attribute key that occurs more than once
+     * @param paths             the set that receives the paths
+     * @throws BundleException if a path has a {@code *} in a position that is not valid, if a directive key occurs more
+     *                         than once, if {@code preventDuplicates} is {@code true} and an attribute key occurs more
+     *                         than once, if a {@code uses} directive names a package that is not valid, or if the clause
+     *                         has a syntax error
+     */
     public static void parseParameters(String string, Object pojo, Map<String, Object> parameters, boolean preventDuplicates, Set<String> paths) throws BundleException
     {
         assert string != null;
@@ -492,6 +598,17 @@ public final class Util
         }
     }
 
+    /**
+     * Parses lazy activation directives and gives each directive to an object through
+     * {@link #callSetter(Object, String, Object)}.
+     * A directive has the form {@code key:=value}. The {@code include} and {@code exclude} directives become sets of
+     * package names.
+     *
+     * @param string the directives
+     * @param pojo   the object that receives the directives through its setters
+     * @throws BundleException if a directive key occurs more than once, if a package name is not valid, or if the string
+     *                         has a syntax error
+     */
     public static void parseLazyActivationDescription(String string, Object pojo) throws BundleException
     {
         assert string != null;
@@ -573,6 +690,16 @@ public final class Util
         }
     }
 
+    /**
+     * Returns whether a string matches a value.
+     * If the value is a {@code String}, the string must be equal to the value.
+     * If the value is a {@code String[]}, this method calls {@link #match(String[], String)}.
+     * For any other value, this method returns {@code false}.
+     *
+     * @param value the value to match against
+     * @param test  the string to test
+     * @return {@code true} if the string matches the value, otherwise {@code false}
+     */
     public static boolean match(Object value, String test)
     {
         if (value instanceof String)
@@ -583,6 +710,14 @@ public final class Util
         return false;
     }
 
+    /**
+     * Returns whether a string matches a wildcard name. The values are the parts of the name between the {@code *}
+     * wildcards, as {@link #parseNameAndValidate(String)} returns them.
+     *
+     * @param values the parts of the wildcard name
+     * @param test   the string to test
+     * @return {@code true} if the string matches the wildcard name, otherwise {@code false}
+     */
     public static boolean match(String[] values, String test)
     {
         if (values.length == 1) return values[0].length() == 0 || test.equals(values[0]);
@@ -610,6 +745,15 @@ public final class Util
         return test.substring(pointer).endsWith(values[values.length - 1]);
     }
 
+    /**
+     * Calls the public {@code start(Papoose)} method of an object.
+     *
+     * @param pojo      the object to start
+     * @param framework the framework instance to give to the method
+     * @throws NoSuchMethodException     if the object has no public {@code start(Papoose)} method
+     * @throws IllegalAccessException    if the method is not accessible
+     * @throws InvocationTargetException if the method throws an exception
+     */
     public static void callStart(Object pojo, Papoose framework) throws NoSuchMethodException, IllegalAccessException, InvocationTargetException
     {
         Class<?> pojoClass = pojo.getClass();
@@ -617,6 +761,14 @@ public final class Util
         startMethod.invoke(pojo, framework);
     }
 
+    /**
+     * Calls the public {@code stop()} method of an object.
+     *
+     * @param pojo the object to stop
+     * @throws NoSuchMethodException     if the object has no public {@code stop()} method
+     * @throws IllegalAccessException    if the method is not accessible
+     * @throws InvocationTargetException if the method throws an exception
+     */
     public static void callStop(Object pojo) throws NoSuchMethodException, IllegalAccessException, InvocationTargetException
     {
         Class<?> pojoClass = pojo.getClass();
@@ -746,6 +898,12 @@ public final class Util
         }
     }
 
+    /**
+     * Returns a copy of a string. In the copy, this method replaces each {@code /} with {@link File#separatorChar}.
+     *
+     * @param src the string to convert
+     * @return the converted string
+     */
     public static String strip(String src)
     {
         StringBuilder builder = new StringBuilder();
@@ -767,6 +925,13 @@ public final class Util
         return builder.toString();
     }
 
+    /**
+     * Makes sure that the JVM can create URLs with the {@code codesource} protocol.
+     * If the JVM cannot create such a URL, this method adds {@code org.papoose.core.protocols} to the
+     * {@code java.protocol.handler.pkgs} system property.
+     *
+     * @throws FatalError if the JVM still cannot create a {@code codesource} URL
+     */
     public static void ensureUrlHandling()
     {
         try
@@ -809,6 +974,16 @@ public final class Util
         }
     }
 
+    /**
+     * Returns all combinations of the elements of a list.
+     * The iterator first returns the combination of all elements. After that, the iterator returns the combinations of
+     * each smaller size, down to size zero. The combination of size zero is the empty list.
+     * The {@code remove} method of the iterator throws {@link UnsupportedOperationException}.
+     *
+     * @param <T> the element type
+     * @param set the elements to combine
+     * @return the combinations, from the largest size to the empty list
+     */
     public static <T> Iterable<List<T>> combinations(final List<T> set)
     {
         final List<T> list = new ArrayList<>(set);
@@ -844,6 +1019,17 @@ public final class Util
         };
     }
 
+    /**
+     * Returns an iterator over all combinations of a given size of the elements of a list.
+     * The elements in each combination keep their order in the list.
+     * The {@code next} method of the iterator throws {@link NoSuchElementException} when no combinations remain.
+     * The {@code remove} method of the iterator throws {@link UnsupportedOperationException}.
+     *
+     * @param <T>  the element type
+     * @param list the elements to combine
+     * @param z    the number of elements in each combination
+     * @return the iterator over the combinations
+     */
     public static <T> Iterator<List<T>> combinations(final List<T> list, final int z)
     {
         return new Iterator<List<T>>()

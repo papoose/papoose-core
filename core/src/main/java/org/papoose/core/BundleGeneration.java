@@ -20,7 +20,9 @@ import org.papoose.core.util.Util;
 
 
 /**
- *
+ * A generation of a bundle that is not a fragment or an extension. It holds the
+ * class loader, the attached fragments and the required bundles of the
+ * generation.
  */
 public class BundleGeneration extends Generation
 {
@@ -29,31 +31,67 @@ public class BundleGeneration extends Generation
     private final List<BundleGeneration> requiredBundles = new ArrayList<>();
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
 
+    /**
+     * Creates a bundle generation.
+     *
+     * @param bundleController the bundle controller of the bundle
+     * @param archiveStore     the archive store of this generation
+     */
     public BundleGeneration(BundleController bundleController, ArchiveStore archiveStore)
     {
         super(bundleController, archiveStore);
     }
 
+    /**
+     * Tells if the state of this generation is {@code INSTALLED} or
+     * {@code UNINSTALLED}.
+     *
+     * @return {@code true} if the state is {@code INSTALLED} or
+     *         {@code UNINSTALLED}
+     */
     public boolean isResolved()
     {
         return (getState() & (Bundle.UNINSTALLED | Bundle.INSTALLED)) != 0;
     }
 
+    /**
+     * Returns the class loader of this generation.
+     *
+     * @return the class loader, or {@code null} before a call to
+     *         {@link #setClassLoader(BundleClassLoader)}
+     */
     public BundleClassLoader getClassLoader()
     {
         return classLoader;
     }
 
+    /**
+     * Sets the class loader of this generation.
+     *
+     * @param classLoader the class loader
+     */
     public void setClassLoader(BundleClassLoader classLoader)
     {
         this.classLoader = classLoader;
     }
 
+    /**
+     * Returns the fragments of this generation. The caller can change the
+     * returned list.
+     *
+     * @return the fragment generations
+     */
     public List<FragmentGeneration> getFragments()
     {
         return fragments;
     }
 
+    /**
+     * Returns the required bundles of this generation. The caller can change
+     * the returned list.
+     *
+     * @return the required bundle generations
+     */
     public List<BundleGeneration> getRequiredBundles()
     {
         return requiredBundles;
@@ -64,6 +102,11 @@ public class BundleGeneration extends Generation
         return null;  // TODO: Implement this method.
     }
 
+    /**
+     * Returns the fair read-write lock of this generation.
+     *
+     * @return the lock
+     */
     public ReadWriteLock getLock()
     {
         return lock;

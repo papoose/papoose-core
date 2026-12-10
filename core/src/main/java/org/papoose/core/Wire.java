@@ -8,7 +8,9 @@ import org.papoose.core.util.Util;
 
 
 /**
- *
+ * A wire from a package name to the bundle generation that exports the
+ * package. The export description of the wire controls which classes and
+ * resources of the package the wire accepts.
  */
 public class Wire
 {
@@ -34,21 +36,42 @@ public class Wire
         this.bundleGeneration = bundleGeneration;
     }
 
+    /**
+     * Returns the name of the package of this wire.
+     *
+     * @return the name of the package of this wire
+     */
     public String getPackageName()
     {
         return packageName;
     }
 
+    /**
+     * Returns the export description of this wire.
+     *
+     * @return the export description of this wire
+     */
     public ExportDescription getExportDescription()
     {
         return exportDescription;
     }
 
+    /**
+     * Returns the bundle generation that provides the package.
+     *
+     * @return the bundle generation that provides the package
+     */
     public BundleGeneration getBundleGeneration()
     {
         return bundleGeneration;
     }
 
+    /**
+     * Returns the class loader of the bundle generation that provides the
+     * package.
+     *
+     * @return the class loader of the bundle generation
+     */
     public BundleClassLoader getBundleClassLoader()
     {
         return bundleGeneration.getClassLoader();

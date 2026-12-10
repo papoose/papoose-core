@@ -13,7 +13,11 @@ import org.osgi.framework.FrameworkEvent;
 
 
 /**
+ * A runnable that the package admin service submits for a package refresh.
  *
+ * <p>The {@link #run()} method takes the write lock of the bundle manager.
+ * Then it fires a {@code PACKAGES_REFRESHED} framework event from the system
+ * bundle.
  */
 public class RefreshPackagesRunnable implements Runnable
 {
@@ -22,6 +26,12 @@ public class RefreshPackagesRunnable implements Runnable
     private final Papoose framework;
     private final Bundle[] bundles;
 
+    /**
+     * Creates a runnable for a package refresh.
+     *
+     * @param framework the framework that holds the bundles
+     * @param bundles   the bundles to refresh
+     */
     public RefreshPackagesRunnable(Papoose framework, Bundle[] bundles)
     {
         assert framework != null;
@@ -75,6 +85,14 @@ public class RefreshPackagesRunnable implements Runnable
         }
     }
 
+    /**
+     * Returns the set of bundles that {@link #run()} processes.
+     *
+     * <p>This implementation returns {@code bundles} unchanged.
+     *
+     * @param bundles the set of bundles to search from
+     * @return the set of bundles to process
+     */
     protected Set<Bundle> searchz(Set<Bundle> bundles)
     {
         return bundles;

@@ -8,7 +8,7 @@ import java.util.Set;
 
 
 /**
- *
+ * The {@code Bundle-ActivationPolicy} header of a bundle.
  */
 public class LazyActivationDescription
 {
@@ -16,31 +16,62 @@ public class LazyActivationDescription
     private Set<String> include = Collections.emptySet();
     private Set<String> exclude = Collections.emptySet();
 
+    /**
+     * Creates a description of an activation policy.
+     * The include and exclude sets start empty.
+     *
+     * @param lazyActivation {@code true} for the lazy activation policy
+     */
     public LazyActivationDescription(boolean lazyActivation)
     {
         this.lazyActivation = lazyActivation;
     }
 
+    /**
+     * Returns whether the activation policy is lazy.
+     *
+     * @return {@code true} if the activation policy is lazy
+     */
     public boolean isLazyActivation()
     {
         return lazyActivation;
     }
 
+    /**
+     * Returns the package names of the {@code include} directive.
+     *
+     * @return the package names of the {@code include} directive
+     */
     public Set<String> getInclude()
     {
         return include;
     }
 
+    /**
+     * Sets the package names of the {@code include} directive.
+     *
+     * @param include the package names of the {@code include} directive
+     */
     public void setInclude(Set<String> include)
     {
         this.include = include;
     }
 
+    /**
+     * Returns the package names of the {@code exclude} directive.
+     *
+     * @return the package names of the {@code exclude} directive
+     */
     public Set<String> getExclude()
     {
         return exclude;
     }
 
+    /**
+     * Sets the package names of the {@code exclude} directive.
+     *
+     * @param exclude the package names of the {@code exclude} directive
+     */
     public void setExclude(Set<String> exclude)
     {
         this.exclude = exclude;

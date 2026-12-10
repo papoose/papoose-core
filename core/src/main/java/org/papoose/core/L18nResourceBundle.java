@@ -15,6 +15,12 @@ import java.util.ResourceBundle;
  */
 public class L18nResourceBundle extends PropertyResourceBundle
 {
+    /**
+     * Creates a resource bundle from a stream of properties.
+     *
+     * @param stream the stream that holds the properties
+     * @throws IOException if this constructor cannot read the stream
+     */
     public L18nResourceBundle(InputStream stream) throws IOException
     {
         super(stream);

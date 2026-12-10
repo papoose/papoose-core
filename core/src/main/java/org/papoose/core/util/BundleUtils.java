@@ -38,9 +38,22 @@ import org.papoose.core.spi.BootClasspathManager;
 
 
 /**
+ * Static methods that prepare bundle generations for the framework.
  */
 public class BundleUtils
 {
+    /**
+     * Gives a bundle generation a class loader that has no wires, and sets the state of the generation to
+     * {@link Bundle#RESOLVED}.
+     *
+     * <p>The class loader uses the class path of the archive store and the class paths of the fragments.
+     * The {@code delegateLoadClass} method of the class loader sends a request for a class in an exported package to the
+     * parent class loader. For a class in another package, {@code delegateLoadClass} throws {@link ClassNotFoundException}.
+     *
+     * @param framework the framework instance
+     * @param bundle    the bundle generation that gets the class loader
+     * @throws BundleException if an archive store cannot register a class path element
+     */
     public static void insertSystemClassLoader(Papoose framework, BundleGeneration bundle) throws BundleException
     {
         ArchiveStore currentStore = bundle.getArchiveStore();
@@ -121,11 +134,32 @@ public class BundleUtils
     }
 
 
+    /**
+     * Gives the archive store the native code descriptions that match the framework properties.
+     * If the archive store has no native code descriptions, this method does nothing.
+     *
+     * <p>A description matches if its {@code osname}, {@code processor}, {@code osversion}, {@code language}, and
+     * {@code selection-filter} parameters agree with the framework properties.
+     *
+     * @param framework    the framework instance that supplies the properties
+     * @param archiveStore the archive store of the bundle
+     * @throws BundleException if a selection filter is not valid, or if the archive store does not accept the descriptions
+     */
     public static void processNativeCodeDescriptions(Papoose framework, ArchiveStore archiveStore) throws BundleException
     {
         if (!archiveStore.getBundleNativeCodeList().isEmpty()) archiveStore.assignNativeCodeDescriptions(resolveNativeCodeDependencies(framework, archiveStore.getBundleNativeCodeList()));
     }
 
+    /**
+     * Makes sure that the framework supplies each execution environment that the bundle requires.
+     * The framework property {@link Constants#FRAMEWORK_EXECUTIONENVIRONMENT} holds a comma-separated list of the supplied
+     * execution environments.
+     *
+     * @param framework                  the framework instance that supplies the properties
+     * @param bundleExecutionEnvironment the execution environments that the bundle requires
+     * @throws BundleException if the bundle requires an execution environment and the framework property is not set,
+     *                         or if the framework does not supply a required execution environment
+     */
     public static void confirmRequiredExecutionEnvironment(Papoose framework, List<String> bundleExecutionEnvironment) throws BundleException
     {
         if (!bundleExecutionEnvironment.isEmpty())
@@ -146,6 +180,23 @@ public class BundleUtils
         }
     }
 
+    /**
+     * Creates a generation for a bundle. The fragment description of the archive store sets the type of the generation.
+     * <ul>
+     * <li>No fragment description gives a {@link BundleGeneration}.</li>
+     * <li>A fragment description without an extension gives a {@link FragmentGeneration}.</li>
+     * <li>A framework extension gives a {@link FrameworkExtensionGeneration}.</li>
+     * <li>A boot class path extension gives a {@link BootClassExtensionGeneration}.</li>
+     * </ul>
+     *
+     * @param framework    the framework instance
+     * @param bundle       the bundle controller that owns the generation
+     * @param archiveStore the archive store of the bundle
+     * @return the new generation
+     * @throws BundleException if an extension bundle imports packages, requires bundles, loads native code, imports
+     *                         packages dynamically, or has a bundle activator, or if the framework does not support
+     *                         boot class path extensions
+     */
     public static Generation allocateGeneration(Papoose framework, BundleController bundle, ArchiveStore archiveStore) throws BundleException
     {
         if (archiveStore.getFragmentDescription() != null)

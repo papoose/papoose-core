@@ -24,11 +24,18 @@ import org.papoose.core.descriptions.ExportDescription;
 
 
 /**
- *
+ * Static methods that read manifest attributes.
  */
 @SuppressWarnings({ "deprecation" })
 public class AttributeUtils
 {
+    /**
+     * Returns a read-only dictionary view of manifest attributes. The {@code put} and {@code remove} methods of the view throw
+     * {@link UnsupportedOperationException}.
+     *
+     * @param attributes the manifest attributes
+     * @return a read-only dictionary of the attribute names and values
+     */
     public static Dictionary<String, String> allocateReadOnlyDictionary(final Attributes attributes)
     {
         return new Dictionary<String, String>()
@@ -59,6 +66,18 @@ public class AttributeUtils
         };
     }
 
+    /**
+     * Returns a read-only dictionary view of manifest attributes with localized values. The {@code put} and {@code remove}
+     * methods of the view throw {@link UnsupportedOperationException}.
+     *
+     * <p>If a value starts with {@code %}, the view removes the {@code %} and uses the remaining text as a key in the
+     * resource bundle. If the resource bundle contains the key, the view returns the localized string. Otherwise, the view
+     * returns the value without the {@code %}.
+     *
+     * @param attributes     the manifest attributes
+     * @param resourceBundle the resource bundle for localized values, or {@code null}
+     * @return a read-only dictionary of the attribute names and localized values
+     */
     public static Dictionary<String, String> allocateReadOnlyI18nDictionary(final Attributes attributes, final ResourceBundle resourceBundle)
     {
         return new Dictionary<String, String>()
@@ -105,6 +124,21 @@ public class AttributeUtils
         };
     }
 
+    /**
+     * Parses the value of an {@code Export-Package} header into export descriptions.
+     *
+     * <p>If an export has no {@code version} attribute, this method uses the {@code specification-version} attribute.
+     * If both are absent, this method uses {@link ExportDescription#DEFAULT_VERSION}. This method adds the bundle symbolic name
+     * and the bundle version as attributes of each export.
+     *
+     * @param value              the value of the {@code Export-Package} header
+     * @param bundleSymbolicName the symbolic name of the bundle that exports the packages
+     * @param bundleVersion      the version of the bundle that exports the packages
+     * @return the export descriptions, in header order
+     * @throws BundleException if the {@code version} and {@code specification-version} attributes do not match, if an export
+     *                         sets the {@code bundle-symbolic-name} or {@code bundle-version} attribute, or if the header is
+     *                         not valid
+     */
     public static List<ExportDescription> parseBundleExportList(String value, String bundleSymbolicName, Version bundleVersion) throws BundleException
     {
         String[] exportDescriptions = Util.split(value, ",");

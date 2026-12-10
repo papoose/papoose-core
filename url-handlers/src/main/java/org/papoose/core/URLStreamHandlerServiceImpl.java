@@ -26,7 +26,11 @@ import org.osgi.service.url.URLStreamHandlerService;
 
 
 /**
+ * Manages URL stream handler services and content handler services for a
+ * framework.
  *
+ * <p>The {@link #start(Papoose)} method sets a URL stream handler factory and
+ * a content handler factory in the JVM.
  */
 public class URLStreamHandlerServiceImpl
 {
@@ -38,6 +42,23 @@ public class URLStreamHandlerServiceImpl
     private final static Map<String, Set<ContentHandlerHolder>> contentHandlers = new ConcurrentHashMap<>();
     private Papoose framework;
 
+    /**
+     * Starts the URL handler support for a framework.
+     *
+     * <p>This method sets a {@code URLStreamHandlerFactoryImpl} as the URL
+     * stream handler factory of the JVM. It sets a
+     * {@code ContentHandlerFactoryImpl} as the content handler factory of the
+     * JVM. If the JVM already has a factory, this method tests that factory
+     * with a URL of the sentinel test protocol.
+     *
+     * <p>This method adds two service listeners to the system bundle context.
+     * One listener tracks URL stream handler services. The other listener
+     * tracks content handler services.
+     *
+     * @param framework the framework that the support belongs to
+     * @throws FatalError if the test of a factory fails, or if the system
+     *                    bundle context rejects a listener filter
+     */
     public void start(Papoose framework)
     {
         this.framework = framework;
@@ -147,11 +168,26 @@ public class URLStreamHandlerServiceImpl
         }
     }
 
+    /**
+     * Stops the URL handler support.
+     *
+     * <p>This method clears the reference to the framework. It does not remove
+     * the factories or the service listeners.
+     */
     public void stop()
     {
         framework = null;
     }
 
+    /**
+     * Returns the URL stream handler service for a protocol.
+     *
+     * <p>This method returns the service of the first holder in the holder set
+     * for the protocol.
+     *
+     * @param protocol the URL protocol
+     * @return the URL stream handler service for the protocol
+     */
     protected URLStreamHandlerService lookupUrlStreamHandler(String protocol)
     {
         Set<UrlStreamHandlerHolder> handlerSet = getUrlStreamHandlerHolders(protocol);
@@ -161,6 +197,15 @@ public class URLStreamHandlerServiceImpl
         return handler;
     }
 
+    /**
+     * Returns the set of URL stream handler holders for a protocol.
+     *
+     * <p>If no set exists for the protocol, this method creates a new set. The
+     * new set holds one holder with the not-found URL stream handler.
+     *
+     * @param protocol the URL protocol
+     * @return the set of URL stream handler holders for the protocol
+     */
     protected Set<UrlStreamHandlerHolder> getUrlStreamHandlerHolders(String protocol)
     {
         synchronized (urlHandlers)
@@ -176,6 +221,15 @@ public class URLStreamHandlerServiceImpl
         }
     }
 
+    /**
+     * Returns the content handler for a MIME type.
+     *
+     * <p>This method returns the handler of the first holder in the holder set
+     * for the MIME type.
+     *
+     * @param mimetype the MIME type
+     * @return the content handler for the MIME type
+     */
     protected ContentHandler lookupContentHandler(String mimetype)
     {
         Set<ContentHandlerHolder> handlerSet = getContentHandlerHolders(mimetype);
@@ -185,6 +239,15 @@ public class URLStreamHandlerServiceImpl
         return handler;
     }
 
+    /**
+     * Returns the set of content handler holders for a MIME type.
+     *
+     * <p>If no set exists for the MIME type, this method creates a new set. The
+     * new set holds one holder with the not-found content handler.
+     *
+     * @param mimetype the MIME type
+     * @return the set of content handler holders for the MIME type
+     */
     protected Set<ContentHandlerHolder> getContentHandlerHolders(String mimetype)
     {
         synchronized (contentHandlers)

@@ -18,8 +18,8 @@ import org.papoose.core.protocols.resource.ResourceUrlConnection;
 /**
  * Miscellaneous URL utility methods. For internal use within the framework and
  * the URL Handlers Service.
- * <p/>
- * This class is not in the usual utils package because it needs package level
+ *
+ * <p>This class is not in the usual utils package because it needs package level
  * access to the framework's package protected methods.
  */
 public class UrlUtils
@@ -31,10 +31,10 @@ public class UrlUtils
      * Generate a code source URL used when loading classes from a particular Bundle.
      * We could have used the Bundle location but we cannot guarantee that the
      * location will be a valid URL.
-     * <p/>
-     * This URL can be used to access the JAR that was loaded.
-     * <p/>
-     * <code>codesource://bundle:generation@framework/file</code>
+     *
+     * <p>This URL can be used to access the JAR that was loaded.
+     *
+     * <p><code>codesource://bundle:generation@framework/file</code>
      *
      * @param frameworkName the name of the particular framework instance
      * @param bundleId      the id of the Bundle
@@ -60,8 +60,8 @@ public class UrlUtils
 
     /**
      * Generate a URL that references a resource within a ResourceHandle inside a Bundle.
-     * <p/>
-     * <code>entry://bundle:generation@framework/file</code>
+     *
+     * <p><code>entry://bundle:generation@framework/file</code>
      *
      * @param frameworkName the name of the particular framework instance
      * @param bundleId      the id of the Bundle
@@ -88,8 +88,8 @@ public class UrlUtils
 
     /**
      * Generate a URL that references a resource within a ResourceHandle inside a Bundle.
-     * <p/>
-     * <code>resource://bundle:generation@framework:location/file</code>
+     *
+     * <p><code>resource://bundle:generation@framework:location/file</code>
      *
      * @param frameworkName the name of the particular framework instance
      * @param bundleId      the id of the Bundle
@@ -115,6 +115,18 @@ public class UrlUtils
         return result;
     }
 
+    /**
+     * Creates a connection for a {@code codesource} URL. The method reads the
+     * framework name from the URL host. The URL user info holds the bundle ID
+     * and the generation, separated by a colon.
+     *
+     * @param url the {@code codesource} URL
+     * @return a connection for the URL
+     * @throws IOException if the framework is not available, or if the user info
+     *                     does not hold a non-negative bundle ID and a
+     *                     non-negative generation. The method throws a
+     *                     {@code MalformedURLException} in these cases.
+     */
     public static URLConnection allocateCodesourceConnection(URL url) throws IOException
     {
         try
@@ -149,6 +161,18 @@ public class UrlUtils
         throw new MalformedURLException("Invalid format");
     }
 
+    /**
+     * Creates a connection for a {@code entry} URL. The method reads the
+     * framework name from the URL host. The URL user info holds the bundle ID
+     * and the generation, separated by a colon.
+     *
+     * @param url the {@code entry} URL
+     * @return a connection for the URL
+     * @throws IOException if the framework is not available, or if the user info
+     *                     does not hold a non-negative bundle ID and a
+     *                     non-negative generation. The method throws a
+     *                     {@code MalformedURLException} in these cases.
+     */
     public static URLConnection allocatEntryConnection(URL url) throws IOException
     {
         try
@@ -183,6 +207,19 @@ public class UrlUtils
         throw new MalformedURLException("Invalid format");
     }
 
+    /**
+     * Creates a connection for a {@code resource} URL. The method reads the
+     * framework name from the URL host. The URL user info holds the bundle ID
+     * and the generation, separated by a colon. The URL port holds the
+     * location of the resource handle in the bundle.
+     *
+     * @param url the {@code resource} URL
+     * @return a connection for the URL
+     * @throws IOException if the framework is not available, or if the user info
+     *                     does not hold a non-negative bundle ID and a
+     *                     non-negative generation. The method throws a
+     *                     {@code MalformedURLException} in these cases.
+     */
     public static URLConnection allocateResourceConnection(URL url) throws IOException
     {
         try

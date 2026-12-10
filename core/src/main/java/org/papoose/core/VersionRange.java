@@ -7,11 +7,20 @@ import org.osgi.framework.Version;
 
 
 /**
- *
+ * A range of versions with a start version and an optional end version. A
+ * range with no end version has no upper limit. Each end of the range can be
+ * inclusive or exclusive.
  */
 public class VersionRange
 {
+    /**
+     * The version 0.0.0. {@link #includes(Version)} uses this version when it
+     * receives {@code null}.
+     */
     public static final Version DEFAULT_VERSION = new Version(0, 0, 0);
+    /**
+     * The range that includes version 0.0.0 and all later versions.
+     */
     public static final VersionRange DEFAULT_VERSION_RANGE = new VersionRange(new Version(0, 0, 0), null, true, false);
     private final Version start;
     private final Version end;
@@ -19,6 +28,19 @@ public class VersionRange
     private final boolean endIncluding;
     private transient volatile String string;
 
+    /**
+     * Creates a version range.
+     *
+     * @param start          the start version of the range
+     * @param end            the end version of the range, or {@code null} for no
+     *                       upper limit
+     * @param startIncluding {@code true} if the range includes the start version
+     * @param endIncluding   {@code true} if the range includes the end version
+     * @throws IllegalArgumentException if {@code start} is {@code null}, if
+     *                                  {@code start} is after {@code end}, or
+     *                                  if {@code start} equals {@code end} and
+     *                                  one end of the range is exclusive
+     */
     public VersionRange(Version start, Version end, boolean startIncluding, boolean endIncluding)
     {
         if (start == null) throw new IllegalArgumentException("Start is null");
@@ -35,6 +57,13 @@ public class VersionRange
         this.endIncluding = endIncluding;
     }
 
+    /**
+     * Returns whether this range includes a version.
+     *
+     * @param version the version to test. The method uses
+     *                {@link #DEFAULT_VERSION} when this value is {@code null}.
+     * @return {@code true} if this range includes the version
+     */
     public boolean includes(Version version)
     {
         if (version == null) version = DEFAULT_VERSION;

@@ -13,10 +13,14 @@ import org.papoose.core.util.ToStringCreator;
 
 
 /**
- *
+ * One clause of the {@code Bundle-NativeCode} header of a bundle.
+ * The natural order compares the operating system version, then the language, then the ordinal.
  */
 public class NativeCodeDescription implements Comparable<NativeCodeDescription>
 {
+    /**
+     * A description with no paths, no parameters, and the ordinal 0.
+     */
     public final static NativeCodeDescription WILDCARD = new NativeCodeDescription(Collections.<String>emptySet(), Collections.<String, Object>emptyMap(), 0);
     private final Set<String> paths;
     private final Map<String, Object> parameters;
@@ -24,6 +28,14 @@ public class NativeCodeDescription implements Comparable<NativeCodeDescription>
     private transient Version osVersion;
     private transient String language;
 
+    /**
+     * Creates a description of one native code clause.
+     * The description keeps unmodifiable views of the set and the map.
+     *
+     * @param paths the paths of the native libraries in the clause
+     * @param parameters the parameters of the clause
+     * @param ordinal the position of the clause in the header
+     */
     public NativeCodeDescription(Set<String> paths, Map<String, Object> parameters, int ordinal)
     {
         this.paths = Collections.unmodifiableSet(paths);
@@ -31,16 +43,31 @@ public class NativeCodeDescription implements Comparable<NativeCodeDescription>
         this.ordinal = ordinal;
     }
 
+    /**
+     * Returns the paths of the native libraries in this clause.
+     *
+     * @return an unmodifiable set of paths
+     */
     public Set<String> getPaths()
     {
         return paths;
     }
 
+    /**
+     * Returns the parameters of this clause.
+     *
+     * @return an unmodifiable map of parameter names to values
+     */
     public Map<String, Object> getParameters()
     {
         return parameters;
     }
 
+    /**
+     * Returns the operating system version that the {@code osversion} parameter gives.
+     *
+     * @return the operating system version, or {@code null} if the parameter value is not a valid version
+     */
     @SuppressWarnings({ "EmptyCatchBlock" })
     public Version getOsVersion()
     {
@@ -57,6 +84,11 @@ public class NativeCodeDescription implements Comparable<NativeCodeDescription>
         return osVersion;
     }
 
+    /**
+     * Returns the value of the {@code language} parameter.
+     *
+     * @return the value of the {@code language} parameter, or {@code null} if the parameter is not set
+     */
     public String getLanguage()
     {
         if (language == null)

@@ -12,7 +12,7 @@ import org.papoose.core.spi.ArchiveStore;
 
 
 /**
- *
+ * Static methods for locales and localized resource bundles.
  */
 public class I18nUtils
 {
@@ -74,8 +74,8 @@ public class I18nUtils
 
     /**
      * Parse a string to obtain a Locale instance.
-     * <p/>
-     * I don't know why <code>Locale</code> doesn't have a handy utility method
+     *
+     * <p>I don't know why <code>Locale</code> doesn't have a handy utility method
      * to do this.
      *
      * @param locale a locale in string form

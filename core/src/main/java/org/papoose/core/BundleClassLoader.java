@@ -35,7 +35,9 @@ import org.papoose.core.spi.ArchiveStore;
 
 
 /**
- *
+ * The class loader of a bundle generation. It loads classes through the wires
+ * of the generation, the required bundles, the bound class path and the
+ * dynamic imports.
  */
 public class BundleClassLoader extends NamedClassLoader implements BundleReference
 {
@@ -50,6 +52,22 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     private final Set<ArchiveStore> archiveStores;
     private volatile boolean lazyActivation;
 
+    /**
+     * Creates a class loader for a bundle generation. The class loader uses the
+     * location of the bundle as its name and the framework class loader as its
+     * parent.
+     *
+     * @param framework        the framework instance
+     * @param bundleGeneration the bundle generation that owns this class loader
+     * @param wires            the wires of the imported packages
+     * @param requiredBundles  the wires to the required bundles
+     * @param exportedPackages the names of the packages that the bundle exports
+     * @param dynamicImports   the dynamic import descriptions of the bundle
+     * @param boundClassPath   the bound class path of the bundle
+     * @param archiveStores    the archive stores that {@link #findLibrary(String)}
+     *                         searches for native libraries
+     * @throws BundleException this constructor does not throw this exception
+     */
     public BundleClassLoader(Papoose framework,
                              BundleGeneration bundleGeneration,
                              Set<Wire> wires,
@@ -88,11 +106,21 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         return bundleGeneration;
     }
 
+    /**
+     * Returns the wires of this class loader.
+     *
+     * @return an unmodifiable view of the wires
+     */
     public Set<Wire> getWires()
     {
         return Collections.unmodifiableSet(wires);
     }
 
+    /**
+     * Returns the names of the packages that the bundle exports.
+     *
+     * @return a copy of the package names
+     */
     public String[] getExportedPackages()
     {
         String[] result = new String[exportedPackages.length];
@@ -254,6 +282,27 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         return path;
     }
 
+    /**
+     * Loads a class without boot delegation. The method searches these
+     * sources in this order:
+     * <ol>
+     * <li>the classes that this class loader loaded before</li>
+     * <li>the wires of the imported packages</li>
+     * <li>the wires to the required bundles</li>
+     * <li>the bound class path</li>
+     * <li>the dynamic imports</li>
+     * </ol>
+     *
+     * <p>If a wire of an imported package matches the class, the method loads
+     * the class from that wire only. If the bundle exports the package of the
+     * class, the search stops after the bound class path. For a dynamic import
+     * that matches the package, the method asks the bundle manager for a wire.
+     * The method adds that wire to the wires of this class loader.
+     *
+     * @param className the name of the class
+     * @return the class
+     * @throws ClassNotFoundException if the method cannot find the class
+     */
     @SuppressWarnings({ "EmptyCatchBlock" })
     protected synchronized Class<?> delegateLoadClass(String className) throws ClassNotFoundException
     {

@@ -25,8 +25,8 @@ import org.papoose.core.PapooseFrameworkFactory;
 
 /**
  * A simple class to instantiate a single instance of {@link Framework}.
- * <p/>
- * Note that this class does not use the Java&#8482; SE 6 <code>ServiceLoader</code>
+ *
+ * <p>Note that this class does not use the Java&#8482; SE 6 <code>ServiceLoader</code>
  * class to create a FrameworkFactory instance.  This class is hardcoded to always
  * instantiate an instance of {@link PapooseFrameworkFactory}.
  * from the resource.
@@ -53,32 +53,32 @@ public class Main
     /**
      * The property name used to specify the initial start level value that is
      * assigned to a Bundle when it is first installed.
-     * <p/>
-     * See {@link StartLevel#setInitialBundleStartLevel(int)} for more details.
+     *
+     * <p>See {@link StartLevel#setInitialBundleStartLevel(int)} for more details.
      */
     public static final String BUNDLE_START_LEVEL = "papoose.startlevel.bundle";
 
     /**
      * Construct an instance of {@link org.papoose.core.PapooseFramework}.
-     * <p/>
-     * The steps taken are
+     *
+     * <p>The steps taken are
      * <ol>
      * <li>initialize the instance using properties from a properties file
      * located located by a URL in the systems property "papoose.config.properties".</li>
      * <li>install and optionally start bundles.  The lists of bundles to
      * install are found under the following property keys:
      * <dl>
-     * <dt><tt>papoose.auto.install</tt></dt>
+     * <dt>{@code papoose.auto.install}</dt>
      * <dd>A space delimited list of bundle URLs to be installed when the
      * framework has been started.</dd>
-     * <dt><tt>papoose.auto.install</tt>.N</dt>
+     * <dt>{@code papoose.auto.install.N}</dt>
      * <dd>A space delimited list of bundle URLs to be installed when the
      * framework has been started.  When N is a non-negative integer the
      * bundles that are installed have their start level set to that integer.</dd>
-     * <dt><tt>papoose.auto.start</tt></dt>
+     * <dt>{@code papoose.auto.start}</dt>
      * <dd>A space delimited list of bundle URLs to be installed and started
      * when the framework has been started.</dd>
-     * <dt><tt>papoose.auto.start</tt>.N</dt>
+     * <dt>{@code papoose.auto.start.N}</dt>
      * <dd>A space delimited list of bundle URLs to be installed and started
      * when the framework has been started.  When N is a non-negative integer
      * the bundles that are installed have their start level set to that
@@ -87,8 +87,8 @@ public class Main
      * </li>
      * <li>start the framework instance and wait for it to be stopped</li>
      * </ol>
-     * <p/>
-     * The framework instance can be interrupted but an orderly shutdown by
+     *
+     * <p>The framework instance can be interrupted but an orderly shutdown by
      * having a bundle call {@link Bundle#stop()} on the system bundle.
      *
      * @param args not used

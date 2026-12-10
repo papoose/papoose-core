@@ -14,12 +14,19 @@ import org.papoose.core.spi.ArchiveStore;
 
 
 /**
- *
+ * A generation of a fragment bundle. A fragment generation holds a reference
+ * to its host bundle generation.
  */
 public class FragmentGeneration extends Generation
 {
     private BundleGeneration host;
 
+    /**
+     * Creates a fragment generation with no host.
+     *
+     * @param bundleController the bundle controller of the bundle
+     * @param archiveStore the archive store of this generation
+     */
     public FragmentGeneration(BundleController bundleController, ArchiveStore archiveStore)
     {
         super(bundleController, archiveStore);
@@ -30,11 +37,21 @@ public class FragmentGeneration extends Generation
         // TODO: Implement this method.
     }
 
+    /**
+     * Returns the host bundle generation of this fragment.
+     *
+     * @return the host bundle generation, or {@code null} if no host is set
+     */
     public BundleGeneration getHost()
     {
         return host;
     }
 
+    /**
+     * Sets the host bundle generation of this fragment.
+     *
+     * @param host the host bundle generation
+     */
     public void setHost(BundleGeneration host)
     {
         this.host = host;

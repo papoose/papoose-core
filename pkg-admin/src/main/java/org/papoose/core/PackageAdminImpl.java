@@ -30,7 +30,7 @@ import org.papoose.core.descriptions.ExportDescription;
 
 
 /**
- *
+ * Implements the OSGi package admin service.
  */
 public class PackageAdminImpl implements PackageAdmin
 {
@@ -39,6 +39,14 @@ public class PackageAdminImpl implements PackageAdmin
     private volatile Papoose framework;
     private volatile ServiceRegistration serviceRegistration;
 
+    /**
+     * Starts the service for a framework.
+     *
+     * <p>This method registers this object as a {@link PackageAdmin} service
+     * with the system bundle context.
+     *
+     * @param framework the framework that the service belongs to
+     */
     public void start(Papoose framework)
     {
         this.framework = framework;
@@ -48,6 +56,12 @@ public class PackageAdminImpl implements PackageAdmin
         this.serviceRegistration = context.registerService(PackageAdmin.class.getName(), this, null);
     }
 
+    /**
+     * Stops the service.
+     *
+     * <p>This method unregisters the service and clears the reference to the
+     * framework.
+     */
     public void stop()
     {
         serviceRegistration.unregister();
@@ -58,8 +72,8 @@ public class PackageAdminImpl implements PackageAdmin
 
     /**
      * Gets the exported packages for the specified bundle.
-     * <p/>
-     * The implementation checks to make sure that the bundle belongs to the
+     *
+     * <p>The implementation checks to make sure that the bundle belongs to the
      * same framework instance as the one that this package admin service
      * belongs to.  If not, it returns null.
      *

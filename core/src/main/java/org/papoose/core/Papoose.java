@@ -42,10 +42,14 @@ import org.papoose.core.util.Util;
 
 
 /**
- *
+ * A Papoose framework instance. Each instance has a framework ID and a
+ * framework name that are unique in the JVM.
  */
 public final class Papoose
 {
+    /**
+     * The value of the {@code org.osgi.framework.version} framework property.
+     */
     public final static String FRAMEWORK_VERSION = "1.5";
 
     private final static String CLASS_NAME = Papoose.class.getName();
@@ -100,8 +104,8 @@ public final class Papoose
 
     /**
      * Install the store, thread pool and setup a hierarchy of properties.
-     * <p/>
-     * The framework instance gets registered and is accessible via its unique
+     *
+     * <p>The framework instance gets registered and is accessible via its unique
      * framework id.
      *
      * @param store           the bundle store to use
@@ -114,8 +118,8 @@ public final class Papoose
 
     /**
      * Install the store, thread pool and setup a hierarchy of properties.
-     * <p/>
-     * The framework instance gets registered and is accessible via its unique
+     *
+     * <p>The framework instance gets registered and is accessible via its unique
      * framework id.
      *
      * @param store           the bundle store to use
@@ -129,8 +133,8 @@ public final class Papoose
 
     /**
      * Install the store, thread pool and setup a hierarchy of properties.
-     * <p/>
-     * The framework instance gets registered and is accessible via its unique
+     *
+     * <p>The framework instance gets registered and is accessible via its unique
      * framework id.
      *
      * @param frameworkName   the name of this framework instance.  It must be
@@ -147,8 +151,8 @@ public final class Papoose
 
     /**
      * Install the store, thread pool and setup a hierarchy of properties.
-     * <p/>
-     * The framework instance gets registered and is accessible via its unique
+     *
+     * <p>The framework instance gets registered and is accessible via its unique
      * framework id.
      *
      * @param frameworkName   the name of this framework instance.  It must be
@@ -218,11 +222,23 @@ public final class Papoose
         return acc;
     }
 
+    /**
+     * Returns the context class loader of the thread that created this framework
+     * instance.
+     *
+     * @return the context class loader of the thread that created this
+     *         framework instance
+     */
     public ClassLoader getClassLoader()
     {
         return classLoader;
     }
 
+    /**
+     * Returns the bundle manager of this framework instance.
+     *
+     * @return the bundle manager of this framework instance
+     */
     public BundleManager getBundleManager()
     {
         return bundleManager;
@@ -233,31 +249,70 @@ public final class Papoose
         return serviceRegistry;
     }
 
+    /**
+     * Returns the thread pool of this framework instance.
+     *
+     * @return the thread pool of this framework instance
+     */
     public ExecutorService getExecutorService()
     {
         return executorService;
     }
 
+    /**
+     * Returns the framework name. If the constructor receives no name, the
+     * framework name is {@code org.papoose.framework-} followed by the framework
+     * ID.
+     *
+     * @return the framework name
+     */
     public String getFrameworkName()
     {
         return frameworkName;
     }
 
+    /**
+     * Returns the framework ID. The framework sets a different ID for each
+     * framework instance in the JVM.
+     *
+     * @return the framework ID
+     */
     public int getFrameworkId()
     {
         return frameworkId;
     }
 
+    /**
+     * Returns the start level that the framework gives to the start manager when
+     * the framework starts.
+     *
+     * @return the start level of the framework
+     */
     public int getStartLevel()
     {
         return startLevel;
     }
 
+    /**
+     * Returns the start manager that starts and stops bundles for this framework
+     * instance.
+     *
+     * @return the start manager of this framework instance
+     */
     public StartManager getStartManager()
     {
         return startManager;
     }
 
+    /**
+     * Sets the start manager that starts and stops bundles for this framework
+     * instance.
+     *
+     * @param startManager the start manager to use, or {@code null} to use a new
+     *                     {@code DefaultStartManager}
+     * @throws IllegalStateException if the framework is in the {@code STARTING},
+     *                               {@code STOPPING} or {@code ACTIVE} state
+     */
     public void setStartManager(StartManager startManager)
     {
         synchronized (lock)
@@ -277,6 +332,14 @@ public final class Papoose
         }
     }
 
+    /**
+     * Sets the start level that the framework gives to the start manager when
+     * the framework starts. If the framework is in the {@code STARTING},
+     * {@code STOPPING} or {@code ACTIVE} state, this method also logs a warning.
+     *
+     * @param startLevel the start level. It must be 1 or more.
+     * @throws IllegalArgumentException if {@code startLevel} is less than 1
+     */
     public void setStartLevel(int startLevel)
     {
         if (startLevel < 1) throw new IllegalArgumentException("Invalid start level");
@@ -291,6 +354,15 @@ public final class Papoose
         }
     }
 
+    /**
+     * Returns a copy of the boot delegation entries. The framework assembles
+     * these entries from the {@code org.osgi.framework.bootdelegation} property
+     * when it initializes. The framework always adds the {@code org.papoose.}
+     * and {@code org.osgi.} entries. The framework removes the {@code *} from an
+     * entry that ends with {@code .*}.
+     *
+     * @return a copy of the boot delegation entries
+     */
     public String[] getBootDelegates()
     {
         String[] result = new String[bootDelegates.length];
@@ -332,11 +404,24 @@ public final class Papoose
         }
     }
 
+    /**
+     * Returns the trust manager of this framework instance.
+     *
+     * @return the trust manager of this framework instance
+     */
     public TrustManager getTrustManager()
     {
         return trustManager;
     }
 
+    /**
+     * Sets the trust manager of this framework instance.
+     *
+     * @param trustManager the trust manager to use
+     * @throws IllegalArgumentException if {@code trustManager} is {@code null}
+     * @throws IllegalStateException if the framework is in the {@code STARTING},
+     *                               {@code STOPPING} or {@code ACTIVE} state
+     */
     public void setTrustManager(TrustManager trustManager)
     {
         if (trustManager == null) throw new IllegalArgumentException("Trust manager cannot be null");
@@ -351,21 +436,47 @@ public final class Papoose
         }
     }
 
+    /**
+     * Returns the value of a framework property.
+     *
+     * @param key the key of the property
+     * @return the value of the property, or {@code null} if the property has
+     *         no value
+     */
     public Object getProperty(String key)
     {
         return properties.get(key);
     }
 
+    /**
+     * Returns the framework properties. The method returns the properties object
+     * of the framework, not a copy.
+     *
+     * @return the framework properties
+     */
     public Properties getProperties()
     {
         return properties;
     }
 
+    /**
+     * Returns the resolver of this framework instance.
+     *
+     * @return the resolver of this framework instance
+     */
     public Resolver getResolver()
     {
         return resolver;
     }
 
+    /**
+     * Sets the resolver of this framework instance.
+     *
+     * @param resolver the resolver to use
+     * @throws IllegalArgumentException if {@code resolver} is {@code null}
+     * @throws IllegalStateException if the framework is in the {@code STARTING},
+     *                               {@code STOPPING} or {@code ACTIVE} state
+     */
     public void setResolver(Resolver resolver)
     {
         if (resolver == null) throw new IllegalArgumentException("Resolver cannot be null");
@@ -382,8 +493,8 @@ public final class Papoose
 
     /**
      * Get the system bundle context.
-     * <p/>
-     * Somtimes the framework may not be started and so getting a "regular"
+     *
+     * <p>Somtimes the framework may not be started and so getting a "regular"
      * bundle context would return null.  This method will always return the
      * system bundle context.
      *
@@ -423,6 +534,16 @@ public final class Papoose
         return systemBundleContext;
     }
 
+    /**
+     * Initializes the framework. In the {@code INSTALLED} state, this method
+     * starts the bundle store, the resolver, the service registry and the boot
+     * level services. It also installs the system bundle and loads the bundles.
+     * In the {@code INSTALLED} and {@code RESOLVED} states, this method sets the
+     * framework to the {@code STARTING} state.
+     *
+     * @throws PapooseException if the initialization fails, or if the framework
+     *                          is in an invalid state
+     */
     public void init() throws PapooseException
     {
         synchronized (lock)
@@ -431,6 +552,12 @@ public final class Papoose
         }
     }
 
+    /**
+     * Stops the resolver, unloads the bundles, stops the boot level services and
+     * stops the bundle store.
+     *
+     * @throws PapooseException if the bundle store fails to stop
+     */
     public void destroy() throws PapooseException
     {
         BundleManager manager = getBundleManager();
@@ -444,6 +571,15 @@ public final class Papoose
         manager.getStore().stop();
     }
 
+    /**
+     * Starts the framework. In the {@code INSTALLED}, {@code RESOLVED} and
+     * {@code STARTING} states, this method gives the start level to the start
+     * manager and sets the framework to the {@code ACTIVE} state. In the
+     * {@code INSTALLED} state, this method initializes the framework first.
+     *
+     * @throws PapooseException if the framework fails to start, or if the
+     *                          framework is in an invalid state
+     */
     public void start() throws PapooseException
     {
         synchronized (lock)
@@ -452,6 +588,15 @@ public final class Papoose
         }
     }
 
+    /**
+     * Stops the framework. In the {@code ACTIVE} state, this method sets the
+     * framework to the {@code STOPPING} state. The executor service then stops
+     * the framework in a different thread. In the {@code STARTING} state, this
+     * method stops the framework in the current thread.
+     *
+     * @throws PapooseException if the framework fails to stop, or if the
+     *                          framework is in an invalid state
+     */
     public void stop() throws PapooseException
     {
         synchronized (lock)
@@ -460,6 +605,13 @@ public final class Papoose
         }
     }
 
+    /**
+     * Updates the framework. In the {@code ACTIVE} state, the executor service
+     * stops the framework and then starts it again in a different thread.
+     *
+     * @throws PapooseException if the update fails, or if the framework is in
+     *                          an invalid state
+     */
     public void update() throws PapooseException
     {
         synchronized (lock)
@@ -497,11 +649,25 @@ public final class Papoose
         return frameworkEvent;
     }
 
+    /**
+     * Asks the start manager to start a bundle.
+     *
+     * @param bundle  the bundle generation to start
+     * @param options the start options
+     * @throws BundleException if the start manager fails to start the bundle
+     */
     public void requestStart(BundleGeneration bundle, int options) throws BundleException
     {
         startManager.start(bundle, options);
     }
 
+    /**
+     * Asks the start manager to stop a bundle.
+     *
+     * @param bundle  the bundle generation to stop
+     * @param options the stop options
+     * @throws BundleException if the start manager fails to stop the bundle
+     */
     public void requestStop(BundleGeneration bundle, int options) throws BundleException
     {
         startManager.stop(bundle, options);
@@ -786,6 +952,12 @@ public final class Papoose
         }
     }
 
+    /**
+     * Returns the state of the framework as a {@link Bundle} state constant. In
+     * an invalid state, this method returns {@code UNINSTALLED}.
+     *
+     * @return the state of the framework
+     */
     public int getState()
     {
         return state.getState();

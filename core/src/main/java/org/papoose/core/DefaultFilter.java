@@ -16,10 +16,12 @@ import org.papoose.core.filter.Expr;
 
 
 /**
- *
+ * A filter that matches service properties and dictionaries against a filter
+ * expression.
  */
 public class DefaultFilter implements Filter
 {
+    /** A filter that matches every service reference and every dictionary. */
     public static final Filter TRUE = new Filter()
     {
         public boolean match(ServiceReference serviceReference)
@@ -39,6 +41,7 @@ public class DefaultFilter implements Filter
             return true;
         }
     };
+    /** A filter that matches no service reference and no dictionary. */
     public static final Filter FALSE = new Filter()
     {
         public boolean match(ServiceReference serviceReference)
@@ -60,6 +63,11 @@ public class DefaultFilter implements Filter
     };
     private final Expr expr;
 
+    /**
+     * Creates a filter for the given filter expression.
+     *
+     * @param expr the filter expression, which must not be {@code null}
+     */
     public DefaultFilter(Expr expr)
     {
         assert expr != null;

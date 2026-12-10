@@ -10,13 +10,21 @@ import org.osgi.service.permissionadmin.PermissionInfo;
 
 
 /**
- *
+ * Implements the OSGi permission admin service.
  */
 public class PermissionAdminImpl implements PermissionAdmin
 {
     private Papoose framework;
     private ServiceRegistration registration;
 
+    /**
+     * Starts the service for a framework.
+     *
+     * <p>This method registers this object as a {@link PermissionAdmin}
+     * service with the system bundle context.
+     *
+     * @param framework the framework that the service belongs to
+     */
     public void start(Papoose framework)
     {
         this.framework = framework;
@@ -26,6 +34,12 @@ public class PermissionAdminImpl implements PermissionAdmin
         registration = context.registerService(PermissionAdmin.class.getName(), this, null);
     }
 
+    /**
+     * Stops the service.
+     *
+     * <p>This method unregisters the service and clears the reference to the
+     * framework.
+     */
     public void stop()
     {
         BundleContext context = framework.getSystemBundleContext();

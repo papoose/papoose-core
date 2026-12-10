@@ -5,7 +5,7 @@ package org.papoose.core.util;
 
 /**
  * Spring's default <code>toString()</code> styler.
- * <p/>
+ *
  * <p>This class is used by {@link ToStringCreator} to style <code>toString()</code>
  * output in a consistent manner according to Spring conventions.
  *
@@ -29,6 +29,8 @@ public class DefaultToStringStyler implements ToStringStyler
 
     /**
      * Return the ValueStyler used by this ToStringStyler.
+     *
+     * @return the value styler
      */
     protected final ValueStyler getValueStyler()
     {
@@ -70,11 +72,23 @@ public class DefaultToStringStyler implements ToStringStyler
         styleFieldEnd(buffer, fieldName);
     }
 
+    /**
+     * Appends a space, the field name, and {@code " = "} to the buffer.
+     *
+     * @param buffer    the buffer to append to
+     * @param fieldName the name of the field
+     */
     protected void styleFieldStart(StringBuilder buffer, String fieldName)
     {
         buffer.append(' ').append(fieldName).append(" = ");
     }
 
+    /**
+     * Appends the end of a field to the buffer. This implementation appends nothing.
+     *
+     * @param buffer    the buffer to append to
+     * @param fieldName the name of the field
+     */
     protected void styleFieldEnd(StringBuilder buffer, String fieldName)
     {
     }

@@ -31,7 +31,10 @@ import org.papoose.core.spi.ProtectionDomainFactory;
 
 
 /**
+ * Implements the OSGi conditional permission admin service.
  *
+ * <p>This class also implements a synchronous bundle listener and a
+ * protection domain factory.
  */
 public class ConditionalPermissionAdminImpl implements ConditionalPermissionAdmin, SynchronousBundleListener, ProtectionDomainFactory
 {
@@ -40,6 +43,16 @@ public class ConditionalPermissionAdminImpl implements ConditionalPermissionAdmi
     private ServiceRegistration registration;
     private ProtectionDomainFactory savedFactory;
 
+    /**
+     * Starts the service for a framework.
+     *
+     * <p>This method saves the protection domain factory of the bundle manager.
+     * Then it sets this object as the protection domain factory. It adds this
+     * object as a bundle listener to the system bundle context. It registers
+     * this object as a {@link ConditionalPermissionAdmin} service.
+     *
+     * @param framework the framework that the service belongs to
+     */
     public void start(Papoose framework)
     {
         this.framework = framework;
@@ -54,6 +67,13 @@ public class ConditionalPermissionAdminImpl implements ConditionalPermissionAdmi
         this.registration = context.registerService(ConditionalPermissionAdmin.class.getName(), this, null);
     }
 
+    /**
+     * Stops the service.
+     *
+     * <p>This method unregisters the service and removes this object as a
+     * bundle listener. It sets the protection domain factory of the bundle
+     * manager back to the factory that {@link #start(Papoose)} saved.
+     */
     public void stop()
     {
         BundleContext context = framework.getSystemBundleContext();

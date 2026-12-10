@@ -6,10 +6,16 @@ package org.papoose.core.resolver;
 import org.papoose.core.Generation;
 
 /**
- *
+ * A candidate for a generation that is unresolved and not bound to
+ * fragments.
  */
 public class UnBound extends UnResolved
 {
+    /**
+     * Creates an unbound candidate for a generation.
+     *
+     * @param toBeResolved the generation to resolve
+     */
     public UnBound(Generation toBeResolved)
     {
         super(toBeResolved);

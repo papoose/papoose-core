@@ -24,7 +24,9 @@ import org.papoose.core.util.ToStringCreator;
 
 
 /**
+ * A {@link Store} that keeps its data in memory.
  *
+ * <p>The {@link #loadBundleStores()} method always returns an empty list.
  */
 public class MemoryStore implements Store
 {
@@ -34,11 +36,21 @@ public class MemoryStore implements Store
     private final Properties properties = new Properties();
     private final Clock clock;
 
+    /**
+     * Creates a memory store that uses the system UTC clock.
+     */
     public MemoryStore()
     {
         this(Clock.systemUTC());
     }
 
+    /**
+     * Creates a memory store.
+     *
+     * @param clock the clock that the store gives to each bundle store that it
+     *              creates
+     * @throws IllegalArgumentException if {@code clock} is null
+     */
     public MemoryStore(Clock clock)
     {
         if (clock == null) throw new IllegalArgumentException("Clock cannot be null");

@@ -8,12 +8,12 @@ import org.papoose.core.PapooseException;
 /**
  * Maps a bundle location string to an <code>InputStream</code> which is used
  * to load a bundle.
- * <p/>
- * A custom location mapper can be designated by passing one in the properties
+ *
+ * <p>A custom location mapper can be designated by passing one in the properties
  * object of the <code>Papoose</code> constructor.  Use the key
  * <code>org.papoose.core.framework.spi.BootClasspathManager</code>.
- * <p/>
- * Note to implementers: Do not assume that archive store that was passed to
+ *
+ * <p>Note to implementers: Do not assume that archive store that was passed to
  * <code>add()</code> is the same instance that is passed to
  * <code>remove()</code>.
  *
@@ -22,6 +22,10 @@ import org.papoose.core.PapooseException;
  */
 public interface BootClasspathManager
 {
+    /**
+     * The framework property key for the boot classpath manager. The framework
+     * reads the boot classpath manager from the property with this key.
+     */
     public static final String BOOT_CLASSPATH_MANAGER = BootClasspathManager.class.getName();
 
     /**

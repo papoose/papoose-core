@@ -16,8 +16,8 @@ import org.papoose.core.descriptions.ImportDescription;
 
 /**
  * Interface for resolvers.
- * <p/>
- * <b>Note:</b> No effort is made to protect against concurrent access of this
+ *
+ * <p><b>Note:</b> No effort is made to protect against concurrent access of this
  * interface's methods.  It is up to the implementer to ensure thread safety.
  */
 public interface Resolver
@@ -25,8 +25,8 @@ public interface Resolver
     /**
      * Called by the owning framework to notify the resolver that the framework
      * is starting.  The owning framework passes a reference to itself.
-     * <p/>
-     * If an error occurs that prevents the resolver from functioning properly
+     *
+     * <p>If an error occurs that prevents the resolver from functioning properly
      * an exception will be thrown.  When this happens, the owning framework
      * will shutdown and throw an exception for its start method.
      *
@@ -45,8 +45,8 @@ public interface Resolver
 
     /**
      * Notify the resolve that a bundle has been added.
-     * <p/>
-     * The bundle will be fully installed when this method is called.
+     *
+     * <p>The bundle will be fully installed when this method is called.
      *
      * @param bundle the bundle that was added.
      */
@@ -54,8 +54,8 @@ public interface Resolver
 
     /**
      * Notify the resolver that a bundle has been removed.
-     * <p/>
-     * The bundle will be fully uninstalled when this method is called.
+     *
+     * <p>The bundle will be fully uninstalled when this method is called.
      *
      * @param bundle the bundle that was removed.
      */

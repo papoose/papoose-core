@@ -18,7 +18,9 @@ import org.osgi.framework.ServiceRegistration;
 
 
 /**
- *
+ * The framework implementation of {@link ServiceRegistration}. It holds the
+ * service properties, the service ID, and a weak reference to the service
+ * registry.
  */
 public final class ServiceRegistrationImpl implements ServiceRegistration
 {
@@ -26,6 +28,15 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
     private final long serviceId;
     private final WeakReference<ServiceRegistry> serviceRegistry;
 
+    /**
+     * Creates a service registration. The constructor reads the service ID from
+     * the {@code service.id} property.
+     *
+     * @param properties      the service properties. They must contain a
+     *                        {@code Long} service ID and an {@code Integer}
+     *                        service ranking.
+     * @param serviceRegistry the service registry for this registration
+     */
     public ServiceRegistrationImpl(Dictionary<String, Object> properties, ServiceRegistry serviceRegistry)
     {
         assert properties != null;
@@ -116,6 +127,9 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
         return Arrays.toString((Object[]) properties.get(Constants.OBJECTCLASS)) + "/" + serviceId;
     }
 
+    /**
+     * The {@link ServiceReference} of the service of this registration.
+     */
     public final class ServiceReferenceImpl implements ServiceReference
     {
         /**

@@ -11,8 +11,8 @@ import org.papoose.core.PapooseException;
 /**
  * Maps a bundle location string to an <code>InputStream</code> which is used
  * to load a bundle.
- * <p/>
- * A custom location mapper can be designated by passing one in the properties
+ *
+ * <p>A custom location mapper can be designated by passing one in the properties
  * object of the <code>Papoose</code> constructor.  Use the key
  * <code>org.papoose.core.framework.spi.LocationMapper</code>.
  *

@@ -48,7 +48,9 @@ import org.papoose.core.util.Util;
 
 
 /**
- *
+ * The framework implementation of {@link Bundle}. A bundle controller holds the
+ * bundle store, the generations, the listeners and the bundle context of one
+ * bundle.
  */
 public class BundleController implements Bundle
 {
@@ -69,6 +71,12 @@ public class BundleController implements Bundle
     private volatile BundleActivator bundleActivator;
 
 
+    /**
+     * Creates a bundle controller.
+     *
+     * @param framework   the framework instance
+     * @param bundleStore the bundle store of the bundle
+     */
     public BundleController(Papoose framework, BundleStore bundleStore)
     {
         assert framework != null;

@@ -15,6 +15,12 @@ public class DefaultStartManager implements StartManager
 {
     private final BundleManager bundleManager;
 
+    /**
+     * Creates a start manager that sends start and stop requests to the given
+     * bundle manager.
+     *
+     * @param bundleManager the bundle manager, which must not be {@code null}
+     */
     public DefaultStartManager(BundleManager bundleManager)
     {
         assert bundleManager != null;

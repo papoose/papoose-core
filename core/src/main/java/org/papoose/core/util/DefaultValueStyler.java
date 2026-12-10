@@ -14,7 +14,7 @@ import java.util.Set;
 /**
  * Converts objects to String form, generally for debugging purposes,
  * using Spring's <code>toString</code> styling conventions.
- * <p/>
+ *
  * <p>Uses the reflective visitor pattern underneath the hood to nicely
  * encapsulate styling algorithms for each type of styled object.
  *

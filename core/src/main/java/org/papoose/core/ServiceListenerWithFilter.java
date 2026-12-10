@@ -10,6 +10,9 @@ import org.osgi.framework.ServiceListener;
 
 
 /**
+ * A service listener that holds a delegate service listener and a filter.
+ * This listener passes each service event to the delegate. Two instances are
+ * equal when they hold the same delegate.
  */
 public class ServiceListenerWithFilter implements AllServiceListener
 {
@@ -30,6 +33,12 @@ public class ServiceListenerWithFilter implements AllServiceListener
         this.filter = filter;
     }
 
+    /**
+     * Returns the filter of this listener. The filter is
+     * {@code DefaultFilter.TRUE} when the constructor receives no filter.
+     *
+     * @return the filter of this listener
+     */
     public Filter getFilter()
     {
         return filter;

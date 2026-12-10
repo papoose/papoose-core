@@ -358,6 +358,7 @@ public abstract class ClassUtils
      *
      * @param clazz       the class to analyze
      * @param classLoader the ClassLoader to potentially cache metadata in
+     * @return {@code true} if the given ClassLoader or one of its parents loaded the class, otherwise {@code false}
      */
     public static boolean isCacheSafe(Class<?> clazz, ClassLoader classLoader)
     {
@@ -705,9 +706,9 @@ public abstract class ClassUtils
      * if there is one. E.g. the method may be <code>IFoo.bar()</code> and the
      * target class may be <code>DefaultFoo</code>. In this case, the method may be
      * <code>DefaultFoo.bar()</code>. This enables attributes on that method to be found.
-     * <p><b>NOTE:</b> In contrast to {@link org.springframework.aop.support.AopUtils#getMostSpecificMethod},
+     * <p><b>NOTE:</b> In contrast to {@code org.springframework.aop.support.AopUtils#getMostSpecificMethod},
      * this method does <i>not</i> resolve Java 5 bridge methods automatically.
-     * Call {@link org.springframework.core.BridgeMethodResolver#findBridgedMethod}
+     * Call {@code org.springframework.core.BridgeMethodResolver#findBridgedMethod}
      * if bridge method resolution is desirable (e.g. for obtaining metadata from
      * the original method definition).
      *
@@ -716,7 +717,7 @@ public abstract class ClassUtils
      *                    May be <code>null</code> or may not even implement the method.
      * @return the specific target method, or the original method if the
      *         <code>targetClass</code> doesn't implement it or is <code>null</code>
-     * @see org.springframework.aop.support.AopUtils#getMostSpecificMethod
+     * @see "org.springframework.aop.support.AopUtils#getMostSpecificMethod"
      */
     public static Method getMostSpecificMethod(Method method, Class<?> targetClass)
     {
@@ -824,7 +825,7 @@ public abstract class ClassUtils
      * @param lhsType the target type
      * @param rhsType the value type that should be assigned to the target type
      * @return if the target type is assignable from the value type
-     * @see TypeUtils#isAssignable
+     * @see "TypeUtils#isAssignable"
      */
     public static boolean isAssignable(Class<?> lhsType, Class<?> rhsType)
     {
@@ -880,7 +881,7 @@ public abstract class ClassUtils
      * if necesssary, and concatenating the specified resource name to this.
      * <br/>As such, this function may be used to build a path suitable for
      * loading a resource file that is in the same package as a class file,
-     * although {@link org.springframework.core.io.ClassPathResource} is usually
+     * although {@code org.springframework.core.io.ClassPathResource} is usually
      * even more convenient.
      *
      * @param clazz        the Class whose package will be used as the base
@@ -1119,6 +1120,8 @@ public abstract class ClassUtils
      * @param clazz       the class to check (typically an interface)
      * @param classLoader the ClassLoader to check against (may be <code>null</code>,
      *                    in which case this method will always return <code>true</code>)
+     * @return {@code true} if the ClassLoader is {@code null}, or if the ClassLoader loads the same class for the
+     *         name of the class, otherwise {@code false}
      */
     public static boolean isVisible(Class<?> clazz, ClassLoader classLoader)
     {

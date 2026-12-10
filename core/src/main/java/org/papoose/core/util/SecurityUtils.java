@@ -39,13 +39,20 @@ import org.papoose.core.spi.TrustManager;
 
 
 /**
- *
+ * Static methods for permission checks, listener calls with an access control context, and archive signer certificates.
  */
 public class SecurityUtils
 {
     private final static String CLASS_NAME = SecurityUtils.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
 
+    /**
+     * Checks the {@link AdminPermission} for a bundle and an action. If no security manager is installed, this method does nothing.
+     *
+     * @param bundle the bundle that the permission applies to
+     * @param action the action of the permission
+     * @throws SecurityException if the security manager denies the permission
+     */
     public static void checkAdminPermission(Bundle bundle, String action) throws SecurityException
     {
         SecurityManager sm = System.getSecurityManager();
@@ -57,6 +64,14 @@ public class SecurityUtils
         }
     }
 
+    /**
+     * Checks the {@link ServicePermission} for a service name and an action. If no security manager is installed, this method
+     * does nothing.
+     *
+     * @param name   the service name of the permission
+     * @param action the action of the permission
+     * @throws SecurityException if the security manager denies the permission
+     */
     public static void checkServicePermission(String name, String action) throws SecurityException
     {
         SecurityManager sm = System.getSecurityManager();
@@ -68,6 +83,16 @@ public class SecurityUtils
         }
     }
 
+    /**
+     * Sends a bundle event to a bundle listener.
+     * If a security manager is installed, this method calls the listener inside
+     * {@link AccessController#doPrivileged(PrivilegedAction, AccessControlContext)} with the given context.
+     * Otherwise, this method calls the listener directly.
+     *
+     * @param listener the listener that receives the event
+     * @param event    the bundle event
+     * @param context  the access control context for the call
+     */
     public static void bundleChanged(final BundleListener listener, final BundleEvent event, AccessControlContext context)
     {
         if (System.getSecurityManager() == null)
@@ -84,6 +109,16 @@ public class SecurityUtils
         }
     }
 
+    /**
+     * Sends a framework event to a framework listener.
+     * If a security manager is installed, this method calls the listener inside
+     * {@link AccessController#doPrivileged(PrivilegedAction, AccessControlContext)} with the given context.
+     * Otherwise, this method calls the listener directly.
+     *
+     * @param listener the listener that receives the event
+     * @param event    the framework event
+     * @param context  the access control context for the call
+     */
     public static void frameworkEvent(final FrameworkListener listener, final FrameworkEvent event, AccessControlContext context)
     {
         if (System.getSecurityManager() == null)
@@ -100,6 +135,16 @@ public class SecurityUtils
         }
     }
 
+    /**
+     * Sends a service event to a service listener if the filter of the listener matches the service reference of the event.
+     * If a security manager is installed, this method calls the listener inside
+     * {@link AccessController#doPrivileged(PrivilegedAction, AccessControlContext)} with the given context.
+     * Otherwise, this method calls the listener directly.
+     *
+     * @param listener the listener that receives the event
+     * @param event    the service event
+     * @param context  the access control context for the call
+     */
     public static void serviceEvent(final ServiceListenerWithFilter listener, final ServiceEvent event, AccessControlContext context)
     {
         if (listener.getFilter().match(event.getServiceReference()))
@@ -119,6 +164,17 @@ public class SecurityUtils
         }
     }
 
+    /**
+     * Sends a modified service event to a service listener.
+     * If the filter of the listener matches the service reference, the listener receives a {@link ServiceEvent#MODIFIED} event.
+     * If the filter matches only the old properties, the listener receives a {@link ServiceEvent#MODIFIED_ENDMATCH} event.
+     * Otherwise, the listener receives no event.
+     *
+     * @param listener  the listener that receives the event
+     * @param reference the reference of the modified service
+     * @param old       the service properties before the modification
+     * @param context   the access control context for the call
+     */
     public static void modifiedServiceEvent(final ServiceListenerWithFilter listener, final ServiceReference reference, Dictionary<String, Object> old, AccessControlContext context)
     {
         Filter filter = listener.getFilter();
@@ -133,6 +189,16 @@ public class SecurityUtils
         }
     }
 
+    /**
+     * Sends a service event to a service listener. This method does not check the filter of the listener.
+     * If a security manager is installed, this method calls the listener inside
+     * {@link AccessController#doPrivileged(PrivilegedAction, AccessControlContext)} with the given context.
+     * Otherwise, this method calls the listener directly.
+     *
+     * @param listener the listener that receives the event
+     * @param event    the service event
+     * @param context  the access control context for the call
+     */
     public static void modifiedServiceEvent(final ServiceListenerWithFilter listener, final ServiceEvent event, AccessControlContext context)
     {
         if (System.getSecurityManager() == null)
@@ -149,6 +215,18 @@ public class SecurityUtils
         }
     }
 
+    /**
+     * Runs a privileged exception action.
+     * If no security manager is installed, this method runs the action inside
+     * {@link AccessController#doPrivileged(PrivilegedExceptionAction, AccessControlContext)} with the given context.
+     * If a security manager is installed, this method runs the action directly.
+     *
+     * @param <T>     the result type of the action
+     * @param action  the action to run
+     * @param context the access control context for the call
+     * @return the result of the action
+     * @throws Exception the exception that the action throws
+     */
     public static <T> T doPrivilegedExceptionAction(PrivilegedExceptionAction<T> action, AccessControlContext context) throws Exception
     {
         if (System.getSecurityManager() == null)
@@ -168,11 +246,30 @@ public class SecurityUtils
         }
     }
 
+    /**
+     * Returns the signer certificates of an archive that a byte array holds.
+     *
+     * @param archive      the content of the archive
+     * @param trustManager the trust manager that decides which certificates are trusted or revoked
+     * @return the signer certificates, or {@code null}
+     */
     public static Certificate[] getCertificates(byte[] archive, TrustManager trustManager)
     {
         return null; //todo
     }
 
+    /**
+     * Returns the certificates of the trusted signer chains that sign each entry of a JAR file.
+     * This method ignores directories and entries in {@code META-INF}.
+     *
+     * <p>A chain is trusted if the trust manager trusts the last certificate of the chain. The other certificates of the
+     * chain must not be revoked and must be inside their validity periods.
+     *
+     * @param archive      the JAR file
+     * @param trustManager the trust manager that decides which certificates are trusted or revoked
+     * @return the certificates of the trusted chains that all entries share, or {@code null} if an entry has no certificates
+     *         or if the entries share no trusted chain
+     */
     public static Certificate[] getCertificates(JarFile archive, TrustManager trustManager)
     {
         int numberOfChainsEncountered = 0;

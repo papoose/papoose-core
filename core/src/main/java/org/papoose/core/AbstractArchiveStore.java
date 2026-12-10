@@ -37,7 +37,8 @@ import org.papoose.core.util.Util;
 
 
 /**
- *
+ * A base {@link ArchiveStore} that parses the bundle manifest headers. The
+ * constructor parses the headers, and the getters return the parsed values.
  */
 public abstract class AbstractArchiveStore implements ArchiveStore
 {
@@ -62,6 +63,17 @@ public abstract class AbstractArchiveStore implements ArchiveStore
     private final List<RequireDescription> bundleRequireBundle;
     private final LazyActivationDescription lazyActivationDescription;
 
+    /**
+     * Creates an archive store and parses the bundle manifest headers.
+     *
+     * @param framework  the framework that {@link #getFramework()} returns
+     * @param bundleId   the id of the bundle
+     * @param generation the generation number of the bundle
+     * @param attributes the main attributes of the bundle manifest
+     * @throws BundleException if the manifest has no Bundle-SymbolicName header,
+     *                         if Bundle-ManifestVersion is not 2, or if a header
+     *                         has a value that the parse methods reject
+     */
     protected AbstractArchiveStore(Papoose framework, long bundleId, int generation, Attributes attributes) throws BundleException
     {
         this.framework = framework;
@@ -108,6 +120,11 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         assert this.lazyActivationDescription != null;
     }
 
+    /**
+     * Returns the framework of this archive store.
+     *
+     * @return the framework that the constructor received
+     */
     public Papoose getFramework()
     {
         return framework;
@@ -148,6 +165,12 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         return singleton;
     }
 
+    /**
+     * Returns the fragment-attachment directive of the Bundle-SymbolicName header.
+     * The default is {@code always}.
+     *
+     * @return the fragment-attachment directive
+     */
     public FragmentAttachmentDirective getFragmentAttachmentDirective()
     {
         return fragmentAttachmentDirective;
@@ -178,6 +201,11 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         return bundleRequiredExecutionEnvironment;
     }
 
+    /**
+     * Returns the value of the Bundle-Localization header.
+     *
+     * @return the header value, or {@code null} if the manifest has no such header
+     */
     public String getBundleLocalization()
     {
         return bundleLocalization;
@@ -245,6 +273,15 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         return generation == that.generation;
     }
 
+    /**
+     * Returns the entries of the Bundle-ClassPath header. The method trims each
+     * entry. If the header is absent, the method returns a list with the single
+     * entry {@code "."}.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @return the class path entries
+     * @throws BundleException this method does not throw this exception
+     */
     protected static List<String> obtainBundleClasspath(Attributes headers) throws BundleException
     {
         List<String> result;
@@ -277,6 +314,16 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         }
     }
 
+    /**
+     * Parses the clauses of the Bundle-NativeCode header. The method converts the
+     * {@code osversion} and {@code selection-filter} parameters to a
+     * {@link VersionRange} and the {@code language} parameter to a {@link Locale}.
+     * Each description gets its clause position as its ordinal.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @return the native code descriptions, or an empty list if the header is absent
+     * @throws BundleException if the parameters of a clause have invalid syntax
+     */
     protected static List<NativeCodeDescription> obtainBundleNativeCodeList(Attributes headers) throws BundleException
     {
         List<NativeCodeDescription> result = Collections.emptyList();
@@ -305,6 +352,13 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         return result;
     }
 
+    /**
+     * Returns the entries of the Bundle-RequiredExecutionEnvironment header. The
+     * method trims each entry.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @return the execution environments, or an empty list if the header is absent
+     */
     protected static List<String> obtainBundleExecutionEnvironment(Attributes headers)
     {
         List<String> result = Collections.emptyList();
@@ -320,6 +374,13 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         return result;
     }
 
+    /**
+     * Returns the URL of the Bundle-UpdateLocation header.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @return the update location, or {@code null} if the header is absent
+     * @throws BundleException if the header value is not a valid URL
+     */
     protected static URL obtainBundleUpdateLocation(Attributes headers) throws BundleException
     {
         try
@@ -339,6 +400,18 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         }
     }
 
+    /**
+     * Parses the clauses of the DynamicImport-Package header. The method converts
+     * the {@code version} parameter to a {@link VersionRange}. If a clause has no
+     * {@code version} parameter, the method sets
+     * {@link DynamicDescription#DEFAULT_VERSION_RANGE}. The method sets the same
+     * default if a clause has no {@code bundle-version} parameter.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @return the dynamic import descriptions, or an empty list if the header is
+     *         absent
+     * @throws BundleException if the parameters of a clause have invalid syntax
+     */
     protected static List<DynamicDescription> obtainBundleDynamicImportList(Attributes headers) throws BundleException
     {
         List<DynamicDescription> result = Collections.emptyList();
@@ -381,6 +454,15 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         return result;
     }
 
+    /**
+     * Parses the Export-Package header.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @param bundleSymbolicName the symbolic name of the bundle
+     * @param bundleVersion      the version of the bundle
+     * @return the export descriptions, or an empty list if the header is absent
+     * @throws BundleException if the header value is not valid
+     */
     protected static List<ExportDescription> obtainBundleExportList(Attributes headers, String bundleSymbolicName, Version bundleVersion) throws BundleException
     {
         List<ExportDescription> result = Collections.emptyList();
@@ -446,6 +528,22 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         return fragmentDescription;
     }
 
+    /**
+     * Parses the clauses of the Import-Package header. The method converts the
+     * {@code version} and {@code specification-version} parameters to a
+     * {@link VersionRange}. If a clause has no {@code version} parameter, the
+     * method uses the {@code specification-version} parameter. If the clause has
+     * neither, the method sets {@link ImportDescription#DEFAULT_VERSION_RANGE}.
+     * The method sets the same default if a clause has no {@code bundle-version}
+     * parameter.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @return the import descriptions, or an empty list if the header is absent
+     * @throws BundleException if the parameters of a clause have invalid syntax, if
+     *                         {@code version} and {@code specification-version}
+     *                         do not match, or if the header imports a package
+     *                         more than one time
+     */
     protected static List<ImportDescription> obtainBundleImportList(Attributes headers) throws BundleException
     {
         List<ImportDescription> result = Collections.emptyList();
@@ -513,6 +611,17 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         return result;
     }
 
+    /**
+     * Parses the clauses of the Require-Bundle header. If a clause has no
+     * visibility, the method sets {@link Visibility#PRIVATE}. If a clause has no
+     * resolution, the method sets {@link Resolution#MANDATORY}. If a clause has no
+     * {@code bundle-version} parameter, the method sets
+     * {@link RequireDescription#DEFAULT_VERSION_RANGE}.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @return the require descriptions, or an empty list if the header is absent
+     * @throws BundleException if the parameters of a clause have invalid syntax
+     */
     protected static List<RequireDescription> obtainBundleRequireBundle(Attributes headers) throws BundleException
     {
         List<RequireDescription> result = new ArrayList<>();
@@ -589,6 +698,20 @@ public abstract class AbstractArchiveStore implements ArchiveStore
     }
 
 
+    /**
+     * Parses a filter value expression. The method reads the expression up to the
+     * first {@code )}. A backslash escapes the next character. An unescaped
+     * {@code *} separates the value into substrings.
+     *
+     * @param expression the value expression
+     * @return the value as a {@code String} if it has no unescaped {@code *}.
+     *         Otherwise, an array of the substrings between the {@code *}
+     *         characters. For the expression {@code "*"}, an array with one empty
+     *         string. For a value that is only {@code *} followed by {@code )},
+     *         {@code null}.
+     * @throws InvalidSyntaxException if a backslash is the last character of the
+     *                                expression
+     */
     protected static Object parseValue(String expression) throws InvalidSyntaxException
     {
         List<String> values = new ArrayList<>();
@@ -648,6 +771,12 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         }
     }
 
+    /**
+     * Tells if a character can be part of a filter value.
+     *
+     * @param c the character
+     * @return {@code true} if the character is not {@code )}
+     */
     protected static boolean isValidValueChar(char c)
     {
         return c != ')';

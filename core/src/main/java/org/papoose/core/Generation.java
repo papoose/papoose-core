@@ -17,7 +17,8 @@ import org.papoose.core.spi.ArchiveStore;
 
 
 /**
- *
+ * One generation of a bundle. A generation holds the bundle controller,
+ * the archive store, the state, and the protection domain of that generation.
  */
 public abstract class Generation
 {
@@ -26,57 +27,113 @@ public abstract class Generation
     private volatile int state = Bundle.INSTALLED;
     private volatile ProtectionDomain protectionDomain;
 
+    /**
+     * Creates a generation with the state {@code Bundle.INSTALLED}.
+     *
+     * @param bundleController the bundle controller of the bundle
+     * @param archiveStore the archive store of this generation
+     */
     protected Generation(BundleController bundleController, ArchiveStore archiveStore)
     {
         this.bundleController = bundleController;
         this.archiveStore = archiveStore;
     }
 
+    /**
+     * Returns the bundle controller of the bundle.
+     *
+     * @return the bundle controller
+     */
     public BundleController getBundleController()
     {
         return bundleController;
     }
 
+    /**
+     * Returns the bundle id from the bundle controller.
+     *
+     * @return the bundle id
+     */
     public long getBundleId()
     {
         return bundleController.getBundleId();
     }
 
+    /**
+     * Returns the generation number from the archive store.
+     *
+     * @return the generation number
+     */
     public int getGeneration()
     {
         return archiveStore.getGeneration();
     }
 
+    /**
+     * Returns the archive store of this generation.
+     *
+     * @return the archive store
+     */
     public ArchiveStore getArchiveStore()
     {
         return archiveStore;
     }
 
+    /**
+     * Returns the state of this generation.
+     *
+     * @return the state, as a {@link Bundle} state constant
+     */
     public int getState()
     {
         return state;
     }
 
+    /**
+     * Sets the state of this generation.
+     *
+     * @param state the new state, as a {@link Bundle} state constant
+     */
     public void setState(int state)
     {
         this.state = state;
     }
 
+    /**
+     * Returns the protection domain of this generation.
+     *
+     * @return the protection domain, or {@code null} if no protection domain is set
+     */
     public ProtectionDomain getProtectionDomain()
     {
         return protectionDomain;
     }
 
+    /**
+     * Sets the protection domain of this generation.
+     *
+     * @param protectionDomain the protection domain
+     */
     public void setProtectionDomain(ProtectionDomain protectionDomain)
     {
         this.protectionDomain = protectionDomain;
     }
 
+    /**
+     * Returns the bundle symbolic name from the archive store.
+     *
+     * @return the bundle symbolic name
+     */
     public String getSymbolicName()
     {
         return getArchiveStore().getBundleSymbolicName();
     }
 
+    /**
+     * Returns the bundle version from the archive store.
+     *
+     * @return the bundle version
+     */
     public final Version getVersion()
     {
         return getArchiveStore().getBundleVersion();
@@ -91,11 +148,35 @@ public abstract class Generation
      */
     public abstract void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException;
 
+    /**
+     * Returns the resource with the given name.
+     *
+     * @param name the name of the resource
+     * @return the URL of the resource
+     */
     public abstract URL getResource(String name);
 
+    /**
+     * Returns the resources with the given name.
+     *
+     * @param name the name of the resources
+     * @return the URLs of the resources
+     */
     public abstract Enumeration<URL> getResources(String name);
 
+    /**
+     * Loads the class with the given name.
+     *
+     * @param name the name of the class
+     * @return the class
+     */
     public abstract Class<?> loadClass(String name);
 
+    /**
+     * Returns whether this generation has the given permission.
+     *
+     * @param object the permission to check
+     * @return {@code true} if this generation has the permission
+     */
     public abstract boolean hasPermission(Object object);
 }

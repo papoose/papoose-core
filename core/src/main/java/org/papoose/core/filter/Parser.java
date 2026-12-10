@@ -10,17 +10,26 @@ import org.osgi.framework.InvalidSyntaxException;
 
 
 /**
- *
+ * A parser that converts a filter string into an {@link Expr} tree.
  */
 public final class Parser
 {
     private final ApproxAlgorithm approxAlgorithm;
 
+    /**
+     * Creates a parser that uses a {@link DefaultApproxAlgorithm} for approximate matches.
+     */
     public Parser()
     {
         this(new DefaultApproxAlgorithm());
     }
 
+    /**
+     * Creates a parser that uses the given algorithm for approximate matches.
+     *
+     * @param approxAlgorithm the algorithm that approximate match expressions use
+     * @throws IllegalArgumentException if {@code approxAlgorithm} is {@code null}
+     */
     public Parser(ApproxAlgorithm approxAlgorithm)
     {
         if (approxAlgorithm == null) throw new IllegalArgumentException("Approx algorithm cannot be null");
@@ -28,6 +37,14 @@ public final class Parser
         this.approxAlgorithm = approxAlgorithm;
     }
 
+    /**
+     * Parses a filter string into an expression.
+     *
+     * @param expression the filter string to parse
+     * @return the expression that the filter string describes
+     * @throws InvalidSyntaxException if the filter string has a syntax error
+     * @throws IllegalArgumentException if {@code expression} is {@code null}
+     */
     public Expr parse(String expression) throws InvalidSyntaxException
     {
         if (expression == null) throw new IllegalArgumentException("The expression cannot be null");

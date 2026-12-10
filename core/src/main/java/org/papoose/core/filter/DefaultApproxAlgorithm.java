@@ -9,19 +9,21 @@ package org.papoose.core.filter;
  */
 public class DefaultApproxAlgorithm implements ApproxAlgorithm
 {
-    // Criteria in % to accept something as approximate.
+    /**
+     * The maximum difference, in percent, between two values that this algorithm accepts as approximate.
+     */
     public static final int APPROX_CRITERIA = 10;
 
     /**
      * Test if two objects are approximate. The two objects that are passed must
      * have the same type.
-     * <p/>
-     * Approximate for numerical values involves a difference of less than APPROX_CRITERIA
+     *
+     * <p>Approximate for numerical values involves a difference of less than APPROX_CRITERIA
      * Approximate for string values is calculated by using the Levenshtein distance
      * between strings and is case insensitive. Lesser than APPROX_CRITERIA of
      * difference is considered as approximate.
-     * <p/>
-     * Supported types only include the following subclasses of Number:
+     *
+     * <p>Supported types only include the following subclasses of Number:
      * - Byte
      * - Double
      * - Float
@@ -102,8 +104,8 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm
 
     /**
      * Compute the Levenshtein distance
-     * <p/>
-     * Levenshtein distance (LD) is a measure of the similarity between two
+     *
+     * <p>Levenshtein distance (LD) is a measure of the similarity between two
      * strings, which we will refer to as the source string (s) and the target
      * string (t). The distance is the number of deletions, insertions, or
      * substitutions required to transform s into t.
@@ -111,7 +113,7 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm
      * @param s the source string
      * @param t the target string
      * @return the Levenshtein distance between s and t
-     * @see http://www.merriampark.com/ld.htm
+     * @see <a href="http://www.merriampark.com/ld.htm">http://www.merriampark.com/ld.htm</a>
      */
     public static int LD(String s, String t)
     {

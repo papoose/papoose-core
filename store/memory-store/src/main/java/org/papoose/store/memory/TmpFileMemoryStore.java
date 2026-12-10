@@ -31,13 +31,19 @@ import org.papoose.core.util.ToStringCreator;
 /**
  * Instances of {@link TmpFileMemoryStore} are memory based file stores that
  * allow bundle data roots to be created on a temporary file system.
- * <p/>
- * Bundle and archive stores are not expected to be persisted between framework
+ *
+ * <p>Bundle and archive stores are not expected to be persisted between framework
  * instantiations.
  */
 public class TmpFileMemoryStore implements Store
 {
+    /**
+     * The key of the store version in the store properties file.
+     */
     public final static String FILESTORE_VERSION_KEY = "org.papoose.store.tmpFileMemory.version";
+    /**
+     * The store version that a new store writes to its properties file.
+     */
     public final static String FILESTORE_VERSION = "1.0";
     private final static String CLASS_NAME = TmpFileMemoryStore.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
@@ -49,11 +55,38 @@ public class TmpFileMemoryStore implements Store
     private final File root;
     private final Clock clock;
 
+    /**
+     * Creates a store in the {@code papoose} subdirectory of a root
+     * directory. The store uses the system UTC clock.
+     *
+     * @param root the directory that holds the store directory
+     * @throws IllegalArgumentException if {@code root} is null
+     * @throws FatalError               if the store cannot create its
+     *                                  directories, or cannot read or write
+     *                                  its properties file
+     */
     public TmpFileMemoryStore(File root)
     {
         this(root, Clock.systemUTC());
     }
 
+    /**
+     * Creates a store in the {@code papoose} subdirectory of a root
+     * directory.
+     *
+     * <p>The constructor creates the store directory and its {@code bundles}
+     * subdirectory if they do not exist. If the store properties file exists,
+     * the constructor loads it. Otherwise the constructor writes a new
+     * properties file that holds the store version.
+     *
+     * @param root  the directory that holds the store directory
+     * @param clock the clock that the store gives to each bundle store that it
+     *              creates
+     * @throws IllegalArgumentException if {@code root} or {@code clock} is null
+     * @throws FatalError               if the store cannot create its
+     *                                  directories, or cannot read or write
+     *                                  its properties file
+     */
     public TmpFileMemoryStore(File root, Clock clock)
     {
         if (root == null) throw new IllegalArgumentException("Root file for file store cannot be null");
@@ -68,6 +101,14 @@ public class TmpFileMemoryStore implements Store
         init();
     }
 
+    /**
+     * Returns the store directory.
+     *
+     * <p>The store directory is the {@code papoose} subdirectory of the root
+     * directory that the constructor received.
+     *
+     * @return the store directory
+     */
     public File getRoot()
     {
         return root;

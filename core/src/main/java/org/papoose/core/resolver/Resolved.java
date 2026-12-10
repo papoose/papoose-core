@@ -16,7 +16,7 @@ import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.spi.ArchiveStore;
 
 /**
- *
+ * A candidate bundle for a resolved bundle generation.
  */
 public class Resolved extends Candidate implements CandidateBundle
 {
@@ -26,6 +26,15 @@ public class Resolved extends Candidate implements CandidateBundle
     private final Set<CandidateWiring> wirings = new HashSet<>();
     private final Set<CandidateWiring> candidateWirings = new HashSet<>();
 
+    /**
+     * Creates a candidate bundle for a resolved bundle generation.
+     * The constructor creates one import wrapper for each package name of
+     * each import description in the archive store.
+     * It creates one export wrapper for each export description in the
+     * archive store.
+     *
+     * @param bundleGeneration the resolved bundle generation
+     */
     public Resolved(BundleGeneration bundleGeneration)
     {
         super(bundleGeneration);
@@ -94,6 +103,11 @@ public class Resolved extends Candidate implements CandidateBundle
         return Collections.unmodifiableSet(candidateWirings);
     }
 
+    /**
+     * Adds a candidate required bundle to this resolved candidate bundle.
+     *
+     * @param requiredBundleWrapper the candidate required bundle to add
+     */
     public void addCandidateRequiredBundle(RequiredBundleWrapper requiredBundleWrapper)
     {
         // TODO: Implement this method.

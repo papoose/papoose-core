@@ -18,12 +18,19 @@ import org.osgi.framework.ServiceReference;
 import org.osgi.framework.Version;
 
 /**
- *
+ * A {@link Bundle} that delegates each call to a bundle that it holds by a weak
+ * reference. Each call throws {@link IllegalStateException} after the garbage
+ * collector clears the reference.
  */
 public class BundleProxy implements Bundle
 {
     private final WeakReference<Bundle> reference;
 
+    /**
+     * Creates a proxy for the given bundle.
+     *
+     * @param bundle the bundle that the proxy delegates to
+     */
     public BundleProxy(Bundle bundle)
     {
         assert bundle != null;

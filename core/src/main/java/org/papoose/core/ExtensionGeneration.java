@@ -14,10 +14,16 @@ import org.papoose.core.spi.ArchiveStore;
 
 
 /**
- *
+ * A generation of an extension bundle.
  */
 public abstract class ExtensionGeneration extends Generation
 {
+    /**
+     * Creates an extension generation.
+     *
+     * @param bundleController the bundle controller of the bundle
+     * @param archiveStore the archive store of this generation
+     */
     protected ExtensionGeneration(BundleController bundleController, ArchiveStore archiveStore)
     {
         super(bundleController, archiveStore);

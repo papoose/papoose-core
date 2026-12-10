@@ -18,7 +18,8 @@ import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.descriptions.RequireDescription;
 
 /**
- *
+ * A candidate bundle for a host bundle generation and the fragment
+ * generations that are bound to the host.
  */
 public class BoundHost extends UnResolved implements CandidateBundle
 {
@@ -33,6 +34,16 @@ public class BoundHost extends UnResolved implements CandidateBundle
     private final Set<String> removeImports = new HashSet<>();
     private final Set<String> removeExports = new HashSet<>();
 
+    /**
+     * Creates a bound host for a host bundle generation and its fragments.
+     * The constructor collects the imports and exports of the host and of
+     * the fragments.
+     * It also collects the require descriptions of the host.
+     *
+     * @param bundleGeneration the host bundle generation
+     * @param fragments the fragment generations to bind to the host
+     * @throws IncompatibleException if the host is incompatible with its fragments
+     */
     public BoundHost(BundleGeneration bundleGeneration, List<FragmentGeneration> fragments) throws IncompatibleException
     {
         super(bundleGeneration);
@@ -49,6 +60,13 @@ public class BoundHost extends UnResolved implements CandidateBundle
         initializeExports();
     }
 
+    /**
+     * Creates a copy of a bound host.
+     * The copy holds new collections with the same contents as the
+     * collections of the given bound host.
+     *
+     * @param candidateBundle the bound host to copy
+     */
     public BoundHost(BoundHost candidateBundle)
     {
         super(candidateBundle.getBundleGeneration());
@@ -65,6 +83,16 @@ public class BoundHost extends UnResolved implements CandidateBundle
         this.removeExports.addAll(candidateBundle.getRemoveExports());
     }
 
+    /**
+     * Creates a bound host for a bundle generation and one import description.
+     * The bound host uses the fragments of the bundle generation.
+     * The imports of the bound host are the package names of the import
+     * description.
+     *
+     * @param generation the host bundle generation
+     * @param importDescription the import description that supplies the imports
+     * @throws IncompatibleException if the host is incompatible with its fragments
+     */
     public BoundHost(BundleGeneration generation, ImportDescription importDescription) throws IncompatibleException
     {
         super(generation);
@@ -101,11 +129,26 @@ public class BoundHost extends UnResolved implements CandidateBundle
         return Collections.unmodifiableSet(exports);
     }
 
+    /**
+     * Returns the require descriptions of the host.
+     * The caller gets the list that this bound host holds, not a copy.
+     *
+     * @return the require descriptions of the host
+     */
     public List<RequireDescription> getRequireDescriptions()
     {
         return requireDescriptions;
     }
 
+    /**
+     * Adds a candidate required bundle and collects the exports of this bound
+     * host again.
+     * The new exports include the exports of each candidate required bundle
+     * that re-exports its packages.
+     *
+     * @param candidate the candidate required bundle to add
+     * @throws IncompatibleException if the host is incompatible with its fragments
+     */
     public void addCandidateRequiredBundle(RequiredBundleWrapper candidate) throws IncompatibleException
     {
         candidateRequiredBundles.add(candidate);
@@ -122,6 +165,14 @@ public class BoundHost extends UnResolved implements CandidateBundle
         return candidateWirings.remove(candidateWiring) && candidateWirings.add(candidateWiring);
     }
 
+    /**
+     * Adds a wiring to this bound host.
+     * This method does not add the wiring to the candidate wirings.
+     *
+     * @param candidateWiring the wiring to add
+     * @return {@code true} if the wirings did not already contain an equal
+     *         wiring, {@code false} otherwise
+     */
     public boolean addWiring(CandidateWiring candidateWiring)
     {
         return wirings.add(candidateWiring);
@@ -147,6 +198,15 @@ public class BoundHost extends UnResolved implements CandidateBundle
         return Collections.unmodifiableList(candidateRequiredBundles);
     }
 
+    /**
+     * Records a package name as a removed import.
+     * When assertions are enabled, this method fails if an import of this
+     * bound host has the package name.
+     *
+     * @param importPackageName the package name to record
+     * @return {@code true} if the removed imports did not already contain the
+     *         package name, {@code false} otherwise
+     */
     public boolean removeImport(String importPackageName)
     {
         assert importPackageName != null;
@@ -162,11 +222,26 @@ public class BoundHost extends UnResolved implements CandidateBundle
         return removeImports.add(importPackageName);
     }
 
+    /**
+     * Returns the package names of the removed imports.
+     *
+     * @return an unmodifiable set of the package names of the removed imports
+     */
     public Set<String> getRemoveImports()
     {
         return Collections.unmodifiableSet(removeImports);
     }
 
+    /**
+     * Removes the export that contains a package name, and records the
+     * package name as a removed export.
+     * If no export contains the package name, this method records nothing.
+     *
+     * @param exportPackageName the package name of the export to remove
+     * @return {@code true} if this method removed an export and the removed
+     *         exports did not already contain the package name,
+     *         {@code false} otherwise
+     */
     public boolean removeExport(String exportPackageName)
     {
         assert exportPackageName != null;
@@ -189,6 +264,11 @@ public class BoundHost extends UnResolved implements CandidateBundle
         return exports.remove(target) && removeExports.add(exportPackageName);
     }
 
+    /**
+     * Returns the package names of the removed exports.
+     *
+     * @return an unmodifiable set of the package names of the removed exports
+     */
     public Set<String> getRemoveExports()
     {
         return Collections.unmodifiableSet(removeExports);
