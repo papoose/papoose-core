@@ -166,13 +166,10 @@ public final class AdminPermission extends BasicPermission
         final BundleController bundleController = (BundleController) bundle;
         if (System.getSecurityManager() != null)
         {
-            AccessController.doPrivileged(new PrivilegedAction<Void>()
+            AccessController.doPrivileged((PrivilegedAction<Void>) () ->
             {
-                public Void run()
-                {
-                    dictionary.put("signer", obtainSigner(bundleController));
-                    return null;
-                }
+                dictionary.put("signer", obtainSigner(bundleController));
+                return null;
             });
         }
         else

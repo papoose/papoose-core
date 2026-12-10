@@ -22,15 +22,12 @@ class ServiceURLStreamHandlerFactory implements URLStreamHandlerFactory
     {
         String packagePrefixList = PAPOOSE_PREFIX + "|";
 
-        packagePrefixList += AccessController.doPrivileged(new PrivilegedAction<String>()
+        packagePrefixList += AccessController.doPrivileged((PrivilegedAction<String>) () ->
         {
-            public String run()
-            {
-                String prefixList = System.getProperty(PROTOCOL_PATH_PROPERTY, "");
-                if (!prefixList.equals("")) prefixList += "|";
-                prefixList += SUN_PREFIX;
-                return prefixList;
-            }
+            String prefixList = System.getProperty(PROTOCOL_PATH_PROPERTY, "");
+            if (!prefixList.equals("")) prefixList += "|";
+            prefixList += SUN_PREFIX;
+            return prefixList;
         });
 
         URLStreamHandler handler = null;

@@ -84,13 +84,10 @@ public class SecurityUtils
         }
         else
         {
-            AccessController.doPrivileged(new PrivilegedAction<Void>()
+            AccessController.doPrivileged((PrivilegedAction<Void>) () ->
             {
-                public Void run()
-                {
-                    listener.bundleChanged(event);
-                    return null;
-                }
+                listener.bundleChanged(event);
+                return null;
             }, context);
         }
     }
@@ -103,13 +100,10 @@ public class SecurityUtils
         }
         else
         {
-            AccessController.doPrivileged(new PrivilegedAction<Void>()
+            AccessController.doPrivileged((PrivilegedAction<Void>) () ->
             {
-                public Void run()
-                {
-                    listener.frameworkEvent(event);
-                    return null;
-                }
+                listener.frameworkEvent(event);
+                return null;
             }, context);
         }
     }
@@ -124,13 +118,10 @@ public class SecurityUtils
             }
             else
             {
-                AccessController.doPrivileged(new PrivilegedAction<Void>()
+                AccessController.doPrivileged((PrivilegedAction<Void>) () ->
                 {
-                    public Void run()
-                    {
-                        listener.serviceChanged(event);
-                        return null;
-                    }
+                    listener.serviceChanged(event);
+                    return null;
                 }, context);
             }
         }
@@ -158,13 +149,10 @@ public class SecurityUtils
         }
         else
         {
-            AccessController.doPrivileged(new PrivilegedAction<Void>()
+            AccessController.doPrivileged((PrivilegedAction<Void>) () ->
             {
-                public Void run()
-                {
-                    listener.serviceChanged(event);
-                    return null;
-                }
+                listener.serviceChanged(event);
+                return null;
             }, context);
         }
     }

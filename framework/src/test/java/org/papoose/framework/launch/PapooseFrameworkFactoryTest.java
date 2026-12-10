@@ -5,7 +5,6 @@ package org.papoose.framework.launch;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -56,13 +55,7 @@ public class PapooseFrameworkFactoryTest
 
         try
         {
-            Future<FrameworkEvent> result = pool.submit(new Callable<FrameworkEvent>()
-            {
-                public FrameworkEvent call() throws Exception
-                {
-                    return framework.waitForStop(0);
-                }
-            });
+            Future<FrameworkEvent> result = pool.submit(() -> framework.waitForStop(0));
 
             framework.stop();
 

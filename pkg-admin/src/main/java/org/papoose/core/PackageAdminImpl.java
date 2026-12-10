@@ -6,7 +6,6 @@ package org.papoose.core;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -509,13 +508,7 @@ public class PackageAdminImpl implements PackageAdmin
 
         Bundle[] bundles = framework.getBundleManager().getBundles();
 
-        SortedSet<Generation> sortedSet = new TreeSet<>(new Comparator<Generation>()
-        {
-            public int compare(Generation o1, Generation o2)
-            {
-                return -o1.getVersion().compareTo(o2.getVersion());
-            }
-        });
+        SortedSet<Generation> sortedSet = new TreeSet<>((o1, o2) -> -o1.getVersion().compareTo(o2.getVersion()));
 
         for (Bundle bundle : bundles)
         {

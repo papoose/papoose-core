@@ -330,78 +330,75 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     {
         try
         {
-            return AccessController.doPrivileged(new PrivilegedExceptionAction<Class<?>>()
+            return AccessController.doPrivileged((PrivilegedExceptionAction<Class<?>>) () ->
             {
-                public Class<?> run() throws ClassNotFoundException
+                BundleManager manager = framework.getBundleManager();
+
+                // first think check if we are allowed to define the package
+                SecurityManager securityManager = System.getSecurityManager();
+                if (securityManager != null)
                 {
-                    BundleManager manager = framework.getBundleManager();
-
-                    // first think check if we are allowed to define the package
-                    SecurityManager securityManager = System.getSecurityManager();
-                    if (securityManager != null)
+                    int packageEnd = className.lastIndexOf('.');
+                    if (packageEnd >= 0)
                     {
-                        int packageEnd = className.lastIndexOf('.');
-                        if (packageEnd >= 0)
-                        {
-                            String packageName = className.substring(0, packageEnd);
-                            securityManager.checkPackageDefinition(packageName);
-                        }
+                        String packageName = className.substring(0, packageEnd);
+                        securityManager.checkPackageDefinition(packageName);
                     }
+                }
 
-                    // convert the class name to a file name
-                    String resourceName = className.replace('.', '/') + ".class";
+                // convert the class name to a file name
+                String resourceName = className.replace('.', '/') + ".class";
 
-                    // find the class file resource
-                    ResourceHandle resourceHandle = location.getResourceHandle(resourceName);
+                // find the class file resource
+                ResourceHandle resourceHandle = location.getResourceHandle(resourceName);
 
-                    if (resourceHandle == null) throw new ClassNotFoundException(className);
+                if (resourceHandle == null) throw new ClassNotFoundException(className);
 
-                    byte[] bytes;
-                    Manifest manifest;
+                byte[] bytes;
+                Manifest manifest;
+                try
+                {
+                    // get the bytes from the class file
+                    bytes = resourceHandle.getBytes();
+
+                    // get the manifest for defining the packages
+                    manifest = resourceHandle.getManifest();
+                }
+                catch (IOException e)
+                {
+                    throw new ClassNotFoundException(className, e);
+                }
+
+                // get the certificates for the code source
+                Certificate[] certificates = resourceHandle.getCertificates();
+
+                // the code source url is used to define the package and as the security context for the class
+                URL codeSourceUrl = resourceHandle.getCodeSourceUrl();
+
+                // define the package (required for security)
+                definePackage(className, codeSourceUrl, manifest);
+
+                // this is the security context of the class
+                CodeSource codeSource = new CodeSource(codeSourceUrl, certificates);
+
+                ProtectionDomain protectionDomain = manager.getProtectionDomainFactory().assignProtectionDomain(bundleGeneration, codeSource, getPermissions(codeSource));
+
+                // load the class into the vm
+                Class<?> result = defineClass(className, bytes, 0, bytes.length, protectionDomain);
+
+                if (isLazyActivation())
+                {
                     try
                     {
-                        // get the bytes from the class file
-                        bytes = resourceHandle.getBytes();
-
-                        // get the manifest for defining the packages
-                        manifest = resourceHandle.getManifest();
+                        manager.performActivation(BundleClassLoader.this.getBundleGeneration());
                     }
-                    catch (IOException e)
+                    catch (BundleException be)
                     {
-                        throw new ClassNotFoundException(className, e);
+                        manager.fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundleGeneration.getBundleController(), be));
                     }
-
-                    // get the certificates for the code source
-                    Certificate[] certificates = resourceHandle.getCertificates();
-
-                    // the code source url is used to define the package and as the security context for the class
-                    URL codeSourceUrl = resourceHandle.getCodeSourceUrl();
-
-                    // define the package (required for security)
-                    definePackage(className, codeSourceUrl, manifest);
-
-                    // this is the security context of the class
-                    CodeSource codeSource = new CodeSource(codeSourceUrl, certificates);
-
-                    ProtectionDomain protectionDomain = manager.getProtectionDomainFactory().assignProtectionDomain(bundleGeneration, codeSource, getPermissions(codeSource));
-
-                    // load the class into the vm
-                    Class<?> result = defineClass(className, bytes, 0, bytes.length, protectionDomain);
-
-                    if (isLazyActivation())
-                    {
-                        try
-                        {
-                            manager.performActivation(BundleClassLoader.this.getBundleGeneration());
-                        }
-                        catch (BundleException be)
-                        {
-                            manager.fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundleGeneration.getBundleController(), be));
-                        }
-                    }
-
-                    return result;
                 }
+
+                return result;
             }, bundleGeneration.getBundleController().getFramework().getAcc());
         }
         catch (PrivilegedActionException e)

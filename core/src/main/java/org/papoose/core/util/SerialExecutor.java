@@ -52,23 +52,20 @@ public class SerialExecutor implements Executor
     {
         LOGGER.entering(CLASS_NAME, "execute", runnable);
 
-        tasks.offer(new Runnable()
+        tasks.offer(() ->
         {
-            public void run()
+            LOGGER.entering(CLASS_NAME, "execute.Runnable", runnable);
+
+            try
             {
-                LOGGER.entering(CLASS_NAME, "execute.Runnable", runnable);
-
-                try
-                {
-                    runnable.run();
-                }
-                finally
-                {
-                    scheduleNext();
-                }
-
-                LOGGER.exiting(CLASS_NAME, "execute.Runnable");
+                runnable.run();
             }
+            finally
+            {
+                scheduleNext();
+            }
+
+            LOGGER.exiting(CLASS_NAME, "execute.Runnable");
         });
 
         if (active == null) scheduleNext();

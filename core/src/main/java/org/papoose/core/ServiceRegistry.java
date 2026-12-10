@@ -5,7 +5,6 @@ package org.papoose.core;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.Dictionary;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -446,22 +445,19 @@ class ServiceRegistry
 
         if (references.size() == 1) return references.toArray(new ServiceReference[1]);
 
-        SortedSet<ServiceReference> sorted = new TreeSet<>(new Comparator<ServiceReference>()
+        SortedSet<ServiceReference> sorted = new TreeSet<>((o1, o2) ->
         {
-            public int compare(ServiceReference o1, ServiceReference o2)
-            {
-                Integer ranking1 = (Integer) o1.getProperty(Constants.SERVICE_RANKING);
-                Integer ranking2 = (Integer) o2.getProperty(Constants.SERVICE_RANKING);
+            Integer ranking1 = (Integer) o1.getProperty(Constants.SERVICE_RANKING);
+            Integer ranking2 = (Integer) o2.getProperty(Constants.SERVICE_RANKING);
 
-                int result = -ranking1.compareTo(ranking2);
+            int result = -ranking1.compareTo(ranking2);
 
-                if (result != 0) return result;
+            if (result != 0) return result;
 
-                Long id1 = (Long) o1.getProperty(Constants.SERVICE_ID);
-                Long id2 = (Long) o2.getProperty(Constants.SERVICE_ID);
+            Long id1 = (Long) o1.getProperty(Constants.SERVICE_ID);
+            Long id2 = (Long) o2.getProperty(Constants.SERVICE_ID);
 
-                return id1.compareTo(id2);
-            }
+            return id1.compareTo(id2);
         });
         sorted.addAll(references);
 

@@ -5,7 +5,6 @@ package org.papoose.core;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.security.PrivilegedExceptionAction;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -687,13 +686,10 @@ public class BundleManager
 
                     bundleController.setBundleActivator(bundleActivator);
 
-                    SecurityUtils.doPrivilegedExceptionAction(new PrivilegedExceptionAction<Void>()
+                    SecurityUtils.doPrivilegedExceptionAction(() ->
                     {
-                        public Void run() throws Exception
-                        {
-                            bundleActivator.start(bundleController.getBundleContext());
-                            return null;
-                        }
+                        bundleActivator.start(bundleController.getBundleContext());
+                        return null;
                     },
                                                               framework.getAcc());
                 }
@@ -807,13 +803,10 @@ public class BundleManager
 
         if (bundleActivator != null)
         {
-            SecurityUtils.doPrivilegedExceptionAction(new PrivilegedExceptionAction<Void>()
+            SecurityUtils.doPrivilegedExceptionAction(() ->
             {
-                public Void run() throws Exception
-                {
-                    bundleActivator.stop(bundleController.getBundleContext());
-                    return null;
-                }
+                bundleActivator.stop(bundleController.getBundleContext());
+                return null;
             },
                                                       framework.getAcc());
             bundleController.setBundleActivator(null);
@@ -962,18 +955,15 @@ public class BundleManager
                 {
                     for (final BundleListener listener : bundleListeners)
                     {
-                        bundle.getSerialExecutor().execute(new Runnable()
+                        bundle.getSerialExecutor().execute(() ->
                         {
-                            public void run()
+                            try
                             {
-                                try
-                                {
-                                    SecurityUtils.bundleChanged(listener, event, framework.getAcc());
-                                }
-                                catch (Throwable throwable)
-                                {
-                                    fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
-                                }
+                                SecurityUtils.bundleChanged(listener, event, framework.getAcc());
+                            }
+                            catch (Throwable throwable)
+                            {
+                                fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
                             }
                         });
                     }
@@ -991,20 +981,17 @@ public class BundleManager
             {
                 for (final FrameworkListener listener : frameworkListeners)
                 {
-                    bundle.getSerialExecutor().execute(new Runnable()
+                    bundle.getSerialExecutor().execute(() ->
                     {
-                        public void run()
+                        try
                         {
-                            try
+                            SecurityUtils.frameworkEvent(listener, event, framework.getAcc());
+                        }
+                        catch (Throwable throwable)
+                        {
+                            if (event.getType() != FrameworkEvent.ERROR)
                             {
-                                SecurityUtils.frameworkEvent(listener, event, framework.getAcc());
-                            }
-                            catch (Throwable throwable)
-                            {
-                                if (event.getType() != FrameworkEvent.ERROR)
-                                {
-                                    fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
-                                }
+                                fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
                             }
                         }
                     });

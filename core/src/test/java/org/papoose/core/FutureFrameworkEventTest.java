@@ -3,7 +3,6 @@
 
 package org.papoose.core;
 
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -51,16 +50,13 @@ public class FutureFrameworkEventTest
 
         try
         {
-            Future<Boolean> result = pool.submit(new Callable<Boolean>()
+            Future<Boolean> result = pool.submit(() ->
             {
-                public Boolean call() throws Exception
-                {
-                    futureFrameworkEvent.get();
+                futureFrameworkEvent.get();
 
-                    countDownLatch.countDown();
+                countDownLatch.countDown();
 
-                    return futureFrameworkEvent.isDone();
-                }
+                return futureFrameworkEvent.isDone();
             });
 
             Assert.assertEquals(1, countDownLatch.getCount());
@@ -89,16 +85,13 @@ public class FutureFrameworkEventTest
 
         try
         {
-            Future<Boolean> result = pool.submit(new Callable<Boolean>()
+            Future<Boolean> result = pool.submit(() ->
             {
-                public Boolean call() throws Exception
-                {
-                    futureFrameworkEvent.get(60, TimeUnit.SECONDS);
+                futureFrameworkEvent.get(60, TimeUnit.SECONDS);
 
-                    countDownLatch.countDown();
+                countDownLatch.countDown();
 
-                    return futureFrameworkEvent.isDone();
-                }
+                return futureFrameworkEvent.isDone();
             });
 
             Assert.assertEquals(1, countDownLatch.getCount());
@@ -127,16 +120,13 @@ public class FutureFrameworkEventTest
 
         try
         {
-            Future<Boolean> result = pool.submit(new Callable<Boolean>()
+            Future<Boolean> result = pool.submit(() ->
             {
-                public Boolean call() throws Exception
-                {
-                    futureFrameworkEvent.get(1, TimeUnit.SECONDS);
+                futureFrameworkEvent.get(1, TimeUnit.SECONDS);
 
-                    countDownLatch.countDown();
+                countDownLatch.countDown();
 
-                    return futureFrameworkEvent.isDone();
-                }
+                return futureFrameworkEvent.isDone();
             });
 
             Assert.assertEquals(1, countDownLatch.getCount());

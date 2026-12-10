@@ -998,32 +998,29 @@ public final class Papoose
 
                 final BundleController systemBundleController = getBundleManager().getBundle(0);
                 latch = new CountDownLatch(1);
-                executorService.submit(new Runnable()
+                executorService.submit(() ->
                 {
-                    public void run()
+                    synchronized (lock)
                     {
-                        synchronized (lock)
+                        try
                         {
-                            try
-                            {
-                                doStop();
+                            doStop();
 
-                                state = new Resolved();
+                            state = new Resolved();
 
-                                futureStop.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.STOPPED, systemBundleController, null));
-                            }
-                            catch (Throwable throwable)
-                            {
-                                LOGGER.log(Level.SEVERE, "Problem stopping the framework", throwable);
+                            futureStop.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.STOPPED, systemBundleController, null));
+                        }
+                        catch (Throwable throwable)
+                        {
+                            LOGGER.log(Level.SEVERE, "Problem stopping the framework", throwable);
 
-                                state = new Invalid();
+                            state = new Invalid();
 
-                                futureStop.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, systemBundleController, throwable));
-                            }
-                            finally
-                            {
-                                latch.countDown();
-                            }
+                            futureStop.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, systemBundleController, throwable));
+                        }
+                        finally
+                        {
+                            latch.countDown();
                         }
                     }
                 });
@@ -1052,43 +1049,40 @@ public final class Papoose
 
                 final BundleController systemBundleController = getBundleManager().getBundle(0);
                 latch = new CountDownLatch(1);
-                executorService.submit(new Runnable()
+                executorService.submit(() ->
                 {
-                    public void run()
+                    synchronized (lock)
                     {
-                        synchronized (lock)
+                        try
                         {
+                            doStop();
+
+                            futureStop.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.STOPPED_UPDATE, systemBundleController, null));
+
+                            futureStop = new FutureFrameworkEvent();
+
+                            doStart();
+                        }
+                        catch (Throwable throwable)
+                        {
+                            LOGGER.log(Level.SEVERE, "Problem stopping and starting (updating) the framework", throwable);
+
+                            state = new Invalid();
+
+                            futureStop.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, systemBundleController, throwable));
+
                             try
                             {
                                 doStop();
-
-                                futureStop.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.STOPPED_UPDATE, systemBundleController, null));
-
-                                futureStop = new FutureFrameworkEvent();
-
-                                doStart();
                             }
-                            catch (Throwable throwable)
+                            catch (Throwable t)
                             {
-                                LOGGER.log(Level.SEVERE, "Problem stopping and starting (updating) the framework", throwable);
-
-                                state = new Invalid();
-
-                                futureStop.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, systemBundleController, throwable));
-
-                                try
-                                {
-                                    doStop();
-                                }
-                                catch (Throwable t)
-                                {
-                                    LOGGER.log(Level.SEVERE, "Problem destroying the framework", t);
-                                }
+                                LOGGER.log(Level.SEVERE, "Problem destroying the framework", t);
                             }
-                            finally
-                            {
-                                latch.countDown();
-                            }
+                        }
+                        finally
+                        {
+                            latch.countDown();
                         }
                     }
                 });
