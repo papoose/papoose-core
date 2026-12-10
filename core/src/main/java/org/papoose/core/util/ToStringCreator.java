@@ -72,7 +72,7 @@ public class ToStringCreator
      */
     public ToStringCreator append(String fieldName, byte value)
     {
-        return append(fieldName, new Byte(value));
+        return append(fieldName, Byte.valueOf(value));
     }
 
     /**
@@ -84,7 +84,7 @@ public class ToStringCreator
      */
     public ToStringCreator append(String fieldName, short value)
     {
-        return append(fieldName, new Short(value));
+        return append(fieldName, Short.valueOf(value));
     }
 
     /**
@@ -96,7 +96,7 @@ public class ToStringCreator
      */
     public ToStringCreator append(String fieldName, int value)
     {
-        return append(fieldName, new Integer(value));
+        return append(fieldName, Integer.valueOf(value));
     }
 
     /**
@@ -108,7 +108,7 @@ public class ToStringCreator
      */
     public ToStringCreator append(String fieldName, float value)
     {
-        return append(fieldName, new Float(value));
+        return append(fieldName, Float.valueOf(value));
     }
 
     /**
@@ -120,7 +120,7 @@ public class ToStringCreator
      */
     public ToStringCreator append(String fieldName, double value)
     {
-        return append(fieldName, new Double(value));
+        return append(fieldName, Double.valueOf(value));
     }
 
     /**
@@ -132,7 +132,7 @@ public class ToStringCreator
      */
     public ToStringCreator append(String fieldName, long value)
     {
-        return append(fieldName, new Long(value));
+        return append(fieldName, Long.valueOf(value));
     }
 
     /**
