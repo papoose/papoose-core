@@ -116,6 +116,31 @@ public class FileStoreTest
     }
 
     @Test
+    public void testInstallBundleWithNullStream() throws Exception
+    {
+        Store fileStore = new FileStore(testDirectory, clock);
+        Papoose papoose = new Papoose("org.acme.osgi.null-stream", fileStore, new ScheduledThreadPoolExecutor(10), new Properties());
+
+        papoose.start();
+
+        File testBundle = new File("./target/bundle.jar");
+        String location = testBundle.toURI().normalize().toString();
+
+        BundleContext context = papoose.getSystemBundleContext();
+
+        Bundle bundle = context.installBundle(location, null);
+
+        assertEquals(location, bundle.getLocation());
+        assertEquals("org.papoose.test.bundles.test-bundle", bundle.getSymbolicName());
+
+        long bundleId = bundle.getBundleId();
+
+        papoose.stop();
+
+        fileStore.removeBundleStore(bundleId);
+    }
+
+    @Test
     public void testStartAndStop() throws Exception
     {
         Store store = new FileStore(testDirectory, clock);

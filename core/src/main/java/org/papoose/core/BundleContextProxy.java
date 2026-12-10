@@ -53,19 +53,24 @@ class BundleContextProxy implements BundleContext
 
     public Bundle installBundle(String location) throws BundleException
     {
-        try
-        {
-            LocationMapper mapper = (LocationMapper) getFramework().getProperty(LocationMapper.LOCATION_MANAGER);
-            return installBundle(location, mapper.mapLocationString(location));
-        }
-        catch (PapooseException e)
-        {
-            throw new BundleException("Unable to open a stream for location: " + location, e);
-        }
+        return installBundle(location, null);
     }
 
     public Bundle installBundle(String location, InputStream inputStream) throws BundleException
     {
+        if (inputStream == null)
+        {
+            try
+            {
+                LocationMapper mapper = (LocationMapper) getFramework().getProperty(LocationMapper.LOCATION_MANAGER);
+                inputStream = mapper.mapLocationString(location);
+            }
+            catch (PapooseException e)
+            {
+                throw new BundleException("Unable to open a stream for location: " + location, e);
+            }
+        }
+
         return getFramework().getBundleManager().installBundle(location, inputStream);
     }
 
