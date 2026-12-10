@@ -17,6 +17,9 @@
 package org.papoose.store.memory;
 
 import java.io.File;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Dictionary;
 import java.util.Locale;
 import java.util.Properties;
@@ -42,8 +45,8 @@ public class MemoryStoreTest
     @Test
     public void test() throws Exception
     {
-        final long earlyTimestamp = System.currentTimeMillis();
-        Store memoryStore = new MemoryStore();
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        Store memoryStore = new MemoryStore(clock);
         Papoose papoose = new Papoose("org.acme.osgi.0", memoryStore, new ScheduledThreadPoolExecutor(10), new Properties());
 
         papoose.start();
@@ -59,7 +62,7 @@ public class MemoryStoreTest
 
         Assert.assertEquals(location, bundle.getLocation());
 
-        Assert.assertTrue(earlyTimestamp <= bundle.getLastModified());
+        Assert.assertEquals(clock.millis(), bundle.getLastModified());
 
         Dictionary headers = bundle.getHeaders("en");
         Assert.assertEquals("org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));

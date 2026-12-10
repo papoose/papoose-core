@@ -18,6 +18,8 @@
  */
 package org.papoose.tck.core.store;
 
+import java.time.Clock;
+
 import org.junit.Test;
 
 import org.papoose.core.spi.Store;
@@ -61,8 +63,8 @@ public class MemoryStoreTest extends BaseStoreTest
     }
 
     @Override
-    protected Store createStore()
+    protected Store createStore(Clock clock)
     {
-        return new MemoryStore();
+        return new MemoryStore(clock);
     }
 }

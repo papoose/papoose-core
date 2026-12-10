@@ -17,6 +17,7 @@
 package org.papoose.store.memory;
 
 import java.io.File;
+import java.time.Clock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -38,11 +39,13 @@ class BundleTmpFileMemoryStore implements BundleStore
     private final File dataRoot;
     private final long bundleId;
     private final String location;
+    private final Clock clock;
     private long lastModified;
     private AutostartSetting setting;
 
-    BundleTmpFileMemoryStore(File bundleRoot, long bundleId, String location) throws BundleException
+    BundleTmpFileMemoryStore(File bundleRoot, long bundleId, String location, Clock clock) throws BundleException
     {
+        assert clock != null;
         assert bundleRoot != null;
         assert bundleId >= 0;
         assert location != null && location.trim().length() > 0;
@@ -52,7 +55,8 @@ class BundleTmpFileMemoryStore implements BundleStore
         this.dataRoot = new File(bundleRoot, DATA_DIR);
         this.bundleId = bundleId;
         this.location = location;
-        this.lastModified = System.currentTimeMillis();
+        this.clock = clock;
+        this.lastModified = clock.millis();
         this.setting = AutostartSetting.STOPPED;
 
         if (!dataRoot.exists() && !dataRoot.mkdirs()) throw new BundleException("Unable to create data directory for bundle id " + bundleId + " in " + bundleRoot);
@@ -82,7 +86,7 @@ class BundleTmpFileMemoryStore implements BundleStore
 
     public void markModified()
     {
-        lastModified = System.currentTimeMillis();
+        lastModified = clock.millis();
     }
 
     public String getLocation()

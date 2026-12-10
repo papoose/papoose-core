@@ -21,6 +21,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
@@ -59,12 +60,21 @@ public class TmpFileMemoryStore implements Store
     private final static String BUNDLES_DIR = "bundles";
     private final Properties properties = new Properties();
     private final File root;
+    private final Clock clock;
 
     public TmpFileMemoryStore(File root)
+    {
+        this(root, Clock.systemUTC());
+    }
+
+    public TmpFileMemoryStore(File root, Clock clock)
     {
         LOGGER.entering(CLASS_NAME, "TmpFileMemoryStore");
 
         if (root == null) throw new IllegalArgumentException("Root file for file store cannot be null");
+        if (clock == null) throw new IllegalArgumentException("Clock cannot be null");
+
+        this.clock = clock;
 
         this.root = new File(root, "papoose");
 
@@ -159,7 +169,7 @@ public class TmpFileMemoryStore implements Store
 
         if (!bundleRoot.exists() && !bundleRoot.mkdirs()) throw new FatalError("Unable to create bundle store location: " + bundleRoot);
 
-        BundleStore result = new BundleTmpFileMemoryStore(bundleRoot, 0, Constants.SYSTEM_BUNDLE_LOCATION);
+        BundleStore result = new BundleTmpFileMemoryStore(bundleRoot, 0, Constants.SYSTEM_BUNDLE_LOCATION, clock);
 
         LOGGER.exiting(CLASS_NAME, "obtainSystemBundleStore", result);
 
@@ -178,7 +188,7 @@ public class TmpFileMemoryStore implements Store
         if (bundleRoot.exists()) throw new BundleException("Bundle store location " + bundleRoot + " already exists");
         if (!bundleRoot.mkdirs()) throw new FatalError("Unable to create bundle store location: " + bundleRoot);
 
-        BundleStore result = new BundleTmpFileMemoryStore(bundleRoot, bundleId, location);
+        BundleStore result = new BundleTmpFileMemoryStore(bundleRoot, bundleId, location, clock);
 
         properties.setProperty(GENERATION_KEY + bundleId, "-1");
 

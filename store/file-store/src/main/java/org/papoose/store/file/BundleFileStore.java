@@ -20,6 +20,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.time.Clock;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -45,11 +46,13 @@ class BundleFileStore implements BundleStore
     private final File dataRoot;
     private final long bundleId;
     private final String location;
+    private final Clock clock;
     private long lastModified;
     private AutostartSetting setting;
 
-    BundleFileStore(File bundleRoot, long bundleId, String location) throws BundleException
+    BundleFileStore(File bundleRoot, long bundleId, String location, Clock clock) throws BundleException
     {
+        assert clock != null;
         assert bundleRoot != null;
         assert bundleId >= 0;
         assert location != null && location.trim().length() > 0;
@@ -59,8 +62,9 @@ class BundleFileStore implements BundleStore
         this.bundleRoot = bundleRoot;
         this.dataRoot = new File(bundleRoot, DATA_DIR);
         this.bundleId = bundleId;
+        this.clock = clock;
         this.location = location;
-        this.lastModified = System.currentTimeMillis();
+        this.lastModified = clock.millis();
         this.setting = AutostartSetting.STOPPED;
 
         if (!dataRoot.exists() && !dataRoot.mkdirs()) throw new BundleException("Unable to create data directory for bundle id " + bundleId + " in " + bundleRoot);
@@ -82,8 +86,9 @@ class BundleFileStore implements BundleStore
         }
     }
 
-    public BundleFileStore(File bundleRoot, long bundleId) throws BundleException
+    public BundleFileStore(File bundleRoot, long bundleId, Clock clock) throws BundleException
     {
+        assert clock != null;
         assert bundleRoot != null;
         assert bundleId >= 0;
 
@@ -92,6 +97,7 @@ class BundleFileStore implements BundleStore
         this.bundleRoot = bundleRoot;
         this.dataRoot = new File(bundleRoot, DATA_DIR);
         this.bundleId = bundleId;
+        this.clock = clock;
 
         if (!dataRoot.exists()) throw new BundleException("Data directory does not exist for bundle id " + bundleId + " in " + bundleRoot);
 
@@ -99,7 +105,7 @@ class BundleFileStore implements BundleStore
         {
             Properties properties = load();
             this.location = properties.getProperty(LOCATION_KEY);
-            this.lastModified = System.currentTimeMillis();
+            this.lastModified = clock.millis();
             this.setting = AutostartSetting.valueOf(properties.getProperty(AUTOSTART_KEY));
         }
         catch (IOException ioe)
@@ -136,7 +142,7 @@ class BundleFileStore implements BundleStore
 
     public void markModified()
     {
-        lastModified = System.currentTimeMillis();
+        lastModified = clock.millis();
     }
 
     public String getLocation()

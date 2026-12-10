@@ -17,6 +17,7 @@
 package org.papoose.store.memory;
 
 import java.io.InputStream;
+import java.time.Clock;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
@@ -44,12 +45,22 @@ public class MemoryStore implements Store
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final static String GENERATION_KEY = "generation.";
     private final Properties properties = new Properties();
+    private final Clock clock;
 
     public MemoryStore()
     {
-        LOGGER.entering(CLASS_NAME, "FileStore");
+        this(Clock.systemUTC());
+    }
 
-        LOGGER.exiting(CLASS_NAME, "FileStore");
+    public MemoryStore(Clock clock)
+    {
+        LOGGER.entering(CLASS_NAME, "MemoryStore");
+
+        if (clock == null) throw new IllegalArgumentException("Clock cannot be null");
+
+        this.clock = clock;
+
+        LOGGER.exiting(CLASS_NAME, "MemoryStore");
     }
 
     public void clear() throws PapooseException
@@ -80,7 +91,7 @@ public class MemoryStore implements Store
     {
         LOGGER.entering(CLASS_NAME, "obtainSystemBundleStore");
 
-        BundleMemoryStore result = new BundleMemoryStore(0, Constants.SYSTEM_BUNDLE_LOCATION);
+        BundleMemoryStore result = new BundleMemoryStore(0, Constants.SYSTEM_BUNDLE_LOCATION, clock);
 
         LOGGER.exiting(CLASS_NAME, "obtainSystemBundleStore", result);
 
@@ -97,7 +108,7 @@ public class MemoryStore implements Store
 
         properties.setProperty(GENERATION_KEY + bundleId, "-1");
 
-        BundleMemoryStore result = new BundleMemoryStore(bundleId, location);
+        BundleMemoryStore result = new BundleMemoryStore(bundleId, location, clock);
 
         LOGGER.exiting(CLASS_NAME, "allocateBundleStore", result);
 

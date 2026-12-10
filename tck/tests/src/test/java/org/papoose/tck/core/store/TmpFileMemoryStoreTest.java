@@ -19,6 +19,7 @@
 package org.papoose.tck.core.store;
 
 import java.io.File;
+import java.time.Clock;
 
 import org.junit.After;
 import org.junit.Before;
@@ -58,9 +59,9 @@ public class TmpFileMemoryStoreTest extends BaseStoreTest
     }
 
     @Override
-    protected Store createStore()
+    protected Store createStore(Clock clock)
     {
-        return new TmpFileMemoryStore(testDirectory);
+        return new TmpFileMemoryStore(testDirectory, clock);
     }
 
     @Before

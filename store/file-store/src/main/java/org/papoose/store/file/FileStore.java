@@ -21,6 +21,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -58,12 +59,21 @@ public class FileStore implements Store
     private final static String GENERATIONS_DIR = "generations";
     private final Properties properties = new Properties();
     private final File root;
+    private final Clock clock;
 
     public FileStore(File root)
+    {
+        this(root, Clock.systemUTC());
+    }
+
+    public FileStore(File root, Clock clock)
     {
         LOGGER.entering(CLASS_NAME, "FileStore");
 
         if (root == null) throw new IllegalArgumentException("Root file for file store cannot be null");
+        if (clock == null) throw new IllegalArgumentException("Clock cannot be null");
+
+        this.clock = clock;
 
         this.root = new File(root, "papoose");
 
@@ -148,7 +158,7 @@ public class FileStore implements Store
 
             try
             {
-                result.add(new BundleFileStore(new File(bundlesRoot, bundleId), Long.valueOf(bundleId)));
+                result.add(new BundleFileStore(new File(bundlesRoot, bundleId), Long.valueOf(bundleId), clock));
             }
             catch (BundleException be)
             {
@@ -174,7 +184,7 @@ public class FileStore implements Store
 
         if (!bundleRoot.exists() && !bundleRoot.mkdirs()) throw new FatalError("Unable to create bundle store location: " + bundleRoot);
 
-        BundleFileStore result = new BundleFileStore(bundleRoot, 0, Constants.SYSTEM_BUNDLE_LOCATION);
+        BundleFileStore result = new BundleFileStore(bundleRoot, 0, Constants.SYSTEM_BUNDLE_LOCATION, clock);
 
         LOGGER.exiting(CLASS_NAME, "obtainSystemBundleStore", result);
 
@@ -193,7 +203,7 @@ public class FileStore implements Store
         if (bundleRoot.exists()) throw new BundleException("Bundle store location " + bundleRoot + " already exists");
         if (!bundleRoot.mkdirs()) throw new FatalError("Unable to create bundle store location: " + bundleRoot);
 
-        BundleFileStore result = new BundleFileStore(bundleRoot, bundleId, location);
+        BundleFileStore result = new BundleFileStore(bundleRoot, bundleId, location, clock);
 
         properties.setProperty(GENERATION_KEY + bundleId, "-1");
 

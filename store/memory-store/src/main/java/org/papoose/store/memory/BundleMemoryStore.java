@@ -17,6 +17,7 @@
 package org.papoose.store.memory;
 
 import java.io.File;
+import java.time.Clock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -34,17 +35,20 @@ class BundleMemoryStore implements BundleStore
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final long bundleId;
     private final String location;
+    private final Clock clock;
     private long lastModified;
     private AutostartSetting setting;
 
-    BundleMemoryStore(long bundleId, String location) throws BundleException
+    BundleMemoryStore(long bundleId, String location, Clock clock) throws BundleException
     {
+        assert clock != null;
         assert bundleId >= 0;
         assert location != null && location.trim().length() > 0;
 
         this.bundleId = bundleId;
         this.location = location;
-        this.lastModified = System.currentTimeMillis();
+        this.clock = clock;
+        this.lastModified = clock.millis();
         this.setting = AutostartSetting.STOPPED;
 
         if (LOGGER.isLoggable(Level.CONFIG))
@@ -71,7 +75,7 @@ class BundleMemoryStore implements BundleStore
 
     public void markModified()
     {
-        lastModified = System.currentTimeMillis();
+        lastModified = clock.millis();
     }
 
     public String getLocation()

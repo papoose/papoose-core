@@ -25,6 +25,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.Dictionary;
 import java.util.Enumeration;
@@ -63,13 +66,14 @@ import org.papoose.core.spi.Store;
  */
 public abstract class BaseStoreTest
 {
-    protected abstract Store createStore();
+    protected final ManualClock clock = new ManualClock(Instant.parse("2026-01-01T00:00:00Z"));
+
+    protected abstract Store createStore(Clock clock);
 
     @Test
     public void test() throws Exception
     {
-        final long earlyTimestamp = System.currentTimeMillis();
-        Store fileStore = createStore();
+        Store fileStore = createStore(clock);
         Papoose papoose = new Papoose(fileStore, new ScheduledThreadPoolExecutor(10), new Properties());
 
         papoose.start();
@@ -85,7 +89,7 @@ public abstract class BaseStoreTest
 
         Assert.assertEquals(location, bundle.getLocation());
 
-        Assert.assertTrue(earlyTimestamp <= bundle.getLastModified());
+        Assert.assertEquals(clock.millis(), bundle.getLastModified());
 
         Dictionary headers = bundle.getHeaders("en");
         Assert.assertEquals("org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
@@ -126,7 +130,7 @@ public abstract class BaseStoreTest
     @Test
     public void testStartAndStop() throws Exception
     {
-        Store store = createStore();
+        Store store = createStore(clock);
         store.start();
         store.start();
         store.start();
@@ -139,7 +143,7 @@ public abstract class BaseStoreTest
     @Test
     public void testSystemBundleStore() throws Exception
     {
-        Store store = createStore();
+        Store store = createStore(clock);
 
         store.start();
 
@@ -151,11 +155,10 @@ public abstract class BaseStoreTest
         assertEquals(0, bundleStore.getBundleId());
         assertEquals(Constants.SYSTEM_BUNDLE_LOCATION, bundleStore.getLocation());
 
-        long mark = bundleStore.getLastModified();
-        Thread.sleep(10);
-        assertTrue(mark < System.currentTimeMillis());
+        assertEquals(clock.millis(), bundleStore.getLastModified());
+        clock.advance(Duration.ofMillis(10));
         bundleStore.markModified();
-        assertTrue(mark < bundleStore.getLastModified());
+        assertEquals(clock.millis(), bundleStore.getLastModified());
 
         assertEquals(AutostartSetting.STOPPED, bundleStore.getAutostart());
         bundleStore.setAutoStart(AutostartSetting.EAGER);
@@ -163,7 +166,7 @@ public abstract class BaseStoreTest
 
         store.stop();
 
-        store = createStore();
+        store = createStore(clock);
 
         store.start();
 
@@ -180,7 +183,7 @@ public abstract class BaseStoreTest
     @Test
     public void testSystemDataRoot() throws Exception
     {
-        Store store = createStore();
+        Store store = createStore(clock);
 
         store.start();
 
@@ -199,7 +202,7 @@ public abstract class BaseStoreTest
 
         store.stop();
 
-        store = createStore();
+        store = createStore(clock);
 
         store.start();
 
@@ -222,7 +225,7 @@ public abstract class BaseStoreTest
 
         store.clear();
 
-        store = createStore();
+        store = createStore(clock);
 
         store.start();
 
@@ -234,7 +237,7 @@ public abstract class BaseStoreTest
     @Test
     public void testAllocateBundleStore() throws Exception
     {
-        Store store = createStore();
+        Store store = createStore(clock);
 
         store.start();
 
@@ -280,11 +283,10 @@ public abstract class BaseStoreTest
         assertEquals(1, bundleStore.getBundleId());
         assertEquals("First Bundle", bundleStore.getLocation());
 
-        long mark = bundleStore.getLastModified();
-        Thread.sleep(10);
-        assertTrue(mark < System.currentTimeMillis());
+        assertEquals(clock.millis(), bundleStore.getLastModified());
+        clock.advance(Duration.ofMillis(10));
         bundleStore.markModified();
-        assertTrue(mark < bundleStore.getLastModified());
+        assertEquals(clock.millis(), bundleStore.getLastModified());
 
         assertEquals(AutostartSetting.STOPPED, bundleStore.getAutostart());
         bundleStore.setAutoStart(AutostartSetting.EAGER);
@@ -296,7 +298,7 @@ public abstract class BaseStoreTest
     @Test
     public void testBundleStorePersistence() throws Exception
     {
-        Store store = createStore();
+        Store store = createStore(clock);
 
         store.start();
 
@@ -308,7 +310,7 @@ public abstract class BaseStoreTest
 
         store.stop();
 
-        store = createStore();
+        store = createStore(clock);
 
         store.start();
 
@@ -326,7 +328,7 @@ public abstract class BaseStoreTest
 
         store.clear();
 
-        store = createStore();
+        store = createStore(clock);
 
         store.start();
 
@@ -349,7 +351,7 @@ public abstract class BaseStoreTest
     @Test
     public void testArchiveStore() throws Exception
     {
-        Store store = createStore();
+        Store store = createStore(clock);
 
         Papoose framework = new Papoose(store, new ScheduledThreadPoolExecutor(10));
 
@@ -365,7 +367,7 @@ public abstract class BaseStoreTest
     @Test
     public void testLoadArchiveStore() throws Exception
     {
-        Store store = createStore();
+        Store store = createStore(clock);
 
         Papoose framework = new Papoose(store, new ScheduledThreadPoolExecutor(10));
 
@@ -377,7 +379,7 @@ public abstract class BaseStoreTest
 
         store.stop();
 
-        store = createStore();
+        store = createStore(clock);
 
         store.start();
 
@@ -396,7 +398,7 @@ public abstract class BaseStoreTest
 
         store.stop();
 
-        store = createStore();
+        store = createStore(clock);
 
         store.start();
 
