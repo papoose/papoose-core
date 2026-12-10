@@ -613,36 +613,34 @@ public final class Papoose
         return result;
     }
 
+    /**
+     * Load properties from a stream and close the stream. A failure to read
+     * or close the stream is logged, and the properties keep what was read.
+     *
+     * @param result      the properties to load into
+     * @param inputStream the stream to load from, or <code>null</code> for none
+     */
+    static void loadProperties(Properties result, InputStream inputStream)
+    {
+        if (inputStream == null) return;
+
+        try
+        {
+            result.load(inputStream);
+        }
+        catch (IOException ioe)
+        {
+            LOGGER.log(Level.WARNING, "Error loading papoose.properties", ioe);
+        }
+    }
+
     private Properties assembleProperties(Properties properties)
     {
         Properties result = new Properties();
 
         result.putAll(DEFAULTS);
 
-        InputStream inputStream = null;
-        try
-        {
-            inputStream = Papoose.class.getClassLoader().getResourceAsStream("papoose.properties");
-            if (inputStream != null)
-            {
-                result.load(inputStream);
-            }
-        }
-        catch (IOException ioe)
-        {
-            LOGGER.log(Level.WARNING, "Error loading papoose.properties", ioe);
-        }
-        finally
-        {
-            try
-            {
-                if (inputStream != null) inputStream.close();
-            }
-            catch (IOException ioe)
-            {
-                LOGGER.log(Level.WARNING, "Error closing papoose.properties", ioe);
-            }
-        }
+        loadProperties(result, Papoose.class.getClassLoader().getResourceAsStream("papoose.properties"));
 
         if (properties != null)
         {

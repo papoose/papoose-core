@@ -5,6 +5,7 @@ package org.papoose.core;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -90,10 +91,28 @@ public class DefaultStartLevelStore implements StartLevelStore
 
     private void load()
     {
-        InputStream in = null;
         try
         {
-            in = new FileInputStream(file);
+            load(properties, new FileInputStream(file), file);
+        }
+        catch (FileNotFoundException fnfe)
+        {
+            LOGGER.log(Level.SEVERE, "Error loading " + file, fnfe);
+            throw new FatalError("Error loading " + file, fnfe);
+        }
+    }
+
+    /**
+     * Load start level properties from a stream and close the stream.
+     *
+     * @param properties  the properties to load into
+     * @param inputStream the stream to load from
+     * @param file        the file of the stream, for error messages
+     */
+    static void load(Properties properties, InputStream inputStream, File file)
+    {
+        try (InputStream in = inputStream)
+        {
             properties.load(in);
         }
         catch (IOException ioe)
@@ -101,48 +120,38 @@ public class DefaultStartLevelStore implements StartLevelStore
             LOGGER.log(Level.SEVERE, "Error loading " + file, ioe);
             throw new FatalError("Error loading " + file, ioe);
         }
-        finally
-        {
-            if (in != null)
-            {
-                try
-                {
-                    in.close();
-                }
-                catch (IOException ioe)
-                {
-                    LOGGER.log(Level.WARNING, "Error loading " + file, ioe);
-                }
-            }
-        }
     }
 
     private void save()
     {
-        OutputStream out = null;
         try
         {
-            out = new FileOutputStream(file);
+            save(properties, new FileOutputStream(file), file);
+        }
+        catch (FileNotFoundException fnfe)
+        {
+            LOGGER.log(Level.SEVERE, "Error saving " + file, fnfe);
+            throw new FatalError("Error saving " + file, fnfe);
+        }
+    }
+
+    /**
+     * Save start level properties to a stream and close the stream.
+     *
+     * @param properties   the properties to save
+     * @param outputStream the stream to save to
+     * @param file         the file of the stream, for error messages
+     */
+    static void save(Properties properties, OutputStream outputStream, File file)
+    {
+        try (OutputStream out = outputStream)
+        {
             properties.store(out, "Start level properties saved at " + new Date());
         }
         catch (IOException ioe)
         {
             LOGGER.log(Level.SEVERE, "Error saving " + file, ioe);
             throw new FatalError("Error saving " + file, ioe);
-        }
-        finally
-        {
-            if (out != null)
-            {
-                try
-                {
-                    out.close();
-                }
-                catch (IOException ioe)
-                {
-                    LOGGER.log(Level.WARNING, "Error saving " + file, ioe);
-                }
-            }
         }
     }
 }

@@ -506,32 +506,44 @@ class ArchiveFileStore extends AbstractArchiveStore
 
             if (!archiveFile.exists())
             {
-                OutputStream outputStream = null;
-                try
-                {
-                    outputStream = new FileOutputStream(archiveFile);
-
-                    Util.copy(inputStream, outputStream);
-                }
-                finally
-                {
-                    Util.close(outputStream);
-                }
+                copyArchive(inputStream, new FileOutputStream(archiveFile));
             }
 
-            JarInputStream jarInputStream = new JarInputStream(new FileInputStream(archiveFile));
-            try
-            {
-                return jarInputStream.getManifest().getMainAttributes();
-            }
-            finally
-            {
-                jarInputStream.close();
-            }
+            return readMainAttributes(new FileInputStream(archiveFile));
         }
         catch (IOException ioe)
         {
             throw new BundleException("Problems with the bundle archive", ioe);
+        }
+    }
+
+    /**
+     * Copy a bundle archive to a stream and close the output stream.
+     *
+     * @param inputStream  the stream of the bundle archive
+     * @param outputStream the stream to copy to
+     * @throws IOException if the copy fails, or the output stream cannot be closed
+     */
+    static void copyArchive(InputStream inputStream, OutputStream outputStream) throws IOException
+    {
+        try (OutputStream out = outputStream)
+        {
+            Util.copy(inputStream, out);
+        }
+    }
+
+    /**
+     * Read the main attributes of a jar manifest and close the stream.
+     *
+     * @param archive the stream of the jar
+     * @return the main attributes of the jar manifest
+     * @throws IOException if the stream cannot be read or closed
+     */
+    static Attributes readMainAttributes(InputStream archive) throws IOException
+    {
+        try (JarInputStream jarInputStream = new JarInputStream(archive))
+        {
+            return jarInputStream.getManifest().getMainAttributes();
         }
     }
 
