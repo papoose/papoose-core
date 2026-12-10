@@ -54,7 +54,7 @@ class ContentHandlerFactoryImpl implements ContentHandlerFactory
 
                 try
                 {
-                    Class clazz = null;
+                    Class<?> clazz = null;
 
                     try
                     {

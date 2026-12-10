@@ -50,7 +50,7 @@ public class FragmentGeneration extends Generation
         return null;  //To change body of implemented methods use File | Settings | File Templates.
     }
 
-    public Class loadClass(String name)
+    public Class<?> loadClass(String name)
     {
         return null;  //To change body of implemented methods use File | Settings | File Templates.
     }

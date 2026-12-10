@@ -68,13 +68,13 @@ public abstract class ClassUtils
      * Map with primitive wrapper type as key and corresponding primitive
      * type as value, for example: Integer.class -> int.class.
      */
-    private static final Map primitiveWrapperTypeMap = new HashMap(8);
+    private static final Map<Class<?>, Class<?>> primitiveWrapperTypeMap = new HashMap<>(8);
 
     /**
      * Map with primitive type name as key and corresponding primitive
      * type as value, for example: "int" -> "int.class".
      */
-    private static final Map primitiveTypeNameMap = new HashMap(16);
+    private static final Map<String, Class<?>> primitiveTypeNameMap = new HashMap<>(16);
 
 
     static
@@ -88,14 +88,13 @@ public abstract class ClassUtils
         primitiveWrapperTypeMap.put(Long.class, long.class);
         primitiveWrapperTypeMap.put(Short.class, short.class);
 
-        Set primitiveTypeNames = new HashSet(16);
+        Set<Class<?>> primitiveTypeNames = new HashSet<>(16);
         primitiveTypeNames.addAll(primitiveWrapperTypeMap.values());
-        primitiveTypeNames.addAll(Arrays.asList(new Class[]{
+        primitiveTypeNames.addAll(Arrays.asList(new Class<?>[]{
                 boolean[].class, byte[].class, char[].class, double[].class,
                 float[].class, int[].class, long[].class, short[].class }));
-        for (Iterator it = primitiveTypeNames.iterator(); it.hasNext();)
+        for (Class<?> primitiveClass : primitiveTypeNames)
         {
-            Class primitiveClass = (Class) it.next();
             primitiveTypeNameMap.put(primitiveClass.getName(), primitiveClass);
         }
     }
@@ -206,7 +205,7 @@ public abstract class ClassUtils
      * @see Class#forName(String, boolean, ClassLoader)
      * @see #getDefaultClassLoader()
      */
-    public static Class forName(String name) throws ClassNotFoundException, LinkageError
+    public static Class<?> forName(String name) throws ClassNotFoundException, LinkageError
     {
         return forName(name, getDefaultClassLoader());
     }
@@ -223,11 +222,11 @@ public abstract class ClassUtils
      * @throws LinkageError           if the class file could not be loaded
      * @see Class#forName(String, boolean, ClassLoader)
      */
-    public static Class forName(String name, ClassLoader classLoader) throws ClassNotFoundException, LinkageError
+    public static Class<?> forName(String name, ClassLoader classLoader) throws ClassNotFoundException, LinkageError
     {
         if (name == null) throw new IllegalArgumentException("Name must not be null");
 
-        Class clazz = resolvePrimitiveClassName(name);
+        Class<?> clazz = resolvePrimitiveClassName(name);
         if (clazz != null)
         {
             return clazz;
@@ -237,7 +236,7 @@ public abstract class ClassUtils
         if (name.endsWith(ARRAY_SUFFIX))
         {
             String elementClassName = name.substring(0, name.length() - ARRAY_SUFFIX.length());
-            Class elementClass = forName(elementClassName, classLoader);
+            Class<?> elementClass = forName(elementClassName, classLoader);
             return Array.newInstance(elementClass, 0).getClass();
         }
 
@@ -254,7 +253,7 @@ public abstract class ClassUtils
             {
                 elementClassName = name.substring(1);
             }
-            Class elementClass = forName(elementClassName, classLoader);
+            Class<?> elementClass = forName(elementClassName, classLoader);
             return Array.newInstance(elementClass, 0).getClass();
         }
 
@@ -281,7 +280,7 @@ public abstract class ClassUtils
      *                                  (that is, the class could not be found or the class file could not be loaded)
      * @see #forName(String, ClassLoader)
      */
-    public static Class resolveClassName(String className, ClassLoader classLoader) throws IllegalArgumentException
+    public static Class<?> resolveClassName(String className, ClassLoader classLoader) throws IllegalArgumentException
     {
         try
         {
@@ -313,15 +312,15 @@ public abstract class ClassUtils
      * @return the primitive class, or <code>null</code> if the name does not denote
      *         a primitive class or primitive array class
      */
-    public static Class resolvePrimitiveClassName(String name)
+    public static Class<?> resolvePrimitiveClassName(String name)
     {
-        Class result = null;
+        Class<?> result = null;
         // Most class names will be quite long, considering that they
         // SHOULD sit in a package, so a length check is worthwhile.
         if (name != null && name.length() <= 8)
         {
             // Could be a primitive - likely.
-            result = (Class) primitiveTypeNameMap.get(name);
+            result = primitiveTypeNameMap.get(name);
         }
         return result;
     }
@@ -334,7 +333,7 @@ public abstract class ClassUtils
      * @param instance the instance to check
      * @return the user-defined class
      */
-    public static Class getUserClass(Object instance)
+    public static Class<?> getUserClass(Object instance)
     {
         if (instance == null) throw new IllegalArgumentException("Instance must not be null");
         return getUserClass(instance.getClass());
@@ -347,7 +346,7 @@ public abstract class ClassUtils
      * @param clazz the class to check
      * @return the user-defined class
      */
-    public static Class getUserClass(Class clazz)
+    public static Class<?> getUserClass(Class<?> clazz)
     {
         return (clazz != null && clazz.getName().indexOf(CGLIB_CLASS_SEPARATOR) != -1 ?
                 clazz.getSuperclass() : clazz);
@@ -360,7 +359,7 @@ public abstract class ClassUtils
      * @param clazz       the class to analyze
      * @param classLoader the ClassLoader to potentially cache metadata in
      */
-    public static boolean isCacheSafe(Class clazz, ClassLoader classLoader)
+    public static boolean isCacheSafe(Class<?> clazz, ClassLoader classLoader)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         ClassLoader target = clazz.getClassLoader();
@@ -412,7 +411,7 @@ public abstract class ClassUtils
      * @param clazz the class to get the short name for
      * @return the class name of the class without the package name
      */
-    public static String getShortName(Class clazz)
+    public static String getShortName(Class<?> clazz)
     {
         return getShortName(getQualifiedName(clazz));
     }
@@ -425,7 +424,7 @@ public abstract class ClassUtils
      * @return the short name rendered in a standard JavaBeans property format
      * @see java.beans.Introspector#decapitalize(String)
      */
-    public static String getShortNameAsProperty(Class clazz)
+    public static String getShortNameAsProperty(Class<?> clazz)
     {
         String shortName = ClassUtils.getShortName(clazz);
         int dotIndex = shortName.lastIndexOf('.');
@@ -440,7 +439,7 @@ public abstract class ClassUtils
      * @param clazz the class
      * @return the file name of the ".class" file
      */
-    public static String getClassFileName(Class clazz)
+    public static String getClassFileName(Class<?> clazz)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         String className = clazz.getName();
@@ -456,7 +455,7 @@ public abstract class ClassUtils
      * @return the package name, or the empty String if the class
      *         is defined in the default package
      */
-    public static String getPackageName(Class clazz)
+    public static String getPackageName(Class<?> clazz)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         String className = clazz.getName();
@@ -471,7 +470,7 @@ public abstract class ClassUtils
      * @param clazz the class
      * @return the qualified name of the class
      */
-    public static String getQualifiedName(Class clazz)
+    public static String getQualifiedName(Class<?> clazz)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         if (clazz.isArray())
@@ -491,7 +490,7 @@ public abstract class ClassUtils
      * @param clazz the array class
      * @return a qualified name for the array class
      */
-    private static String getQualifiedNameForArray(Class clazz)
+    private static String getQualifiedNameForArray(Class<?> clazz)
     {
         StringBuffer buffer = new StringBuffer();
         while (clazz.isArray())
@@ -530,12 +529,12 @@ public abstract class ClassUtils
         {
             return null;
         }
-        Class clazz = value.getClass();
+        Class<?> clazz = value.getClass();
         if (Proxy.isProxyClass(clazz))
         {
             StringBuffer buf = new StringBuffer(clazz.getName());
             buf.append(" implementing ");
-            Class[] ifcs = clazz.getInterfaces();
+            Class<?>[] ifcs = clazz.getInterfaces();
             for (int i = 0; i < ifcs.length; i++)
             {
                 buf.append(ifcs[i].getName());
@@ -566,7 +565,7 @@ public abstract class ClassUtils
      * @return whether the class has a corresponding constructor
      * @see java.lang.Class#getMethod
      */
-    public static boolean hasConstructor(Class clazz, Class[] paramTypes)
+    public static boolean hasConstructor(Class<?> clazz, Class<?>[] paramTypes)
     {
         return (getConstructorIfAvailable(clazz, paramTypes) != null);
     }
@@ -581,7 +580,7 @@ public abstract class ClassUtils
      * @return the constructor, or <code>null</code> if not found
      * @see java.lang.Class#getConstructor
      */
-    public static Constructor getConstructorIfAvailable(Class clazz, Class[] paramTypes)
+    public static Constructor<?> getConstructorIfAvailable(Class<?> clazz, Class<?>[] paramTypes)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         try
@@ -604,7 +603,7 @@ public abstract class ClassUtils
      * @return whether the class has a corresponding method
      * @see java.lang.Class#getMethod
      */
-    public static boolean hasMethod(Class clazz, String methodName, Class[] paramTypes)
+    public static boolean hasMethod(Class<?> clazz, String methodName, Class<?>[] paramTypes)
     {
         return (getMethodIfAvailable(clazz, methodName, paramTypes) != null);
     }
@@ -620,7 +619,7 @@ public abstract class ClassUtils
      * @return the method, or <code>null</code> if not found
      * @see java.lang.Class#getMethod
      */
-    public static Method getMethodIfAvailable(Class clazz, String methodName, Class[] paramTypes)
+    public static Method getMethodIfAvailable(Class<?> clazz, String methodName, Class<?>[] paramTypes)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         if (methodName == null) throw new IllegalArgumentException("Method name must not be null");
@@ -642,7 +641,7 @@ public abstract class ClassUtils
      * @param methodName the name of the method
      * @return the number of methods with the given name
      */
-    public static int getMethodCountForName(Class clazz, String methodName)
+    public static int getMethodCountForName(Class<?> clazz, String methodName)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         if (methodName == null) throw new IllegalArgumentException("Method name must not be null");
@@ -656,7 +655,7 @@ public abstract class ClassUtils
                 count++;
             }
         }
-        Class[] ifcs = clazz.getInterfaces();
+        Class<?>[] ifcs = clazz.getInterfaces();
         for (int i = 0; i < ifcs.length; i++)
         {
             count += getMethodCountForName(ifcs[i], methodName);
@@ -676,7 +675,7 @@ public abstract class ClassUtils
      * @param methodName the name of the method
      * @return whether there is at least one method with the given name
      */
-    public static boolean hasAtLeastOneMethodWithName(Class clazz, String methodName)
+    public static boolean hasAtLeastOneMethodWithName(Class<?> clazz, String methodName)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         if (methodName == null) throw new IllegalArgumentException("Method name must not be null");
@@ -689,7 +688,7 @@ public abstract class ClassUtils
                 return true;
             }
         }
-        Class[] ifcs = clazz.getInterfaces();
+        Class<?>[] ifcs = clazz.getInterfaces();
         for (int i = 0; i < ifcs.length; i++)
         {
             if (hasAtLeastOneMethodWithName(ifcs[i], methodName))
@@ -719,7 +718,7 @@ public abstract class ClassUtils
      *         <code>targetClass</code> doesn't implement it or is <code>null</code>
      * @see org.springframework.aop.support.AopUtils#getMostSpecificMethod
      */
-    public static Method getMostSpecificMethod(Method method, Class targetClass)
+    public static Method getMostSpecificMethod(Method method, Class<?> targetClass)
     {
         if (method != null && targetClass != null && !targetClass.equals(method.getDeclaringClass()))
         {
@@ -745,7 +744,7 @@ public abstract class ClassUtils
      * @return the static method, or <code>null</code> if no static method was found
      * @throws IllegalArgumentException if the method name is blank or the clazz is null
      */
-    public static Method getStaticMethod(Class clazz, String methodName, Class[] args)
+    public static Method getStaticMethod(Class<?> clazz, String methodName, Class<?>[] args)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         if (methodName == null) throw new IllegalArgumentException("Method name must not be null");
@@ -771,7 +770,7 @@ public abstract class ClassUtils
      * @param clazz the class to check
      * @return whether the given class is a primitive wrapper class
      */
-    public static boolean isPrimitiveWrapper(Class clazz)
+    public static boolean isPrimitiveWrapper(Class<?> clazz)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         return primitiveWrapperTypeMap.containsKey(clazz);
@@ -785,7 +784,7 @@ public abstract class ClassUtils
      * @param clazz the class to check
      * @return whether the given class is a primitive or primitive wrapper class
      */
-    public static boolean isPrimitiveOrWrapper(Class clazz)
+    public static boolean isPrimitiveOrWrapper(Class<?> clazz)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         return (clazz.isPrimitive() || isPrimitiveWrapper(clazz));
@@ -798,7 +797,7 @@ public abstract class ClassUtils
      * @param clazz the class to check
      * @return whether the given class is a primitive array class
      */
-    public static boolean isPrimitiveArray(Class clazz)
+    public static boolean isPrimitiveArray(Class<?> clazz)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         return (clazz.isArray() && clazz.getComponentType().isPrimitive());
@@ -811,7 +810,7 @@ public abstract class ClassUtils
      * @param clazz the class to check
      * @return whether the given class is a primitive wrapper array class
      */
-    public static boolean isPrimitiveWrapperArray(Class clazz)
+    public static boolean isPrimitiveWrapperArray(Class<?> clazz)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         return (clazz.isArray() && isPrimitiveWrapper(clazz.getComponentType()));
@@ -827,7 +826,7 @@ public abstract class ClassUtils
      * @return if the target type is assignable from the value type
      * @see TypeUtils#isAssignable
      */
-    public static boolean isAssignable(Class lhsType, Class rhsType)
+    public static boolean isAssignable(Class<?> lhsType, Class<?> rhsType)
     {
         if (lhsType == null) throw new IllegalArgumentException("Left-hand side type must not be null");
         if (rhsType == null) throw new IllegalArgumentException("Right-hand side type must not be null");
@@ -844,7 +843,7 @@ public abstract class ClassUtils
      * @param value the value that should be assigned to the type
      * @return if the type is assignable from the value
      */
-    public static boolean isAssignableValue(Class type, Object value)
+    public static boolean isAssignableValue(Class<?> type, Object value)
     {
         if (type == null) throw new IllegalArgumentException("Type must not be null");
         return (value != null ? isAssignable(type, value.getClass()) : !type.isPrimitive());
@@ -890,7 +889,7 @@ public abstract class ClassUtils
      * @see java.lang.ClassLoader#getResource
      * @see java.lang.Class#getResource
      */
-    public static String addResourcePathToPackagePath(Class clazz, String resourceName)
+    public static String addResourcePathToPackagePath(Class<?> clazz, String resourceName)
     {
         if (resourceName == null) throw new IllegalArgumentException("Resource name side type must not be null");
         if (!resourceName.startsWith("/"))
@@ -915,7 +914,7 @@ public abstract class ClassUtils
      * @see ClassLoader#getResource
      * @see Class#getResource
      */
-    public static String classPackageAsResourcePath(Class clazz)
+    public static String classPackageAsResourcePath(Class<?> clazz)
     {
         if (clazz == null)
         {
@@ -941,7 +940,7 @@ public abstract class ClassUtils
      * @return a String of form "[com.foo.Bar, com.foo.Baz]"
      * @see java.util.AbstractCollection#toString()
      */
-    public static String classNamesToString(Class[] classes)
+    public static String classNamesToString(Class<?>[] classes)
     {
         return classNamesToString(Arrays.asList(classes));
     }
@@ -956,16 +955,16 @@ public abstract class ClassUtils
      * @return a String of form "[com.foo.Bar, com.foo.Baz]"
      * @see java.util.AbstractCollection#toString()
      */
-    public static String classNamesToString(Collection classes)
+    public static String classNamesToString(Collection<Class<?>> classes)
     {
         if (classes == null || classes.isEmpty())
         {
             return "[]";
         }
         StringBuffer sb = new StringBuffer("[");
-        for (Iterator it = classes.iterator(); it.hasNext();)
+        for (Iterator<Class<?>> it = classes.iterator(); it.hasNext();)
         {
-            Class clazz = (Class) it.next();
+            Class<?> clazz = it.next();
             sb.append(clazz.getName());
             if (it.hasNext())
             {
@@ -984,7 +983,7 @@ public abstract class ClassUtils
      * @param instance the instance to analyse for interfaces
      * @return all interfaces that the given instance implements as array
      */
-    public static Class[] getAllInterfaces(Object instance)
+    public static Class<?>[] getAllInterfaces(Object instance)
     {
         if (instance == null) throw new IllegalArgumentException("Instance must not be null");
         return getAllInterfacesForClass(instance.getClass());
@@ -998,7 +997,7 @@ public abstract class ClassUtils
      * @param clazz the class to analyse for interfaces
      * @return all interfaces that the given object implements as array
      */
-    public static Class[] getAllInterfacesForClass(Class clazz)
+    public static Class<?>[] getAllInterfacesForClass(Class<?> clazz)
     {
         return getAllInterfacesForClass(clazz, null);
     }
@@ -1013,19 +1012,19 @@ public abstract class ClassUtils
      *                    (may be <code>null</code> when accepting all declared interfaces)
      * @return all interfaces that the given object implements as array
      */
-    public static Class[] getAllInterfacesForClass(Class clazz, ClassLoader classLoader)
+    public static Class<?>[] getAllInterfacesForClass(Class<?> clazz, ClassLoader classLoader)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         if (clazz.isInterface())
         {
-            return new Class[]{ clazz };
+            return new Class<?>[]{ clazz };
         }
-        List interfaces = new ArrayList();
+        List<Class<?>> interfaces = new ArrayList<>();
         while (clazz != null)
         {
             for (int i = 0; i < clazz.getInterfaces().length; i++)
             {
-                Class ifc = clazz.getInterfaces()[i];
+                Class<?> ifc = clazz.getInterfaces()[i];
                 if (!interfaces.contains(ifc) &&
                     (classLoader == null || isVisible(ifc, classLoader)))
                 {
@@ -1034,7 +1033,7 @@ public abstract class ClassUtils
             }
             clazz = clazz.getSuperclass();
         }
-        return (Class[]) interfaces.toArray(new Class[interfaces.size()]);
+        return interfaces.toArray(new Class<?>[interfaces.size()]);
     }
 
     /**
@@ -1044,7 +1043,7 @@ public abstract class ClassUtils
      * @param instance the instance to analyse for interfaces
      * @return all interfaces that the given instance implements as Set
      */
-    public static Set<Class> getAllInterfacesAsSet(Object instance)
+    public static Set<Class<?>> getAllInterfacesAsSet(Object instance)
     {
 
         if (instance == null) throw new IllegalArgumentException("Instance must not be null");
@@ -1059,7 +1058,7 @@ public abstract class ClassUtils
      * @param clazz the class to analyse for interfaces
      * @return all interfaces that the given object implements as Set
      */
-    public static Set<Class> getAllInterfacesForClassAsSet(Class clazz)
+    public static Set<Class<?>> getAllInterfacesForClassAsSet(Class<?> clazz)
     {
         return getAllInterfacesForClassAsSet(clazz, null);
     }
@@ -1074,19 +1073,19 @@ public abstract class ClassUtils
      *                    (may be <code>null</code> when accepting all declared interfaces)
      * @return all interfaces that the given object implements as Set
      */
-    public static Set<Class> getAllInterfacesForClassAsSet(Class clazz, ClassLoader classLoader)
+    public static Set<Class<?>> getAllInterfacesForClassAsSet(Class<?> clazz, ClassLoader classLoader)
     {
         if (clazz == null) throw new IllegalArgumentException("Class must not be null");
         if (clazz.isInterface())
         {
             return Collections.singleton(clazz);
         }
-        Set<Class> interfaces = new LinkedHashSet<Class>();
+        Set<Class<?>> interfaces = new LinkedHashSet<>();
         while (clazz != null)
         {
             for (int i = 0; i < clazz.getInterfaces().length; i++)
             {
-                Class ifc = clazz.getInterfaces()[i];
+                Class<?> ifc = clazz.getInterfaces()[i];
                 if (classLoader == null || isVisible(ifc, classLoader))
                 {
                     interfaces.add(ifc);
@@ -1107,7 +1106,7 @@ public abstract class ClassUtils
      * @return the merged interface as Class
      * @see java.lang.reflect.Proxy#getProxyClass
      */
-    public static Class createCompositeInterface(Class[] interfaces, ClassLoader classLoader)
+    public static Class<?> createCompositeInterface(Class<?>[] interfaces, ClassLoader classLoader)
     {
         if (interfaces == null) throw new IllegalArgumentException("Interfaces must not be empty");
         if (classLoader == null) throw new IllegalArgumentException("ClassLoader must not be null");
@@ -1121,7 +1120,7 @@ public abstract class ClassUtils
      * @param classLoader the ClassLoader to check against (may be <code>null</code>,
      *                    in which case this method will always return <code>true</code>)
      */
-    public static boolean isVisible(Class clazz, ClassLoader classLoader)
+    public static boolean isVisible(Class<?> clazz, ClassLoader classLoader)
     {
         if (classLoader == null)
         {
@@ -1129,7 +1128,7 @@ public abstract class ClassUtils
         }
         try
         {
-            Class actualClass = classLoader.loadClass(clazz.getName());
+            Class<?> actualClass = classLoader.loadClass(clazz.getName());
             return (clazz == actualClass);
             // Else: different interface class found...
         }

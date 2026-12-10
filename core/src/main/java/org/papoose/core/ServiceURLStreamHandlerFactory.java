@@ -42,7 +42,7 @@ class ServiceURLStreamHandlerFactory implements URLStreamHandlerFactory
             try
             {
                 String clsName = packagePrefix + "." + protocol + ".Handler";
-                Class clazz = null;
+                Class<?> clazz = null;
                 try
                 {
                     clazz = Class.forName(clsName);

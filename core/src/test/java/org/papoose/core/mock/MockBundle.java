@@ -55,6 +55,7 @@ public class MockBundle implements Bundle
     {
     }
 
+    @SuppressWarnings("rawtypes")
     public Dictionary getHeaders()
     {
         return null;
@@ -90,6 +91,7 @@ public class MockBundle implements Bundle
         return null;
     }
 
+    @SuppressWarnings("rawtypes")
     public Dictionary getHeaders(String locale)
     {
         return null;
@@ -100,16 +102,18 @@ public class MockBundle implements Bundle
         return null;
     }
 
-    public Class loadClass(String name) throws ClassNotFoundException
+    public Class<?> loadClass(String name) throws ClassNotFoundException
     {
         return null;
     }
 
+    @SuppressWarnings("rawtypes")
     public Enumeration getResources(String name) throws IOException
     {
         return null;
     }
 
+    @SuppressWarnings("rawtypes")
     public Enumeration getEntryPaths(String path)
     {
         return null;
@@ -125,6 +129,7 @@ public class MockBundle implements Bundle
         return 0;
     }
 
+    @SuppressWarnings("rawtypes")
     public Enumeration findEntries(String path, String filePattern, boolean recurse)
     {
         return null;
@@ -135,6 +140,7 @@ public class MockBundle implements Bundle
         return null;
     }
 
+    @SuppressWarnings("rawtypes")
     public Map getSignerCertificates(int signersType)
     {
         return null;

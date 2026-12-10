@@ -15,7 +15,7 @@ import org.papoose.core.util.ToStringCreator;
 /**
  *
  */
-public class NativeCodeDescription implements Comparable
+public class NativeCodeDescription implements Comparable<NativeCodeDescription>
 {
     public final static NativeCodeDescription WILDCARD = new NativeCodeDescription(Collections.<String>emptySet(), Collections.<String, Object>emptyMap(), 0);
     private final Set<String> paths;
@@ -85,9 +85,8 @@ public class NativeCodeDescription implements Comparable
         return result;
     }
 
-    public int compareTo(Object object)
+    public int compareTo(NativeCodeDescription that)
     {
-        NativeCodeDescription that = (NativeCodeDescription) object;
         int result = 0;
 
         if (getOsVersion() != null && that.getOsVersion() != null) result = getOsVersion().compareTo(that.getOsVersion());

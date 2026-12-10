@@ -194,6 +194,7 @@ class PapooseFramework implements Framework
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Dictionary getHeaders()
     {
         LOGGER.entering(CLASS_NAME, "getHeaders");
@@ -327,6 +328,7 @@ class PapooseFramework implements Framework
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Dictionary getHeaders(String locale)
     {
         LOGGER.entering(CLASS_NAME, "getHeaders", locale);
@@ -359,13 +361,13 @@ class PapooseFramework implements Framework
     /**
      * {@inheritDoc}
      */
-    public Class loadClass(String name) throws ClassNotFoundException
+    public Class<?> loadClass(String name) throws ClassNotFoundException
     {
         LOGGER.entering(CLASS_NAME, "loadClass", name);
 
         if (systemBundle.get() == null) throw new IllegalStateException("Framework has not been initialized");
 
-        Class result = systemBundle.get().loadClass(name);
+        Class<?> result = systemBundle.get().loadClass(name);
 
         LOGGER.exiting(CLASS_NAME, "loadClass", result);
 
@@ -375,6 +377,7 @@ class PapooseFramework implements Framework
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Enumeration getResources(String name) throws IOException
     {
         LOGGER.entering(CLASS_NAME, "getResources", name);
@@ -391,6 +394,7 @@ class PapooseFramework implements Framework
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Enumeration getEntryPaths(String path)
     {
         LOGGER.entering(CLASS_NAME, "getEntryPaths", path);
@@ -439,6 +443,7 @@ class PapooseFramework implements Framework
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Enumeration findEntries(String path, String filePattern, boolean recurse)
     {
         LOGGER.entering(CLASS_NAME, "findEntries", new Object[]{ path, filePattern, recurse });
@@ -471,6 +476,7 @@ class PapooseFramework implements Framework
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Map getSignerCertificates(int signersType)
     {
         LOGGER.entering(CLASS_NAME, "getSignerCertificates");

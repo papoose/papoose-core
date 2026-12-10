@@ -136,7 +136,7 @@ public class SecurityUtils
         }
     }
 
-    public static void modifiedServiceEvent(final ServiceListenerWithFilter listener, final ServiceReference reference, Dictionary old, AccessControlContext context)
+    public static void modifiedServiceEvent(final ServiceListenerWithFilter listener, final ServiceReference reference, Dictionary<String, Object> old, AccessControlContext context)
     {
         Filter filter = listener.getFilter();
 

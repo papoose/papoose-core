@@ -29,61 +29,66 @@ import org.papoose.core.descriptions.ExportDescription;
 @SuppressWarnings({ "deprecation" })
 public class AttributeUtils
 {
-    public static Dictionary allocateReadOnlyDictionary(final Attributes attributes)
+    public static Dictionary<String, String> allocateReadOnlyDictionary(final Attributes attributes)
     {
-        return new Dictionary()
+        return new Dictionary<String, String>()
         {
             public int size() { return attributes.size(); }
 
             public boolean isEmpty() { return attributes.isEmpty(); }
 
-            public Enumeration keys()
+            public Enumeration<String> keys()
             {
                 Set<String> set = new HashSet<String>();
                 for (Object key : attributes.keySet()) set.add(key.toString());
                 return Collections.enumeration(set);
             }
 
-            public Enumeration elements() { return Collections.enumeration(attributes.values()); }
+            public Enumeration<String> elements()
+            {
+                List<String> values = new ArrayList<String>(attributes.size());
+                for (Object value : attributes.values()) values.add(value.toString());
+                return Collections.enumeration(values);
+            }
 
-            public Object get(Object key) { return attributes.getValue((String) key); }
+            public String get(Object key) { return attributes.getValue((String) key); }
 
-            public Object put(Object key, Object value) { throw new UnsupportedOperationException("Read-only dictionary"); }
+            public String put(String key, String value) { throw new UnsupportedOperationException("Read-only dictionary"); }
 
-            public Object remove(Object key) { throw new UnsupportedOperationException("Read-only dictionary"); }
+            public String remove(Object key) { throw new UnsupportedOperationException("Read-only dictionary"); }
         };
     }
 
-    public static Dictionary allocateReadOnlyI18nDictionary(final Attributes attributes, final ResourceBundle resourceBundle)
+    public static Dictionary<String, String> allocateReadOnlyI18nDictionary(final Attributes attributes, final ResourceBundle resourceBundle)
     {
-        return new Dictionary()
+        return new Dictionary<String, String>()
         {
             public int size() { return attributes.size(); }
 
             public boolean isEmpty() { return attributes.isEmpty(); }
 
-            public Enumeration keys()
+            public Enumeration<String> keys()
             {
                 Set<String> set = new HashSet<String>();
                 for (Object key : attributes.keySet()) set.add(key.toString());
                 return Collections.enumeration(set);
             }
 
-            public Enumeration elements()
+            public Enumeration<String> elements()
             {
-                return new Enumeration()
+                return new Enumeration<String>()
                 {
-                    final Enumeration enumeration = Collections.enumeration(attributes.values());
+                    final Enumeration<Object> enumeration = Collections.enumeration(attributes.values());
 
                     public boolean hasMoreElements() { return enumeration.hasMoreElements(); }
 
-                    public Object nextElement() { return localize(enumeration.nextElement().toString()); }
+                    public String nextElement() { return localize(enumeration.nextElement().toString()); }
                 };
             }
 
-            public Object get(Object key) { return localize(attributes.getValue((String) key)); }
+            public String get(Object key) { return localize(attributes.getValue((String) key)); }
 
-            protected Object localize(String result)
+            protected String localize(String result)
             {
                 if (result != null && result.length() > 0 && result.charAt(0) == '%')
                 {
@@ -94,9 +99,9 @@ public class AttributeUtils
                 return result;
             }
 
-            public Object put(Object key, Object value) { throw new UnsupportedOperationException("Read-only dictionary"); }
+            public String put(String key, String value) { throw new UnsupportedOperationException("Read-only dictionary"); }
 
-            public Object remove(Object key) { throw new UnsupportedOperationException("Read-only dictionary"); }
+            public String remove(Object key) { throw new UnsupportedOperationException("Read-only dictionary"); }
         };
     }
 

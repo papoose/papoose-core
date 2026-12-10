@@ -115,11 +115,13 @@ class BundleContextProxy implements BundleContext
         getBundle().removeFrameworkListener(frameworkListener);
     }
 
+    @SuppressWarnings("rawtypes")
     public ServiceRegistration registerService(String[] clazzes, Object service, Dictionary properties)
     {
         return getBundle().registerService(clazzes, service, properties);
     }
 
+    @SuppressWarnings("rawtypes")
     public ServiceRegistration registerService(String clazz, Object service, Dictionary properties)
     {
         return registerService(new String[]{ clazz }, service, properties);

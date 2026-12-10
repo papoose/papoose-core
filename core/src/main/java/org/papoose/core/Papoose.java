@@ -409,7 +409,7 @@ public final class Papoose
              * tests.
              */
             //noinspection RedundantCast
-            BundleController bundle = ((BundleController) manager.getBundle(0));
+            BundleController bundle = manager.getBundle(0);
             systemBundleContext = bundle.getBundleContext();
             if (systemBundleContext == null)
             {
@@ -728,7 +728,7 @@ public final class Papoose
 
             try
             {
-                Class bootLevelServiceClass = getClass().getClassLoader().loadClass(bootLevelServiceClassName);
+                Class<?> bootLevelServiceClass = getClass().getClassLoader().loadClass(bootLevelServiceClassName);
                 Object pojo = bootLevelServiceClass.newInstance();
 
                 if (LOGGER.isLoggable(Level.FINEST)) LOGGER.finest("Starting " + pojo);

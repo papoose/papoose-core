@@ -142,11 +142,11 @@ class ServiceRegistry
                 {
                     BundleClassLoader reqbcl = obtainClassLoader(requestingBundleController);
                     if (reqbcl == null) return true;
-                    Class reqc = reqbcl.delegateLoadClass(className);
+                    Class<?> reqc = reqbcl.delegateLoadClass(className);
 
                     BundleClassLoader regbcl = obtainClassLoader(registeringBundleController);
                     if (regbcl == null) return true;
-                    Class regc = regbcl.delegateLoadClass(className);
+                    Class<?> regc = regbcl.delegateLoadClass(className);
 
                     return reqc == regc;
                 }
@@ -166,11 +166,11 @@ class ServiceRegistry
                     try
                     {
                         BundleClassLoader reqbcl = obtainClassLoader(requestingBundleController);
-                        Class reqc = reqbcl.delegateLoadClass(className);
+                        Class<?> reqc = reqbcl.delegateLoadClass(className);
                         try
                         {
                             BundleClassLoader regbcl = obtainClassLoader(registeringBundleController);
-                            Class regc = regbcl.delegateLoadClass(className);
+                            Class<?> regc = regbcl.delegateLoadClass(className);
 
                             return reqc == regc;
                         }
@@ -196,10 +196,10 @@ class ServiceRegistry
                     try
                     {
                         BundleClassLoader regbcl = obtainClassLoader(registeringBundleController);
-                        Class regc = regbcl.delegateLoadClass(className);
+                        Class<?> regc = regbcl.delegateLoadClass(className);
                         try
                         {
-                            Class reqc = requestingClassLoader.delegateLoadClass(className);
+                            Class<?> reqc = requestingClassLoader.delegateLoadClass(className);
 
                             return reqc == regc;
                         }
@@ -263,7 +263,7 @@ class ServiceRegistry
     }
 
     @SuppressWarnings({ "unchecked" })
-    public ServiceRegistration registerService(BundleController bundleController, String[] clazzes, Object service, Dictionary properties)
+    public ServiceRegistration registerService(BundleController bundleController, String[] clazzes, Object service, Dictionary<String, ?> properties)
     {
         LOGGER.entering(CLASS_NAME, "registerService", new Object[]{ bundleController, clazzes, service, properties });
 
@@ -601,7 +601,7 @@ class ServiceRegistry
         }
     }
 
-    public void setProperties(long serviceId, Dictionary old)
+    public void setProperties(long serviceId, Dictionary<String, Object> old)
     {
         ServiceEntry entry;
         synchronized (lock)
@@ -694,7 +694,7 @@ class ServiceRegistry
 
     public static void checkClasses(Object service, String[] clazzes)
     {
-        Set<Class> classes = ClassUtils.getAllInterfacesAsSet(service);
+        Set<Class<?>> classes = ClassUtils.getAllInterfacesAsSet(service);
         if (!classes.contains(ServiceFactory.class))
         {
             for (String clazz : clazzes)
@@ -707,7 +707,7 @@ class ServiceRegistry
                 }
                 else
                 {
-                    for (Class cls : classes)
+                    for (Class<?> cls : classes)
                     {
                         if (clazz.equals(cls.getName()))
                         {

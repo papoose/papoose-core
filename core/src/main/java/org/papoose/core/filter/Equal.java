@@ -15,6 +15,11 @@ class Equal extends CompareExpr
         {
             return false;
         }
+
+        public int hashCode()
+        {
+            return System.identityHashCode(this);
+        }
     };
 
     private transient volatile String string;

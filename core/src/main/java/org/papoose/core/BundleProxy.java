@@ -54,6 +54,7 @@ public class BundleProxy implements Bundle
 
     public void uninstall() throws BundleException { getBundle().uninstall(); }
 
+    @SuppressWarnings("rawtypes")
     public Dictionary getHeaders() { return getBundle().getHeaders(); }
 
     public long getBundleId() { return getBundle().getBundleId(); }
@@ -68,24 +69,29 @@ public class BundleProxy implements Bundle
 
     public URL getResource(String name) { return getBundle().getResource(name); }
 
+    @SuppressWarnings("rawtypes")
     public Dictionary getHeaders(String locale) { return getBundle().getHeaders(locale); }
 
     public String getSymbolicName() { return getBundle().getSymbolicName(); }
 
-    public Class loadClass(String name) throws ClassNotFoundException { return getBundle().loadClass(name); }
+    public Class<?> loadClass(String name) throws ClassNotFoundException { return getBundle().loadClass(name); }
 
+    @SuppressWarnings("rawtypes")
     public Enumeration getResources(String name) throws IOException { return getBundle().getResources(name); }
 
+    @SuppressWarnings("rawtypes")
     public Enumeration getEntryPaths(String path) { return getBundle().getEntryPaths(path); }
 
     public URL getEntry(String path) { return getBundle().getEntry(path); }
 
     public long getLastModified() { return getBundle().getLastModified(); }
 
+    @SuppressWarnings("rawtypes")
     public Enumeration findEntries(String path, String filePattern, boolean recurse) { return getBundle().findEntries(path, filePattern, recurse); }
 
     public BundleContext getBundleContext() { return getBundle().getBundleContext(); }
 
+    @SuppressWarnings("rawtypes")
     public Map getSignerCertificates(int signersType) { return getBundle().getSignerCertificates(signersType); }
 
     public Version getVersion() { return getBundle().getVersion(); }

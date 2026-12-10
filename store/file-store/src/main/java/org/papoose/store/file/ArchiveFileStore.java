@@ -176,10 +176,10 @@ class ArchiveFileStore extends AbstractArchiveStore
         }
 
         List<URL> result = new ArrayList<URL>();
-        Enumeration entries = archive.entries();
+        Enumeration<? extends ZipEntry> entries = archive.entries();
         while (entries.hasMoreElements())
         {
-            ZipEntry entry = (ZipEntry) entries.nextElement();
+            ZipEntry entry = entries.nextElement();
             String entryName = entry.getName();
             if (entryName.startsWith(path) && (entryName.length() != path.length() || filePattern.length() == 0))
             {

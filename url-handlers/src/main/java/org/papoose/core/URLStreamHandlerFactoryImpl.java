@@ -52,7 +52,7 @@ class URLStreamHandlerFactoryImpl implements URLStreamHandlerFactory
 
                 try
                 {
-                    Class clazz = null;
+                    Class<?> clazz = null;
                     try
                     {
                         clazz = Class.forName(className);

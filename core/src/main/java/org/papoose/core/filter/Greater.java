@@ -26,7 +26,7 @@ class Greater extends CompareExpr
         return FALSE;
     }
 
-    private final static Object FALSE = new Comparable()
+    private final static Object FALSE = new Comparable<Object>()
     {
         public int compareTo(Object o)
         {
@@ -36,6 +36,11 @@ class Greater extends CompareExpr
         public boolean equals(Object obj)
         {
             return false;
+        }
+
+        public int hashCode()
+        {
+            return System.identityHashCode(this);
         }
     };
 

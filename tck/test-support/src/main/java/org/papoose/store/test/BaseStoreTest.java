@@ -76,7 +76,7 @@ public abstract class BaseStoreTest
 
         Assert.assertEquals(clock.millis(), bundle.getLastModified());
 
-        Dictionary headers = bundle.getHeaders("en");
+        Dictionary<?, ?> headers = bundle.getHeaders("en");
         Assert.assertEquals("org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
 
         headers = bundle.getHeaders("en");

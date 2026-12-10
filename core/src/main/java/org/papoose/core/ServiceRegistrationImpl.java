@@ -9,7 +9,7 @@ import java.util.Arrays;
 import java.util.Dictionary;
 import java.util.Enumeration;
 import java.util.List;
-import java.util.Properties;
+import java.util.Hashtable;
 
 import org.osgi.framework.Bundle;
 import org.osgi.framework.Constants;
@@ -48,6 +48,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public void setProperties(Dictionary properties)
     {
         ServiceRegistry pinnedRegistry = serviceRegistry.get();
@@ -59,7 +60,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
         {
             pinnedRegistry.validate(serviceId);
 
-            Dictionary old = new Properties();
+            Dictionary<String, Object> old = new Hashtable<String, Object>();
 
             Enumeration<String> enumeration = this.properties.keys();
             while (enumeration.hasMoreElements())

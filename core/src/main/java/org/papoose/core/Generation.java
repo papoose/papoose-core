@@ -93,9 +93,9 @@ public abstract class Generation
 
     public abstract URL getResource(String name);
 
-    public abstract Enumeration getResources(String name);
+    public abstract Enumeration<URL> getResources(String name);
 
-    public abstract Class loadClass(String name);
+    public abstract Class<?> loadClass(String name);
 
     public abstract boolean hasPermission(Object object);
 }

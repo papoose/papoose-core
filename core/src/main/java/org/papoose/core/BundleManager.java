@@ -679,7 +679,7 @@ public class BundleManager
             {
                 if (bundleActivatorClassName != null)
                 {
-                    Class bundleActivatorClass = bundleGeneration.getClassLoader().loadClass(bundleActivatorClassName);
+                    Class<?> bundleActivatorClass = bundleGeneration.getClassLoader().loadClass(bundleActivatorClassName);
 
                     if (bundleActivatorClass == null) throw new BundleException("Bundle activator class " + bundleActivatorClassName + " not found");
 
@@ -1060,7 +1060,7 @@ public class BundleManager
         }
     }
 
-    public void fireModifiedServiceEvent(ServiceReference reference, Dictionary old)
+    public void fireModifiedServiceEvent(ServiceReference reference, Dictionary<String, Object> old)
     {
         String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
 
@@ -1079,7 +1079,7 @@ public class BundleManager
         }
     }
 
-    protected void fireModifiedServiceEvent(ServiceReference reference, Dictionary old, Set<ServiceListenerWithFilter> listeners, Bundle bundle)
+    protected void fireModifiedServiceEvent(ServiceReference reference, Dictionary<String, Object> old, Set<ServiceListenerWithFilter> listeners, Bundle bundle)
     {
         for (final ServiceListenerWithFilter listener : listeners)
         {

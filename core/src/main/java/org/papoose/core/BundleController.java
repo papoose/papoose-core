@@ -355,6 +355,7 @@ public class BundleController implements Bundle
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Dictionary getHeaders()
     {
         return getHeaders(null);
@@ -467,6 +468,7 @@ public class BundleController implements Bundle
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Dictionary getHeaders(String locale)
     {
         SecurityUtils.checkAdminPermission(this, AdminPermission.METADATA);
@@ -508,7 +510,7 @@ public class BundleController implements Bundle
     /**
      * {@inheritDoc}
      */
-    public Class loadClass(String name) throws ClassNotFoundException
+    public Class<?> loadClass(String name) throws ClassNotFoundException
     {
         try
         {
@@ -569,6 +571,7 @@ public class BundleController implements Bundle
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Enumeration getResources(String name) throws IOException
     {
         try
@@ -626,6 +629,7 @@ public class BundleController implements Bundle
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Enumeration getEntryPaths(String path)
     {
         lock.readLock().lock();
@@ -721,6 +725,7 @@ public class BundleController implements Bundle
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Enumeration findEntries(String path, String filePattern, boolean recurse)
     {
         try
@@ -795,6 +800,7 @@ public class BundleController implements Bundle
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Map getSignerCertificates(int signersType)
     {
         lock.readLock().lock();
@@ -827,7 +833,7 @@ public class BundleController implements Bundle
         return bundleStore.getAutostart();
     }
 
-    ServiceRegistration registerService(String[] clazzes, Object service, Dictionary properties)
+    ServiceRegistration registerService(String[] clazzes, Object service, Dictionary<String, ?> properties)
     {
 
         return framework.getServiceRegistry().registerService(this, clazzes, service, properties);

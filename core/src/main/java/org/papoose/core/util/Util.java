@@ -128,7 +128,7 @@ public final class Util
         return false;
     }
 
-    private static Method getDeclaredMethod(String name, Class pojoClass, Class propertyClass)
+    private static Method getDeclaredMethod(String name, Class<?> pojoClass, Class<?> propertyClass)
     {
         LOGGER.entering(CLASS_NAME, "getDeclaredMethod", new Object[]{ name, pojoClass, propertyClass });
 
@@ -151,7 +151,7 @@ public final class Util
             if (LOGGER.isLoggable(Level.FINE)) LOGGER.fine(pojoClass + " does not have method " + name + "(" + propertyClass + ")");
 
             Method method;
-            for (Class iface : propertyClass.getInterfaces())
+            for (Class<?> iface : propertyClass.getInterfaces())
             {
                 if (LOGGER.isLoggable(Level.FINE)) LOGGER.fine("Searching interface " + iface);
 
@@ -633,14 +633,14 @@ public final class Util
 
     public static void callStart(Object pojo, Papoose framework) throws NoSuchMethodException, IllegalAccessException, InvocationTargetException
     {
-        Class pojoClass = pojo.getClass();
+        Class<?> pojoClass = pojo.getClass();
         Method startMethod = pojoClass.getMethod("start", Papoose.class);
         startMethod.invoke(pojo, framework);
     }
 
     public static void callStop(Object pojo) throws NoSuchMethodException, IllegalAccessException, InvocationTargetException
     {
-        Class pojoClass = pojo.getClass();
+        Class<?> pojoClass = pojo.getClass();
         Method stopMethod = pojoClass.getMethod("stop");
         stopMethod.invoke(pojo);
     }

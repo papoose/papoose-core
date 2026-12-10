@@ -31,7 +31,7 @@ import org.papoose.core.descriptions.RequireDescription;
 /**
  *
  */
-public interface ArchiveStore extends Comparable
+public interface ArchiveStore extends Comparable<ArchiveStore>
 {
     String getFrameworkName();
 

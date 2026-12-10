@@ -78,7 +78,7 @@ public class PapooseFrameworkFactoryTest
 
         testBundle.uninstall();
 
-        Dictionary headers = testBundle.getHeaders("en");
+        Dictionary<?, ?> headers = testBundle.getHeaders("en");
         Assert.assertEquals("org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
 
         headers = testBundle.getHeaders("en");
@@ -107,7 +107,7 @@ public class PapooseFrameworkFactoryTest
 
         headers = testBundle.getHeaders("en");
 
-        Enumeration enumeration = headers.keys();
+        Enumeration<?> enumeration = headers.keys();
         while (enumeration.hasMoreElements())
         {
             Object key = enumeration.nextElement();

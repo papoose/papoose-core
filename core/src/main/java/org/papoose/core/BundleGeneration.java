@@ -74,7 +74,7 @@ public class BundleGeneration extends Generation
         return null;  //Todo change body of implemented methods use File | Settings | File Templates.
     }
 
-    public Class loadClass(String name)
+    public Class<?> loadClass(String name)
     {
         return null;  //Todo change body of implemented methods use File | Settings | File Templates.
     }

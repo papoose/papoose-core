@@ -32,6 +32,7 @@ public class PapooseFrameworkFactory implements FrameworkFactory
     private final static String CLASS_NAME = PapooseFrameworkFactory.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
 
+    @SuppressWarnings("rawtypes")
     public Framework newFramework(Map configuration)
     {
         LOGGER.entering(CLASS_NAME, "newFramework", configuration);

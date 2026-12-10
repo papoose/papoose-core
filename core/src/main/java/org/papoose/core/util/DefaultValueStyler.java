@@ -44,7 +44,7 @@ public class DefaultValueStyler implements ValueStyler
         }
         else if (value instanceof Class)
         {
-            return ClassUtils.getShortName((Class) value);
+            return ClassUtils.getShortName((Class<?>) value);
         }
         else if (value instanceof Method)
         {
@@ -102,7 +102,7 @@ public class DefaultValueStyler implements ValueStyler
         {
             return new Object[0];
         }
-        Class wrapperType = Array.get(source, 0).getClass();
+        Class<?> wrapperType = Array.get(source, 0).getClass();
         Object[] newArray = (Object[]) Array.newInstance(wrapperType, length);
         for (int i = 0; i < length; i++)
         {
@@ -111,13 +111,13 @@ public class DefaultValueStyler implements ValueStyler
         return newArray;
     }
 
-    private String style(Map value)
+    private String style(Map<?, ?> value)
     {
         StringBuffer buffer = new StringBuffer(value.size() * 8 + 16);
         buffer.append(MAP + "[");
-        for (Iterator it = value.entrySet().iterator(); it.hasNext();)
+        for (Iterator<? extends Map.Entry<?, ?>> it = value.entrySet().iterator(); it.hasNext();)
         {
-            Map.Entry entry = (Map.Entry) it.next();
+            Map.Entry<?, ?> entry = it.next();
             buffer.append(style(entry));
             if (it.hasNext())
             {
@@ -132,16 +132,16 @@ public class DefaultValueStyler implements ValueStyler
         return buffer.toString();
     }
 
-    private String style(Map.Entry value)
+    private String style(Map.Entry<?, ?> value)
     {
         return style(value.getKey()) + " -> " + style(value.getValue());
     }
 
-    private String style(Collection value)
+    private String style(Collection<?> value)
     {
         StringBuffer buffer = new StringBuffer(value.size() * 8 + 16);
         buffer.append(getCollectionTypeString(value)).append('[');
-        for (Iterator i = value.iterator(); i.hasNext();)
+        for (Iterator<?> i = value.iterator(); i.hasNext();)
         {
             buffer.append(style(i.next()));
             if (i.hasNext())
@@ -157,7 +157,7 @@ public class DefaultValueStyler implements ValueStyler
         return buffer.toString();
     }
 
-    private String getCollectionTypeString(Collection value)
+    private String getCollectionTypeString(Collection<?> value)
     {
         if (value instanceof List)
         {

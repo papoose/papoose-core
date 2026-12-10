@@ -631,6 +631,7 @@ public class PackageAdminImpl implements PackageAdmin
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("rawtypes")
     public Bundle getBundle(Class clazz)
     {
         LOGGER.entering(CLASS_NAME, "getBundleGeneration", clazz);

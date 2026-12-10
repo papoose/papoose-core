@@ -257,7 +257,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     @SuppressWarnings({ "EmptyCatchBlock" })
     protected synchronized Class<?> delegateLoadClass(String className) throws ClassNotFoundException
     {
-        Class clazz = findLoadedClass(className);
+        Class<?> clazz = findLoadedClass(className);
 
         if (clazz != null)
         {
@@ -330,9 +330,9 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     {
         try
         {
-            return AccessController.doPrivileged(new PrivilegedExceptionAction<Class>()
+            return AccessController.doPrivileged(new PrivilegedExceptionAction<Class<?>>()
             {
-                public Class run() throws ClassNotFoundException
+                public Class<?> run() throws ClassNotFoundException
                 {
                     BundleManager manager = framework.getBundleManager();
 
@@ -386,7 +386,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                     ProtectionDomain protectionDomain = manager.getProtectionDomainFactory().assignProtectionDomain(bundleGeneration, codeSource, getPermissions(codeSource));
 
                     // load the class into the vm
-                    Class result = defineClass(className, bytes, 0, bytes.length, protectionDomain);
+                    Class<?> result = defineClass(className, bytes, 0, bytes.length, protectionDomain);
 
                     if (isLazyActivation())
                     {

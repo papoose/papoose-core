@@ -27,11 +27,13 @@ public class DefaultFilter implements Filter
             return true;
         }
 
+        @SuppressWarnings("rawtypes")
         public boolean match(Dictionary dictionary)
         {
             return true;
         }
 
+        @SuppressWarnings("rawtypes")
         public boolean matchCase(Dictionary dictionary)
         {
             return true;
@@ -44,11 +46,13 @@ public class DefaultFilter implements Filter
             return false;
         }
 
+        @SuppressWarnings("rawtypes")
         public boolean match(Dictionary dictionary)
         {
             return false;
         }
 
+        @SuppressWarnings("rawtypes")
         public boolean matchCase(Dictionary dictionary)
         {
             return false;
@@ -68,6 +72,7 @@ public class DefaultFilter implements Filter
         return match(((ServiceRegistrationImpl.ServiceReferenceImpl) serviceReference).getProperties());
     }
 
+    @SuppressWarnings("rawtypes")
     public boolean match(final Dictionary dictionary)
     {
         Dictionary<String, Object> caseInsensitive = new Dictionary<String, Object>()
@@ -122,7 +127,7 @@ public class DefaultFilter implements Filter
         return expr.match(caseInsensitive);
     }
 
-    @SuppressWarnings({ "unchecked" })
+    @SuppressWarnings({ "rawtypes", "unchecked" })
     public boolean matchCase(Dictionary dictionary)
     {
         return expr.match(dictionary);

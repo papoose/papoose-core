@@ -16,7 +16,7 @@ import org.osgi.service.packageadmin.ExportedPackage;
  * class cannot inadvertently, or maliciously, lock this object and hence lock
  * the framework.
  */
-public class ExportedPackageImpl implements ExportedPackage, Comparable
+public class ExportedPackageImpl implements ExportedPackage, Comparable<ExportedPackageImpl>
 {
     private final Object monitor = new Object();
     private final String name;
@@ -83,6 +83,7 @@ public class ExportedPackageImpl implements ExportedPackage, Comparable
     /**
      * {@inheritDoc}
      */
+    @Deprecated
     public String getSpecificationVersion()
     {
         return version.toString();
@@ -111,10 +112,10 @@ public class ExportedPackageImpl implements ExportedPackage, Comparable
     /**
      * {@inheritDoc}
      */
-    public int compareTo(Object o)
+    public int compareTo(ExportedPackageImpl o)
     {
         Version myVersion = version == null ? VersionRange.DEFAULT_VERSION : version;
-        Version theirVersion = ((ExportedPackageImpl) o).version == null ? VersionRange.DEFAULT_VERSION : ((ExportedPackageImpl) o).version;
+        Version theirVersion = o.version == null ? VersionRange.DEFAULT_VERSION : o.version;
         return myVersion.compareTo(theirVersion);
     }
 

@@ -118,7 +118,7 @@ abstract class CompareExpr implements Expr
         {
             try
             {
-                Constructor constructor = object.getClass().getConstructor(String.class);
+                Constructor<?> constructor = object.getClass().getConstructor(String.class);
                 return constructor.newInstance(value);
             }
             catch (NoSuchMethodException e)

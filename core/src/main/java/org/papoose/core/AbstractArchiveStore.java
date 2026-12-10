@@ -218,7 +218,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         return lazyActivationDescription.isLazyActivation();
     }
 
-    public int compareTo(Object o)
+    public int compareTo(ArchiveStore o)
     {
         if (!(o instanceof AbstractArchiveStore)) return 1;
         return Long.valueOf(bundleId).compareTo(((AbstractArchiveStore) o).getBundleId());
