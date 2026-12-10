@@ -120,7 +120,7 @@ public abstract class ClassUtils
         {
             cl = Thread.currentThread().getContextClassLoader();
         }
-        catch (Throwable ex)
+        catch (SecurityException ex)
         {
             // Cannot access thread context ClassLoader - falling back to system class loader...
         }
@@ -185,7 +185,7 @@ public abstract class ClassUtils
             forName(className, classLoader);
             return true;
         }
-        catch (Throwable ex)
+        catch (ClassNotFoundException | LinkageError ex)
         {
             // Class or one of its dependencies is not present...
             return false;

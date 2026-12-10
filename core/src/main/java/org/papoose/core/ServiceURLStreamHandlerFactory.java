@@ -54,7 +54,7 @@ class ServiceURLStreamHandlerFactory implements URLStreamHandlerFactory
                 }
                 if (clazz != null) return (URLStreamHandler) clazz.newInstance();
             }
-            catch (Exception ignored)
+            catch (ReflectiveOperationException | ClassCastException ignored)
             {
             }
         }

@@ -74,7 +74,7 @@ class ContentHandlerFactoryImpl implements ContentHandlerFactory
                         handler = (ContentHandler) clazz.newInstance();
                     }
                 }
-                catch (Exception ignore)
+                catch (ReflectiveOperationException | ClassCastException ignore)
                 {
                 }
             }

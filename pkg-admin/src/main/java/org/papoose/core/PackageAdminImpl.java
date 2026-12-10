@@ -496,7 +496,7 @@ public class PackageAdminImpl implements PackageAdmin
             {
                 range = VersionRange.parseVersionRange(versionRange);
             }
-            catch (Exception e)
+            catch (IllegalArgumentException e)
             {
                 range = VersionRange.DEFAULT_VERSION_RANGE;
                 LOGGER.log(Level.WARNING, "Error parsing version range ", e);

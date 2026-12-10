@@ -243,7 +243,7 @@ public class BundleManager
                 }
                 throw be;
             }
-            catch (Exception e)
+            catch (RuntimeException e)
             {
                 try
                 {
@@ -345,7 +345,7 @@ public class BundleManager
                 }
                 throw se;
             }
-            catch (Exception e)
+            catch (RuntimeException e)
             {
                 try
                 {

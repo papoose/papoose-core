@@ -240,7 +240,7 @@ public class SecurityUtils
                         certificates = certificateList.toArray(new Certificate[certificateList.size()]);
                     }
                 }
-                catch (Exception e)
+                catch (RuntimeException e)
                 {
                     LOGGER.log(Level.WARNING, "Unable to obtain certificates", e);
                 }

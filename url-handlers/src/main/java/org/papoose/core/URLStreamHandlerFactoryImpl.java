@@ -71,7 +71,7 @@ class URLStreamHandlerFactoryImpl implements URLStreamHandlerFactory
                         handler = (URLStreamHandler) clazz.newInstance();
                     }
                 }
-                catch (Exception e)
+                catch (ReflectiveOperationException | ClassCastException ignore)
                 {
                 }
             }

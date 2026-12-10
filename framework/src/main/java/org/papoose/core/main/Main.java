@@ -118,7 +118,7 @@ public class Main
                         framework.stop();
                         framework.waitForStop(0);
                     }
-                    catch (Exception e)
+                    catch (BundleException | InterruptedException e)
                     {
                         LOGGER.log(Level.WARNING, "Error stopping framework from JVM shutdown hook", e);
                     }

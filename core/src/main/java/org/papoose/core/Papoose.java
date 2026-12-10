@@ -571,7 +571,7 @@ public final class Papoose
 
             manager.fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.STARTED, systemBundleController, null));
         }
-        catch (Exception e)
+        catch (BundleException | RuntimeException e)
         {
             LOGGER.log(Level.SEVERE, "Framework startup exception", e);
             throw new PapooseException(e);
