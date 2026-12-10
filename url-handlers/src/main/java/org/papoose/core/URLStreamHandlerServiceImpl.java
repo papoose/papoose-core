@@ -9,10 +9,10 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLConnection;
 import java.util.Collections;
-import java.util.Hashtable;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 import org.osgi.framework.BundleContext;
@@ -34,8 +34,8 @@ public class URLStreamHandlerServiceImpl
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final static URLStreamHandlerService URL_STREAM_HANDLER_NOT_FOUND = new URLStreamHandlerNotFound();
     private final static ContentHandler CONTENT_HANDLER_NOT_FOUND = new ContentHandlerNotFound();
-    private final static Map<String, Set<UrlStreamHandlerHolder>> urlHandlers = new Hashtable<>();
-    private final static Map<String, Set<ContentHandlerHolder>> contentHandlers = new Hashtable<>();
+    private final static Map<String, Set<UrlStreamHandlerHolder>> urlHandlers = new ConcurrentHashMap<>();
+    private final static Map<String, Set<ContentHandlerHolder>> contentHandlers = new ConcurrentHashMap<>();
     private Papoose framework;
 
     public void start(Papoose framework)

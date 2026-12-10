@@ -11,11 +11,11 @@ import java.lang.reflect.InvocationTargetException;
 import java.security.AccessControlContext;
 import java.security.AccessController;
 import java.util.ArrayList;
-import java.util.Hashtable;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -54,8 +54,8 @@ public final class Papoose
     private final static Properties DEFAULTS = new Properties();
 
     private static int FRAMEWORK_COUNTER = 0;
-    private final static Map<Integer, Reference<Papoose>> FRAMEWORKS_BY_ID = new Hashtable<>();
-    private final static Map<String, Reference<Papoose>> FRAMEWORKS_BY_NAME = new Hashtable<>();
+    private final static Map<Integer, Reference<Papoose>> FRAMEWORKS_BY_ID = new ConcurrentHashMap<>();
+    private final static Map<String, Reference<Papoose>> FRAMEWORKS_BY_NAME = new ConcurrentHashMap<>();
 
     private final Object lock = new Object();
     private volatile State state = new Installed();

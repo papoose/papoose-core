@@ -5,7 +5,6 @@ package org.papoose.core.filter;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Vector;
 
 import org.osgi.framework.InvalidSyntaxException;
 
@@ -86,7 +85,7 @@ public final class Parser
 
     And parseAnd(State state) throws InvalidSyntaxException
     {
-        List<Expr> result = new Vector<>();
+        List<Expr> result = new ArrayList<>();
 
         Expr expression = parseFilter(state);
 
@@ -108,7 +107,7 @@ public final class Parser
 
     Or parseOr(State state) throws InvalidSyntaxException
     {
-        List<Expr> result = new Vector<>();
+        List<Expr> result = new ArrayList<>();
 
         Expr expression = parseFilter(state);
 

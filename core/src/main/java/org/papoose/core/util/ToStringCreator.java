@@ -18,7 +18,7 @@ public class ToStringCreator
      */
     private static final ToStringStyler DEFAULT_TO_STRING_STYLER = new DefaultToStringStyler(StylerUtils.DEFAULT_VALUE_STYLER);
 
-    private StringBuffer buffer = new StringBuffer(512);
+    private StringBuilder buffer = new StringBuilder(512);
 
     private ToStringStyler styler;
 

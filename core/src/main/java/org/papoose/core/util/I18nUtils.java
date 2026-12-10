@@ -5,7 +5,7 @@ package org.papoose.core.util;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Vector;
+import java.util.ArrayList;
 
 import org.papoose.core.L18nResourceBundle;
 import org.papoose.core.spi.ArchiveStore;
@@ -25,7 +25,7 @@ public class I18nUtils
      */
     public static List<Locale> generateLocaleList(Locale locale)
     {
-        List<Locale> result = new Vector<>(3);
+        List<Locale> result = new ArrayList<>(3);
         String language = locale.getLanguage();
         int languageLength = language.length();
         String country = locale.getCountry();

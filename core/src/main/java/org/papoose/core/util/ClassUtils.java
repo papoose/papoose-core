@@ -492,7 +492,7 @@ public abstract class ClassUtils
      */
     private static String getQualifiedNameForArray(Class<?> clazz)
     {
-        StringBuffer buffer = new StringBuffer();
+        StringBuilder buffer = new StringBuilder();
         while (clazz.isArray())
         {
             clazz = clazz.getComponentType();
@@ -532,7 +532,7 @@ public abstract class ClassUtils
         Class<?> clazz = value.getClass();
         if (Proxy.isProxyClass(clazz))
         {
-            StringBuffer buf = new StringBuffer(clazz.getName());
+            StringBuilder buf = new StringBuilder(clazz.getName());
             buf.append(" implementing ");
             Class<?>[] ifcs = clazz.getInterfaces();
             for (int i = 0; i < ifcs.length; i++)
@@ -961,7 +961,7 @@ public abstract class ClassUtils
         {
             return "[]";
         }
-        StringBuffer sb = new StringBuffer("[");
+        StringBuilder sb = new StringBuilder("[");
         for (Iterator<Class<?>> it = classes.iterator(); it.hasNext();)
         {
             Class<?> clazz = it.next();

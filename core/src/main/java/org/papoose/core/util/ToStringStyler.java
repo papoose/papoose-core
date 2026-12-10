@@ -18,7 +18,7 @@ public interface ToStringStyler
      * @param buffer the buffer to print to
      * @param obj    the object to style
      */
-    void styleStart(StringBuffer buffer, Object obj);
+    void styleStart(StringBuilder buffer, Object obj);
 
     /**
      * Style a <code>toString()</code>'ed object after it's fields are styled.
@@ -26,7 +26,7 @@ public interface ToStringStyler
      * @param buffer the buffer to print to
      * @param obj    the object to style
      */
-    void styleEnd(StringBuffer buffer, Object obj);
+    void styleEnd(StringBuilder buffer, Object obj);
 
     /**
      * Style a field value as a string.
@@ -35,7 +35,7 @@ public interface ToStringStyler
      * @param fieldName the he name of the field
      * @param value     the field value
      */
-    void styleField(StringBuffer buffer, String fieldName, Object value);
+    void styleField(StringBuilder buffer, String fieldName, Object value);
 
     /**
      * Style the given value.
@@ -43,12 +43,12 @@ public interface ToStringStyler
      * @param buffer the buffer to print to
      * @param value  the field value
      */
-    void styleValue(StringBuffer buffer, Object value);
+    void styleValue(StringBuilder buffer, Object value);
 
     /**
      * Style the field separator.
      *
      * @param buffer buffer to print to
      */
-    void styleFieldSeparator(StringBuffer buffer);
+    void styleFieldSeparator(StringBuilder buffer);
 }

@@ -36,7 +36,7 @@ public class DefaultToStringStyler implements ToStringStyler
     }
 
 
-    public void styleStart(StringBuffer buffer, Object obj)
+    public void styleStart(StringBuilder buffer, Object obj)
     {
         if (!obj.getClass().isArray())
         {
@@ -52,39 +52,39 @@ public class DefaultToStringStyler implements ToStringStyler
         }
     }
 
-    private void styleIdentityHashCode(StringBuffer buffer, Object obj)
+    private void styleIdentityHashCode(StringBuilder buffer, Object obj)
     {
         buffer.append('@');
         buffer.append(Integer.toHexString(System.identityHashCode(obj)));
     }
 
-    public void styleEnd(StringBuffer buffer, Object o)
+    public void styleEnd(StringBuilder buffer, Object o)
     {
         buffer.append(']');
     }
 
-    public void styleField(StringBuffer buffer, String fieldName, Object value)
+    public void styleField(StringBuilder buffer, String fieldName, Object value)
     {
         styleFieldStart(buffer, fieldName);
         styleValue(buffer, value);
         styleFieldEnd(buffer, fieldName);
     }
 
-    protected void styleFieldStart(StringBuffer buffer, String fieldName)
+    protected void styleFieldStart(StringBuilder buffer, String fieldName)
     {
         buffer.append(' ').append(fieldName).append(" = ");
     }
 
-    protected void styleFieldEnd(StringBuffer buffer, String fieldName)
+    protected void styleFieldEnd(StringBuilder buffer, String fieldName)
     {
     }
 
-    public void styleValue(StringBuffer buffer, Object value)
+    public void styleValue(StringBuilder buffer, Object value)
     {
         buffer.append(this.valueStyler.style(value));
     }
 
-    public void styleFieldSeparator(StringBuffer buffer)
+    public void styleFieldSeparator(StringBuilder buffer)
     {
         buffer.append(',');
     }
