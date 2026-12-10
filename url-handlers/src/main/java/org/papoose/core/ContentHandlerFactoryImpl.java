@@ -38,13 +38,13 @@ class ContentHandlerFactoryImpl implements ContentHandlerFactory
         {
             String contentHandlerClassName = typeToPackageName(mimetype);
 
-            String packagePrefixList = System.getProperty("java.content.handler.pkgs");
+            String packagePrefixList = System.getProperty("java.content.handler.pkgs", "");
 
             if (packagePrefixList.length() != 0) packagePrefixList += "|";
 
             packagePrefixList += "sun.net.www.content";
 
-            String[] packagePrefixes = packagePrefixList.split("|");
+            String[] packagePrefixes = packagePrefixList.split("\\|");
 
             for (String packagePrefix : packagePrefixes)
             {
