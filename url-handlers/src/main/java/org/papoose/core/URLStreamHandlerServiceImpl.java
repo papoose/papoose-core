@@ -72,7 +72,7 @@ public class URLStreamHandlerServiceImpl
 
             LOGGER.fine("Content handler factory registered");
         }
-        catch (Exception e)
+        catch (Error e)
         {
             LOGGER.fine("Content handler factory already registered, testing factory");
 
