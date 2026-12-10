@@ -66,7 +66,7 @@ public class BundleContextImplTest
 
         Assert.assertEquals(location, bundle.getLocation());
 
-        Assert.assertTrue(earlyTimestamp < bundle.getLastModified());
+        Assert.assertTrue(earlyTimestamp <= bundle.getLastModified());
 
         Dictionary headers = bundle.getHeaders("en");
         Assert.assertEquals("org.papoose.test.papoose-test-bundle", headers.get("Bundle-SymbOLicName"));

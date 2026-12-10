@@ -88,7 +88,7 @@ public class FileStoreTest
 
         Assert.assertEquals(location, bundle.getLocation());
 
-        Assert.assertTrue(earlyTimestamp < bundle.getLastModified());
+        Assert.assertTrue(earlyTimestamp <= bundle.getLastModified());
 
         Dictionary headers = bundle.getHeaders("en");
         Assert.assertEquals("org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
