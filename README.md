@@ -2,12 +2,12 @@ Papoose OSGi Framework
 =====
 <em>An OSGi Framework implementation.</em>
 
-[![Build Status](https://travis-ci.org/papoose/papoose-core.svg?branch=master)](https://travis-ci.org/papoose/papoose-core)
+[![Build](https://github.com/papoose/papoose-core/actions/workflows/build.yml/badge.svg)](https://github.com/papoose/papoose-core/actions/workflows/build.yml)
 
 Papoose is an open source implementation of OSGi R4 Service Platform licensed under the Apache License 2.0.
 
 ### More Resources ###
 
-*  Discuss Papoose at [http://groups.google.com/group/papoose-r4](http://groups.google.com/group/papoose-r4)
-*  Learn even more at [http://www.papoose-r4.org](http://www.papoose-r4.org)
-*  Check out code at [http://github.com/papoose/papoose-core](http://github.com/papoose/papoose-core)
+*  Discuss Papoose at [https://groups.google.com/g/papoose-r4](https://groups.google.com/g/papoose-r4)
+*  Learn even more at [https://www.papoose-r4.org](https://www.papoose-r4.org)
+*  Check out code at [https://github.com/papoose/papoose-core](https://github.com/papoose/papoose-core)
