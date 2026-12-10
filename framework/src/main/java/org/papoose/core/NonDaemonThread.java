@@ -22,8 +22,6 @@ class NonDaemonThread implements Runnable
 
     public void run()
     {
-        LOGGER.entering(CLASS_NAME, "run");
-
         while (!stop)
         {
             try
@@ -37,7 +35,5 @@ class NonDaemonThread implements Runnable
                 Thread.currentThread().interrupt();
             }
         }
-
-        LOGGER.exiting(CLASS_NAME, "run");
     }
 }

@@ -5,16 +5,12 @@ package org.papoose.core;
 
 import java.net.URLStreamHandler;
 import java.net.URLStreamHandlerFactory;
-import java.util.logging.Logger;
-
 
 /**
  *
  */
 class URLStreamHandlerFactoryImpl implements URLStreamHandlerFactory
 {
-    private final static String CLASS_NAME = URLStreamHandlerFactoryImpl.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final URLStreamHandlerServiceImpl owner;
 
     public URLStreamHandlerFactoryImpl(URLStreamHandlerServiceImpl owner)
@@ -26,8 +22,6 @@ class URLStreamHandlerFactoryImpl implements URLStreamHandlerFactory
 
     public URLStreamHandler createURLStreamHandler(String protocol)
     {
-        LOGGER.entering(CLASS_NAME, "createURLStreamHandler", protocol);
-
         URLStreamHandler handler = null;
         if (SentinelURLStreamHandler.TEST_PROTOCOL.equals(protocol))
         {
@@ -81,8 +75,6 @@ class URLStreamHandlerFactoryImpl implements URLStreamHandlerFactory
         {
             handler = new ServiceBasedURLStreamHandler(owner, protocol);
         }
-
-        LOGGER.exiting(CLASS_NAME, "createURLStreamHandler", handler);
 
         return handler;
     }

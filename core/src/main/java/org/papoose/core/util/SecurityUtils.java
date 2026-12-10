@@ -48,8 +48,6 @@ public class SecurityUtils
 
     public static void checkAdminPermission(Bundle bundle, String action) throws SecurityException
     {
-        LOGGER.entering(CLASS_NAME, "checkAdminPermission", new Object[]{ bundle, action });
-
         SecurityManager sm = System.getSecurityManager();
         if (sm != null)
         {
@@ -57,14 +55,10 @@ public class SecurityUtils
 
             sm.checkPermission(new AdminPermission(bundle, action));
         }
-
-        LOGGER.exiting(CLASS_NAME, "checkAdminPermission");
     }
 
     public static void checkServicePermission(String name, String action) throws SecurityException
     {
-        LOGGER.entering(CLASS_NAME, "checkServicePermission", new Object[]{ name, action });
-
         SecurityManager sm = System.getSecurityManager();
         if (sm != null)
         {
@@ -72,8 +66,6 @@ public class SecurityUtils
 
             sm.checkPermission(new ServicePermission(name, action));
         }
-
-        LOGGER.exiting(CLASS_NAME, "checkServicePermission");
     }
 
     public static void bundleChanged(final BundleListener listener, final BundleEvent event, AccessControlContext context)

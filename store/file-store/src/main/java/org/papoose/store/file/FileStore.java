@@ -55,8 +55,6 @@ public class FileStore implements Store
 
     public FileStore(File root, Clock clock)
     {
-        LOGGER.entering(CLASS_NAME, "FileStore");
-
         if (root == null) throw new IllegalArgumentException("Root file for file store cannot be null");
         if (clock == null) throw new IllegalArgumentException("Clock cannot be null");
 
@@ -67,8 +65,6 @@ public class FileStore implements Store
         if (LOGGER.isLoggable(Level.CONFIG)) LOGGER.config("root: " + this.root);
 
         init();
-
-        LOGGER.exiting(CLASS_NAME, "FileStore");
     }
 
     public File getRoot()
@@ -78,8 +74,6 @@ public class FileStore implements Store
 
     public void clear() throws PapooseException
     {
-        LOGGER.entering(CLASS_NAME, "clear");
-
         File properties = new File(root, PROPERTIES_FILE);
         if (properties.exists())
         {
@@ -120,8 +114,6 @@ public class FileStore implements Store
         }
 
         init();
-
-        LOGGER.exiting(CLASS_NAME, "clear");
     }
 
     public void start() throws PapooseException
@@ -134,8 +126,6 @@ public class FileStore implements Store
 
     public synchronized List<BundleStore> loadBundleStores() throws PapooseException
     {
-        LOGGER.entering(CLASS_NAME, "loadBundleStores");
-
         File bundlesRoot = new File(root, BUNDLES_DIR);
         List<BundleStore> result = new ArrayList<>();
 
@@ -158,30 +148,22 @@ public class FileStore implements Store
             }
         }
 
-        LOGGER.exiting(CLASS_NAME, "loadBundleStores", result);
-
         return result;
     }
 
     public synchronized BundleStore obtainSystemBundleStore() throws BundleException
     {
-        LOGGER.entering(CLASS_NAME, "obtainSystemBundleStore");
-
         File bundleRoot = new File(root, SYSTEM_DIR);
 
         if (!bundleRoot.exists() && !bundleRoot.mkdirs()) throw new FatalError("Unable to create bundle store location: " + bundleRoot);
 
         BundleFileStore result = new BundleFileStore(bundleRoot, 0, Constants.SYSTEM_BUNDLE_LOCATION, clock);
 
-        LOGGER.exiting(CLASS_NAME, "obtainSystemBundleStore", result);
-
         return result;
     }
 
     public synchronized BundleStore allocateBundleStore(long bundleId, String location) throws BundleException
     {
-        LOGGER.entering(CLASS_NAME, "allocateBundleStore", new Object[]{ bundleId, location });
-
         if (bundleId <= 0) throw new BundleException("Invalid bundle id " + bundleId);
         if (location == null) throw new BundleException("Invalid location " + location);
 
@@ -196,15 +178,11 @@ public class FileStore implements Store
 
         save();
 
-        LOGGER.exiting(CLASS_NAME, "allocateBundleStore", result);
-
         return result;
     }
 
     public synchronized void removeBundleStore(long bundleId) throws BundleException
     {
-        LOGGER.entering(CLASS_NAME, "removeBundleStore", bundleId);
-
         File bundleRoot = FileUtils.buildPath(root, BUNDLES_DIR, bundleId);
 
         if (bundleRoot.exists())
@@ -219,14 +197,10 @@ public class FileStore implements Store
         {
             LOGGER.warning("Bundle root: " + bundleRoot + " never existed");
         }
-
-        LOGGER.exiting(CLASS_NAME, "removeBundleStore");
     }
 
     public synchronized ArchiveStore allocateArchiveStore(Papoose framework, long bundleId, InputStream inputStream) throws BundleException
     {
-        LOGGER.entering(CLASS_NAME, "allocateArchiveStore", new Object[]{ framework, bundleId, inputStream });
-
         ArchiveFileStore result;
         String generationKey = GENERATION_KEY + bundleId;
         int generation;
@@ -251,15 +225,11 @@ public class FileStore implements Store
 
         save();
 
-        LOGGER.exiting(CLASS_NAME, "allocateArchiveStore", result);
-
         return result;
     }
 
     public synchronized ArchiveStore loadArchiveStore(Papoose framework, long bundleId) throws BundleException
     {
-        LOGGER.entering(CLASS_NAME, "loadArchiveStore", new Object[]{ framework, bundleId });
-
         File archivesRoot = FileUtils.buildPath(root, BUNDLES_DIR, bundleId, GENERATIONS_DIR);
 
         SortedSet<Integer> generations = new TreeSet<>();
@@ -298,8 +268,6 @@ public class FileStore implements Store
             result = new ArchiveFileStore(framework, bundleId, current, new File(archivesRoot, Integer.toString(current)));
         }
 
-        if (LOGGER.isLoggable(Level.FINER)) LOGGER.exiting(CLASS_NAME, "loadArchiveStore", result);
-
         return result;
     }
 
@@ -327,8 +295,6 @@ public class FileStore implements Store
 
     private void load()
     {
-        LOGGER.entering(CLASS_NAME, "load");
-
         try
         {
             properties.load(new FileInputStream(new File(this.root, PROPERTIES_FILE)));
@@ -338,14 +304,10 @@ public class FileStore implements Store
             LOGGER.log(Level.SEVERE, "Unable to load bundle store state", ioe);
             throw new FatalError("Unable to save bundle store state", ioe);
         }
-
-        LOGGER.exiting(CLASS_NAME, "load");
     }
 
     private void save()
     {
-        LOGGER.entering(CLASS_NAME, "save");
-
         try
         {
             properties.store(new FileOutputStream(new File(this.root, PROPERTIES_FILE)), " bundle store state");
@@ -355,8 +317,6 @@ public class FileStore implements Store
             LOGGER.log(Level.SEVERE, "Unable to save bundle store state", ioe);
             throw new FatalError("Unable to save bundle store state", ioe);
         }
-
-        LOGGER.exiting(CLASS_NAME, "save");
     }
 
     @Override

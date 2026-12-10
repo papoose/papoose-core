@@ -64,20 +64,14 @@ public final class Util
 
     public static void copy(InputStream input, OutputStream output) throws IOException
     {
-        LOGGER.entering(CLASS_NAME, "copy", new Object[]{ input, output });
-
         byte[] buffer = new byte[4096];
         int len;
 
         while ((len = input.read(buffer)) != -1) output.write(buffer, 0, len);
-
-        LOGGER.exiting(CLASS_NAME, "copy");
     }
 
     public static void close(Closeable closeable)
     {
-        LOGGER.entering(CLASS_NAME, "close", closeable);
-
         try
         {
             if (closeable != null) closeable.close();
@@ -86,14 +80,10 @@ public final class Util
         {
             LOGGER.log(Level.WARNING, "Problems closing closeable", ioe);
         }
-
-        LOGGER.exiting(CLASS_NAME, "close");
     }
 
     public static boolean callSetter(Object pojo, String property, Object value)
     {
-        LOGGER.entering(CLASS_NAME, "callSetter", new Object[]{ pojo, property, value });
-
         try
         {
             String methodName = constructMethodName(property);
@@ -123,26 +113,19 @@ public final class Util
             LOGGER.log(Level.WARNING, "Problems calling setter", se);
         }
 
-        LOGGER.exiting(CLASS_NAME, "callSetter", false);
-
         return false;
     }
 
     private static Method getDeclaredMethod(String name, Class<?> pojoClass, Class<?> propertyClass)
     {
-        LOGGER.entering(CLASS_NAME, "getDeclaredMethod", new Object[]{ name, pojoClass, propertyClass });
-
         if (propertyClass == null)
         {
-            LOGGER.exiting(CLASS_NAME, "getDeclaredMethod", null);
             return null;
         }
 
         try
         {
             Method method = pojoClass.getDeclaredMethod(name, propertyClass);
-
-            LOGGER.exiting(CLASS_NAME, "getDeclaredMethod", method);
 
             return method;
         }
@@ -157,15 +140,11 @@ public final class Util
 
                 if ((method = getDeclaredMethod(name, pojoClass, iface)) != null)
                 {
-                    LOGGER.exiting(CLASS_NAME, "getDeclaredMethod", method);
-
                     return method;
                 }
             }
 
             method = getDeclaredMethod(name, pojoClass, propertyClass.getSuperclass());
-
-            LOGGER.exiting(CLASS_NAME, "getDeclaredMethod", method);
 
             return method;
         }
@@ -790,8 +769,6 @@ public final class Util
 
     public static void ensureUrlHandling()
     {
-        LOGGER.entering(CLASS_NAME, "ensureUrlHandling");
-
         try
         {
             new URL("codesource://1:0@org.papoose.framework.0");
@@ -830,8 +807,6 @@ public final class Util
                 throw new FatalError("Unable to pick up Papoose protocol handlers", mue);
             }
         }
-
-        LOGGER.exiting(CLASS_NAME, "ensureUrlHandling");
     }
 
     public static <T> Iterable<List<T>> combinations(final List<T> set)

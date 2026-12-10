@@ -5,7 +5,6 @@ package org.papoose.core;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.logging.Logger;
 
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
@@ -21,14 +20,11 @@ import org.papoose.core.spi.StartLevelStore;
 import org.papoose.core.spi.StartManager;
 import org.papoose.core.util.SerialExecutor;
 
-
 /**
  *
  */
 public class StartLevelImpl implements StartManager, StartLevel, SynchronousBundleListener
 {
-    private final static String CLASS_NAME = StartLevelImpl.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final Object lock = new Object();
     private final Set<StartedState> started = new HashSet<>();
     private volatile Papoose framework;
@@ -41,8 +37,6 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
 
     public void start(Papoose framework)
     {
-        LOGGER.entering(CLASS_NAME, "start", framework);
-
         this.framework = framework;
 
         savedStartManager = framework.getStartManager();
@@ -67,14 +61,10 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         systemBundleContext.addBundleListener(this);
 
         this.serviceRegistration = systemBundleContext.registerService(StartLevel.class.getName(), this, null);
-
-        LOGGER.exiting(CLASS_NAME, "start");
     }
 
     public void stop()
     {
-        LOGGER.entering(CLASS_NAME, "stop");
-
         serviceRegistration.unregister();
 
         BundleContext systemBundleContext = framework.getSystemBundleContext();
@@ -91,8 +81,6 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         framework = null;
 
         started.clear();
-
-        LOGGER.exiting(CLASS_NAME, "stop");
     }
 
     public void start(BundleGeneration bundle, int options) throws BundleException

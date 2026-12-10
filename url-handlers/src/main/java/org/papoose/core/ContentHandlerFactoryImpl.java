@@ -5,16 +5,12 @@ package org.papoose.core;
 
 import java.net.ContentHandler;
 import java.net.ContentHandlerFactory;
-import java.util.logging.Logger;
-
 
 /**
  *
  */
 class ContentHandlerFactoryImpl implements ContentHandlerFactory
 {
-    private final static String CLASS_NAME = ContentHandlerFactoryImpl.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final URLStreamHandlerServiceImpl owner;
 
     public ContentHandlerFactoryImpl(URLStreamHandlerServiceImpl owner)
@@ -26,8 +22,6 @@ class ContentHandlerFactoryImpl implements ContentHandlerFactory
 
     public ContentHandler createContentHandler(String mimetype)
     {
-        LOGGER.entering(CLASS_NAME, "createContentHandler", mimetype);
-
         ContentHandler handler = null;
         if (SentinelContentHandler.TEST_CONTENT_TYPE.equals(mimetype))
         {
@@ -84,8 +78,6 @@ class ContentHandlerFactoryImpl implements ContentHandlerFactory
         {
             handler = new ServiceBasedContentHandler(owner, mimetype);
         }
-
-        LOGGER.exiting(CLASS_NAME, "createContentHandler", handler);
 
         return handler;
     }

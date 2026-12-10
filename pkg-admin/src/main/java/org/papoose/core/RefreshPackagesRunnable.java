@@ -39,8 +39,6 @@ public class RefreshPackagesRunnable implements Runnable
 
     public void run()
     {
-        if (LOGGER.isLoggable(Level.FINER)) LOGGER.entering(CLASSNAME, "run");
-
         BundleManager manager = framework.getBundleManager();
 
         try
@@ -75,8 +73,6 @@ public class RefreshPackagesRunnable implements Runnable
         {
             manager.writeUnlock();
         }
-
-        if (LOGGER.isLoggable(Level.FINER)) LOGGER.exiting(CLASSNAME, "run");
     }
 
     protected Set<Bundle> searchz(Set<Bundle> bundles)

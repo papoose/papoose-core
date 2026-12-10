@@ -264,8 +264,6 @@ class ServiceRegistry
     @SuppressWarnings({ "unchecked" })
     public ServiceRegistration registerService(BundleController bundleController, String[] clazzes, Object service, Dictionary<String, ?> properties)
     {
-        LOGGER.entering(CLASS_NAME, "registerService", new Object[]{ bundleController, clazzes, service, properties });
-
         for (String clazz : clazzes)
         {
             SecurityUtils.checkServicePermission(clazz, ServicePermission.REGISTER);
@@ -318,8 +316,6 @@ class ServiceRegistry
         }
 
         framework.getBundleManager().fireServiceEvent(new ServiceEvent(ServiceEvent.REGISTERED, serviceRegistration.getReference()));
-
-        LOGGER.exiting(CLASS_NAME, "registerService", serviceRegistration);
 
         return serviceRegistration;
     }

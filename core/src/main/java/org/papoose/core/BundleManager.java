@@ -190,8 +190,6 @@ public class BundleManager
 
     public Bundle installSystemBundle(Version version) throws BundleException
     {
-        LOGGER.entering(CLASS_NAME, "installSystemBundle");
-
         try
         {
             writeLock();
@@ -225,8 +223,6 @@ public class BundleManager
                 framework.getResolver().added(systemBundle.getCurrentGeneration());
 
                 bundleStore.markModified();
-
-                LOGGER.exiting(CLASS_NAME, "installSystemBundle", systemBundle);
 
                 return systemBundle;
             }
@@ -263,8 +259,6 @@ public class BundleManager
 
     public Bundle installBundle(String location, InputStream inputStream) throws BundleException
     {
-        LOGGER.entering(CLASS_NAME, "installBundle", new Object[]{ location, inputStream });
-
         try
         {
             writeLock();
@@ -363,8 +357,6 @@ public class BundleManager
         }
 
         fireBundleEvent(new BundleEvent(BundleEvent.INSTALLED, bundle));
-
-        LOGGER.exiting(CLASS_NAME, "installBundle", bundle);
 
         return bundle;
     }

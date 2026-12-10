@@ -35,8 +35,6 @@ public class PapooseFrameworkFactory implements FrameworkFactory
     @SuppressWarnings("rawtypes")
     public Framework newFramework(Map configuration)
     {
-        LOGGER.entering(CLASS_NAME, "newFramework", configuration);
-
         if (configuration == null) configuration = Collections.EMPTY_MAP;
 
         Properties properties = new Properties();
@@ -113,8 +111,6 @@ public class PapooseFrameworkFactory implements FrameworkFactory
         }
 
         Framework framework = new PapooseFramework(papoose);
-
-        LOGGER.exiting(CLASS_NAME, "newFramework", framework);
 
         return framework;
     }

@@ -43,8 +43,6 @@ public class FileUtils
 
     public static boolean delete(File file)
     {
-        LOGGER.entering(CLASS_NAME, "delete", file);
-
         boolean result = true;
 
         try
@@ -62,8 +60,6 @@ public class FileUtils
         }
 
         result &= file.delete();
-
-        LOGGER.exiting(CLASS_NAME, "delete", result);
 
         return result;
     }

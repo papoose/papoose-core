@@ -40,8 +40,6 @@ public class URLStreamHandlerServiceImpl
 
     public void start(Papoose framework)
     {
-        LOGGER.entering(CLASS_NAME, "start", framework);
-
         this.framework = framework;
 
         try
@@ -147,36 +145,24 @@ public class URLStreamHandlerServiceImpl
         {
             throw new FatalError("Ugh, no idea why this failed");
         }
-
-        LOGGER.exiting(CLASS_NAME, "start");
     }
 
     public void stop()
     {
-        LOGGER.entering(CLASS_NAME, "stop");
-
         framework = null;
-
-        LOGGER.exiting(CLASS_NAME, "stop");
     }
 
     protected URLStreamHandlerService lookupUrlStreamHandler(String protocol)
     {
-        LOGGER.entering(CLASS_NAME, "lookupUrlStreamHandler", protocol);
-
         Set<UrlStreamHandlerHolder> handlerSet = getUrlStreamHandlerHolders(protocol);
 
         URLStreamHandlerService handler = handlerSet.iterator().next().getService();
-
-        LOGGER.exiting(CLASS_NAME, "lookupUrlStreamHandler", handler);
 
         return handler;
     }
 
     protected Set<UrlStreamHandlerHolder> getUrlStreamHandlerHolders(String protocol)
     {
-        LOGGER.entering(CLASS_NAME, "getUrlStreamHandlerHolders", protocol);
-
         synchronized (urlHandlers)
         {
             Set<UrlStreamHandlerHolder> handlerSet = urlHandlers.get(protocol);
@@ -186,29 +172,21 @@ public class URLStreamHandlerServiceImpl
                 handlerSet.add(new UrlStreamHandlerHolder(URL_STREAM_HANDLER_NOT_FOUND));
             }
 
-            LOGGER.exiting(CLASS_NAME, "getUrlStreamHandlerHolders", handlerSet);
-
             return handlerSet;
         }
     }
 
     protected ContentHandler lookupContentHandler(String mimetype)
     {
-        LOGGER.entering(CLASS_NAME, "lookupContentHandler", mimetype);
-
         Set<ContentHandlerHolder> handlerSet = getContentHandlerHolders(mimetype);
 
         ContentHandler handler = handlerSet.iterator().next().getHandler();
-
-        LOGGER.exiting(CLASS_NAME, "lookupContentHandler", handler);
 
         return handler;
     }
 
     protected Set<ContentHandlerHolder> getContentHandlerHolders(String mimetype)
     {
-        LOGGER.entering(CLASS_NAME, "getContentHandlerHolders", mimetype);
-
         synchronized (contentHandlers)
         {
             Set<ContentHandlerHolder> handlerSet = contentHandlers.get(mimetype);
@@ -217,8 +195,6 @@ public class URLStreamHandlerServiceImpl
                 contentHandlers.put(mimetype, handlerSet = Collections.synchronizedSet(new TreeSet<>()));
                 handlerSet.add(new ContentHandlerHolder(CONTENT_HANDLER_NOT_FOUND));
             }
-
-            LOGGER.exiting(CLASS_NAME, "getContentHandlerHolders", handlerSet);
 
             return handlerSet;
         }

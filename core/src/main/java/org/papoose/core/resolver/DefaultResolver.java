@@ -56,8 +56,6 @@ public class DefaultResolver implements Resolver
      */
     public void start(Papoose framework) throws PapooseException
     {
-        LOGGER.entering(CLASS_NAME, "start", framework);
-
         if (framework == null)
         {
             LOGGER.warning("Framework cannot be null");
@@ -83,8 +81,6 @@ public class DefaultResolver implements Resolver
                 if (bootDelegates[i].endsWith(".*")) bootDelegates[i] = bootDelegates[i].substring(0, bootDelegates[i].length() - 1);
             }
         }
-
-        LOGGER.exiting(CLASS_NAME, "start");
     }
 
     /**
@@ -92,8 +88,6 @@ public class DefaultResolver implements Resolver
      */
     public void stop()
     {
-        LOGGER.entering(CLASS_NAME, "stop");
-
         synchronized (lock)
         {
             if (this.framework == null)
@@ -107,8 +101,6 @@ public class DefaultResolver implements Resolver
             bootDelegates = null;
             framework = null;
         }
-
-        LOGGER.exiting(CLASS_NAME, "stop");
     }
 
     /**
@@ -116,8 +108,6 @@ public class DefaultResolver implements Resolver
      */
     public void added(Generation generation)
     {
-        LOGGER.entering(CLASS_NAME, "added", generation);
-
         synchronized (lock)
         {
             if (this.framework == null)
@@ -148,8 +138,6 @@ public class DefaultResolver implements Resolver
                 }
             }
         }
-
-        LOGGER.exiting(CLASS_NAME, "added");
     }
 
     /**
@@ -157,8 +145,6 @@ public class DefaultResolver implements Resolver
      */
     public void removed(Generation generation)
     {
-        LOGGER.entering(CLASS_NAME, "removed", generation);
-
         synchronized (lock)
         {
             if (this.framework == null)
@@ -190,8 +176,6 @@ public class DefaultResolver implements Resolver
                 }
             }
         }
-
-        LOGGER.exiting(CLASS_NAME, "removed");
     }
 
     /**
@@ -199,8 +183,6 @@ public class DefaultResolver implements Resolver
      */
     public Set<Solution> resolve(Generation generation) throws BundleException
     {
-        LOGGER.entering(CLASS_NAME, "resolve", generation);
-
         if (generation == null) throw new IllegalArgumentException("Bundle cannot be null");
 
         synchronized (lock)
@@ -225,16 +207,12 @@ public class DefaultResolver implements Resolver
 
             Set<Solution> solutions = extractSolutions(result);
 
-            LOGGER.exiting(CLASS_NAME, "resolve", solutions);
-
             return solutions;
         }
     }
 
     public Set<Solution> resolve(BundleGeneration bundleGeneration, ImportDescription importDescription) throws BundleException
     {
-        LOGGER.entering(CLASS_NAME, "resolve", new Object[]{ bundleGeneration, importDescription });
-
         if (bundleGeneration == null) throw new IllegalArgumentException("Bundle cannot be null");
         if (importDescription == null) throw new IllegalArgumentException("ImportDescription cannot be null");
 
@@ -261,8 +239,6 @@ public class DefaultResolver implements Resolver
             result.resolveCompleted();
 
             Set<Solution> solutions = extractSolutions(result);
-
-            LOGGER.exiting(CLASS_NAME, "resolve", solutions);
 
             return solutions;
         }
@@ -316,8 +292,6 @@ public class DefaultResolver implements Resolver
      */
     private CheckPoint doResolve(CheckPoint checkPoint)
     {
-        LOGGER.entering(CLASS_NAME, "doResolve", checkPoint);
-
         assert Thread.holdsLock(lock);
 
         List<UnBound> unResolved = checkPoint.getUnResolved();
@@ -403,8 +377,6 @@ public class DefaultResolver implements Resolver
 
             if (result != null) result.resolveCompleted();
         }
-
-        LOGGER.exiting(CLASS_NAME, "doResolve", result);
 
         return result;
     }

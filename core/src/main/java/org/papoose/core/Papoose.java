@@ -391,8 +391,6 @@ public final class Papoose
      */
     public BundleContext getSystemBundleContext()
     {
-        LOGGER.entering(CLASS_NAME, "getSystemBundleContext");
-
         BundleContext systemBundleContext;
 
         synchronized (lock)
@@ -422,21 +420,15 @@ public final class Papoose
 
         }
 
-        LOGGER.exiting(CLASS_NAME, "getSystemBundleContext", systemBundleContext);
-
         return systemBundleContext;
     }
 
     public void init() throws PapooseException
     {
-        LOGGER.entering(CLASS_NAME, "initialize");
-
         synchronized (lock)
         {
             state.init();
         }
-
-        LOGGER.exiting(CLASS_NAME, "initialize");
     }
 
     public void destroy() throws PapooseException
@@ -454,44 +446,30 @@ public final class Papoose
 
     public void start() throws PapooseException
     {
-        LOGGER.entering(CLASS_NAME, "start");
-
         synchronized (lock)
         {
             state.start();
         }
-
-        LOGGER.exiting(CLASS_NAME, "start");
     }
 
     public void stop() throws PapooseException
     {
-        LOGGER.entering(CLASS_NAME, "stop");
-
         synchronized (lock)
         {
             state.stop();
         }
-
-        LOGGER.exiting(CLASS_NAME, "stop");
     }
 
     public void update() throws PapooseException
     {
-        LOGGER.entering(CLASS_NAME, "update");
-
         synchronized (lock)
         {
             state.update();
         }
-
-        LOGGER.exiting(CLASS_NAME, "update");
     }
 
     FrameworkEvent waitForStop(long timeout) throws InterruptedException
     {
-        LOGGER.entering(CLASS_NAME, "waitForStop", timeout);
-
         if (timeout < 0) throw new IllegalArgumentException("Timeout cannot be negative");
 
         BundleController systemBundleController = getBundleManager().getBundle(0);
@@ -515,8 +493,6 @@ public final class Papoose
         {
             frameworkEvent = new FrameworkEvent(FrameworkEvent.WAIT_TIMEDOUT, systemBundleController, null);
         }
-
-        LOGGER.exiting(CLASS_NAME, "waitForStop", frameworkEvent);
 
         return frameworkEvent;
     }
@@ -697,8 +673,6 @@ public final class Papoose
 
     private void startBootLevelServices()
     {
-        LOGGER.entering(CLASS_NAME, "startBootLevelServices");
-
         assert Thread.holdsLock(lock);
 
         String bootLevelServiceClassKeys = (String) getProperty(PapooseConstants.PAPOOSE_BOOT_LEVEL_SERVICES);
@@ -711,14 +685,10 @@ public final class Papoose
                 startBootLevelService(bootLevelServiceClassKey.trim());
             }
         }
-
-        LOGGER.exiting(CLASS_NAME, "startBootLevelServices");
     }
 
     private void startBootLevelService(String bootLevelServiceClassKey)
     {
-        LOGGER.entering(CLASS_NAME, "startBootLevelService", bootLevelServiceClassKey);
-
         String bootLevelServiceClassName = (String) getProperty(bootLevelServiceClassKey);
         if (bootLevelServiceClassName != null)
         {
@@ -768,14 +738,10 @@ public final class Papoose
                 throw fe;
             }
         }
-
-        LOGGER.exiting(CLASS_NAME, "startBootLevelService");
     }
 
     private void stopBootLevelServices()
     {
-        LOGGER.entering(CLASS_NAME, "stopBootLevelServices");
-
         assert Thread.holdsLock(lock);
 
         Object pojo;
@@ -818,8 +784,6 @@ public final class Papoose
         {
             bootServices.clear();
         }
-
-        LOGGER.exiting(CLASS_NAME, "stopBootLevelServices");
     }
 
     public int getState()
@@ -983,8 +947,6 @@ public final class Papoose
 
         public void stop() throws PapooseException
         {
-            LOGGER.entering(CLASS_NAME, "stop");
-
             try
             {
                 latch.await();
@@ -1030,14 +992,10 @@ public final class Papoose
                 LOGGER.log(Level.WARNING, "Waiting for inflight update interrupted", ie);
                 Thread.currentThread().interrupt();
             }
-
-            LOGGER.exiting(CLASS_NAME, "stop");
         }
 
         public void update() throws PapooseException
         {
-            LOGGER.entering(CLASS_NAME, "update");
-
             try
             {
                 latch.await();
@@ -1092,8 +1050,6 @@ public final class Papoose
                 LOGGER.log(Level.WARNING, "Waiting for inflight update interrupted", ie);
                 Thread.currentThread().interrupt();
             }
-
-            LOGGER.exiting(CLASS_NAME, "update");
         }
 
         @Override

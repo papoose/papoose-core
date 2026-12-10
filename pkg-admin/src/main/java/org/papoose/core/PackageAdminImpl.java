@@ -41,27 +41,19 @@ public class PackageAdminImpl implements PackageAdmin
 
     public void start(Papoose framework)
     {
-        LOGGER.entering(CLASS_NAME, "start", framework);
-
         this.framework = framework;
 
         BundleContext context = framework.getSystemBundleContext();
 
         this.serviceRegistration = context.registerService(PackageAdmin.class.getName(), this, null);
-
-        LOGGER.exiting(CLASS_NAME, "start");
     }
 
     public void stop()
     {
-        LOGGER.entering(CLASS_NAME, "stop");
-
         serviceRegistration.unregister();
 
         serviceRegistration = null;
         framework = null;
-
-        LOGGER.exiting(CLASS_NAME, "stop");
     }
 
     /**
@@ -86,8 +78,6 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public ExportedPackage[] getExportedPackages(Bundle bundle)
     {
-        LOGGER.entering(CLASS_NAME, "getExportedPackages", bundle);
-
         Set<BundleController> collectedBundles = new HashSet<>();
         Set<ExportedPackageImpl> collectedExports = new HashSet<>();
 
@@ -192,8 +182,6 @@ public class PackageAdminImpl implements PackageAdmin
         int numExports = collectedExports.size();
         ExportedPackage[] result = (numExports == 0 ? null : collectedExports.toArray(new ExportedPackage[numExports]));
 
-        LOGGER.exiting(CLASS_NAME, "getExportedPackages", result);
-
         return result;
     }
 
@@ -202,8 +190,6 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public ExportedPackage[] getExportedPackages(String targetPackageName)
     {
-        LOGGER.entering(CLASS_NAME, "getExportedPackages", targetPackageName);
-
         Set<ExportedPackageImpl> collectedExports = new HashSet<>();
 
         try
@@ -266,8 +252,6 @@ public class PackageAdminImpl implements PackageAdmin
         int numExports = collectedExports.size();
         ExportedPackage[] result = (numExports == 0 ? null : collectedExports.toArray(new ExportedPackage[numExports]));
 
-        LOGGER.exiting(CLASS_NAME, "getExportedPackages", result);
-
         return result;
     }
 
@@ -276,8 +260,6 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public ExportedPackage getExportedPackage(String targetPackageName)
     {
-        LOGGER.entering(CLASS_NAME, "getExportedPackage", targetPackageName);
-
         ExportedPackageImpl result = null;
 
         try
@@ -335,8 +317,6 @@ public class PackageAdminImpl implements PackageAdmin
             readUnlock();
         }
 
-        LOGGER.exiting(CLASS_NAME, "getExportedPackage", result);
-
         return result;
     }
 
@@ -345,14 +325,10 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public void refreshPackages(Bundle[] bundles)
     {
-        LOGGER.entering(CLASS_NAME, "refreshPackages", bundles);
-
         SecurityManager sm = System.getSecurityManager();
         if (sm != null) sm.checkPermission(new AdminPermission(framework.getBundleManager().getBundle(0), AdminPermission.RESOLVE));
 
         framework.getExecutorService().submit(new RefreshPackagesRunnable(framework, bundles));
-
-        LOGGER.exiting(CLASS_NAME, "refreshPackages");
     }
 
     /**
@@ -362,8 +338,6 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public boolean resolveBundles(Bundle[] bundles)
     {
-        LOGGER.entering(CLASS_NAME, "resolveBundles", bundles);
-
         SecurityManager sm = System.getSecurityManager();
         if (sm != null) sm.checkPermission(new AdminPermission(framework.getBundleManager().getBundle(0), AdminPermission.RESOLVE));
 
@@ -416,8 +390,6 @@ public class PackageAdminImpl implements PackageAdmin
             }
         }
 
-        LOGGER.exiting(CLASS_NAME, "resolveBundles", result);
-
         return result;
     }
 
@@ -426,8 +398,6 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public RequiredBundle[] getRequiredBundles(String symbolicName)
     {
-        LOGGER.entering(CLASS_NAME, "getRequiredBundles", symbolicName);
-
         Bundle[] bundles = framework.getBundleManager().getBundles();
 
         Map<BundleGeneration, Set<BundleGeneration>> requiring = new HashMap<>();
@@ -474,8 +444,6 @@ public class PackageAdminImpl implements PackageAdmin
 
         RequiredBundle[] result = list.isEmpty() ? null : list.toArray(new RequiredBundle[list.size()]);
 
-        LOGGER.exiting(CLASS_NAME, "getRequiredBundles", result);
-
         return result;
     }
 
@@ -484,8 +452,6 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public Bundle[] getBundles(String symbolicName, String versionRange)
     {
-        LOGGER.entering(CLASS_NAME, "getBundles", new Object[]{ symbolicName, versionRange });
-
         if (symbolicName == null) throw new IllegalArgumentException("symbolicName cannot be null");
 
         VersionRange range;
@@ -533,8 +499,6 @@ public class PackageAdminImpl implements PackageAdmin
 
         Bundle[] result = list.isEmpty() ? null : list.toArray(new Bundle[list.size()]);
 
-        LOGGER.exiting(CLASS_NAME, "getBundles", result);
-
         return result;
     }
 
@@ -543,8 +507,6 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public Bundle[] getFragments(Bundle bundle)
     {
-        LOGGER.entering(CLASS_NAME, "getFragments", bundle);
-
         Bundle[] result = null;
         if (bundle instanceof BundleController)
         {
@@ -577,8 +539,6 @@ public class PackageAdminImpl implements PackageAdmin
             LOGGER.warning("Bundle does not belong to the Papoose framework");
         }
 
-        LOGGER.exiting(CLASS_NAME, "getFragments", result);
-
         return result;
     }
 
@@ -587,8 +547,6 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public Bundle[] getHosts(Bundle bundle)
     {
-        LOGGER.entering(CLASS_NAME, "getHosts", bundle);
-
         Bundle[] result = null;
         if (bundle instanceof BundleController)
         {
@@ -616,8 +574,6 @@ public class PackageAdminImpl implements PackageAdmin
             LOGGER.warning("Bundle does not belong to the Papoose framework");
         }
 
-        LOGGER.exiting(CLASS_NAME, "getHosts", result);
-
         return result;
     }
 
@@ -627,8 +583,6 @@ public class PackageAdminImpl implements PackageAdmin
     @SuppressWarnings("rawtypes")
     public Bundle getBundle(Class clazz)
     {
-        LOGGER.entering(CLASS_NAME, "getBundleGeneration", clazz);
-
         Bundle result = null;
         ClassLoader classLoader = clazz.getClassLoader();
         if (classLoader instanceof BundleClassLoader)
@@ -650,8 +604,6 @@ public class PackageAdminImpl implements PackageAdmin
             LOGGER.warning("Class was not loaded by the Papoose framework");
         }
 
-        LOGGER.exiting(CLASS_NAME, "getBundleGeneration", result);
-
         return result;
     }
 
@@ -660,8 +612,6 @@ public class PackageAdminImpl implements PackageAdmin
      */
     public int getBundleType(Bundle bundle)
     {
-        LOGGER.entering(CLASS_NAME, "getBundleType", bundle);
-
         int result = 0;
 
         if (bundle instanceof BundleController)
@@ -671,8 +621,6 @@ public class PackageAdminImpl implements PackageAdmin
                 result = BUNDLE_TYPE_FRAGMENT;
             }
         }
-
-        LOGGER.exiting(CLASS_NAME, "getBundleType", result);
 
         return result;
     }

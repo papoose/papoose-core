@@ -221,8 +221,6 @@ public class Main
      */
     private static Properties obtainConfigProps()
     {
-        LOGGER.entering(CLASS_NAME, "obtainConfigProps");
-
         Properties properties = new Properties();
 
         String urlString = System.getProperty(CONFIG_PROPERTIES_PROP);
@@ -238,8 +236,6 @@ public class Main
         {
             LOGGER.log(Level.WARNING, "Unable to open URL", ioe);
         }
-
-        LOGGER.exiting(CLASS_NAME, "obtainConfigProps", properties);
 
         return properties;
     }

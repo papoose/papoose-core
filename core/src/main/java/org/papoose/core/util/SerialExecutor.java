@@ -50,12 +50,8 @@ public class SerialExecutor implements Executor
      */
     public synchronized void execute(final Runnable runnable)
     {
-        LOGGER.entering(CLASS_NAME, "execute", runnable);
-
         tasks.offer(() ->
         {
-            LOGGER.entering(CLASS_NAME, "execute.Runnable", runnable);
-
             try
             {
                 runnable.run();
@@ -65,12 +61,9 @@ public class SerialExecutor implements Executor
                 scheduleNext();
             }
 
-            LOGGER.exiting(CLASS_NAME, "execute.Runnable");
         });
 
         if (active == null) scheduleNext();
-
-        LOGGER.exiting(CLASS_NAME, "execute");
     }
 
     /**
@@ -79,13 +72,9 @@ public class SerialExecutor implements Executor
      */
     protected synchronized void scheduleNext()
     {
-        LOGGER.entering(CLASS_NAME, "scheduleNext");
-
         if ((active = tasks.poll()) != null)
         {
             executor.execute(active);
         }
-
-        LOGGER.exiting(CLASS_NAME, "scheduleNext");
     }
 }
