@@ -12,7 +12,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
  */
 public class Listeners<L, E>
 {
-    private final Set<L> listeners = new CopyOnWriteArraySet<L>();
+    private final Set<L> listeners = new CopyOnWriteArraySet<>();
     private final Functor<L, E> functor;
 
     public Listeners(Functor<L, E> functor)

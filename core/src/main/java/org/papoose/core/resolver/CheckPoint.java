@@ -29,12 +29,12 @@ import org.papoose.core.util.ToStringCreator;
 public class CheckPoint
 {
     private BoundHost resolving;
-    private final List<BoundHost> resolved = new ArrayList<BoundHost>();
-    private final List<UnBound> unResolved = new ArrayList<UnBound>();
+    private final List<BoundHost> resolved = new ArrayList<>();
+    private final List<UnBound> unResolved = new ArrayList<>();
 
-    private final Set<CandidateBundle> used = new HashSet<CandidateBundle>();
-    private final Set<Candidate> unused = new HashSet<Candidate>();
-    private final Map<String, Candidate> singletons = new HashMap<String, Candidate>();
+    private final Set<CandidateBundle> used = new HashSet<>();
+    private final Set<Candidate> unused = new HashSet<>();
+    private final Map<String, Candidate> singletons = new HashMap<>();
 
 
     public CheckPoint(Generation generation, Set<Candidate> canonicalSet) throws IncompatibleException
@@ -126,7 +126,7 @@ public class CheckPoint
 
             for (CandidateBundle candidateBundle : used)
             {
-                Set<CandidateWiring> replace = new HashSet<CandidateWiring>();
+                Set<CandidateWiring> replace = new HashSet<>();
 
                 for (CandidateWiring wiring : candidateBundle.getWirings())
                 {

@@ -21,7 +21,7 @@ public class DefaultProtectionDomainFactory implements ProtectionDomainFactory
 {
     private final static String CLASS_NAME = DefaultProtectionDomainFactory.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
-    private final Map<CodeSource, WeakReference<ProtectionDomain>> domains = new WeakHashMap<CodeSource, WeakReference<ProtectionDomain>>();
+    private final Map<CodeSource, WeakReference<ProtectionDomain>> domains = new WeakHashMap<>();
 
     public ProtectionDomain assignProtectionDomain(BundleGeneration bundle, CodeSource codesource, PermissionCollection permissions)
     {
@@ -42,7 +42,7 @@ public class DefaultProtectionDomainFactory implements ProtectionDomainFactory
 
             ProtectionDomain protectionDomain = new InternalProtectionDomain(bundle, codesource, permissions);
 
-            domains.put(codesource, new WeakReference<ProtectionDomain>(protectionDomain));
+            domains.put(codesource, new WeakReference<>(protectionDomain));
 
             return protectionDomain;
         }

@@ -16,8 +16,8 @@ import org.osgi.framework.ServiceRegistration;
  */
 public class ServiceServiceFactory implements ServiceFactory
 {
-    public final Map<String, Object> data = new HashMap<String, Object>();
-    public final Map<Bundle, Tuple> tuples = new HashMap<Bundle, Tuple>();
+    public final Map<String, Object> data = new HashMap<>();
+    public final Map<Bundle, Tuple> tuples = new HashMap<>();
 
     public Object getService(Bundle bundle, ServiceRegistration registration)
     {

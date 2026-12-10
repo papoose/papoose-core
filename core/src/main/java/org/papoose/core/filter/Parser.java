@@ -86,7 +86,7 @@ public final class Parser
 
     And parseAnd(State state) throws InvalidSyntaxException
     {
-        List<Expr> result = new Vector<Expr>();
+        List<Expr> result = new Vector<>();
 
         Expr expression = parseFilter(state);
 
@@ -108,7 +108,7 @@ public final class Parser
 
     Or parseOr(State state) throws InvalidSyntaxException
     {
-        List<Expr> result = new Vector<Expr>();
+        List<Expr> result = new Vector<>();
 
         Expr expression = parseFilter(state);
 
@@ -292,7 +292,7 @@ public final class Parser
 
         public Object eatValue() throws InvalidSyntaxException
         {
-            List<String> values = new ArrayList<String>();
+            List<String> values = new ArrayList<>();
 
             StringBuilder builder = new StringBuilder();
             try

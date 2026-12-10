@@ -51,8 +51,8 @@ class ArchiveFileStore extends AbstractArchiveStore
     private final static String ARCHIVE_JAR_NAME = "archive.jar";
     private final static String ARCHIVE_NAME = "archive";
     private final static String TEMP_NAME = "tmp";
-    private final List<ResourceLocation> resourceLocations = new ArrayList<ResourceLocation>();
-    private final Map<String, ResourceLocation> path2locations = new HashMap<String, ResourceLocation>();
+    private final List<ResourceLocation> resourceLocations = new ArrayList<>();
+    private final Map<String, ResourceLocation> path2locations = new HashMap<>();
     private final File archiveRoot;
     private final File tmp;
     private final JarFile archive;
@@ -175,7 +175,7 @@ class ArchiveFileStore extends AbstractArchiveStore
             return null;
         }
 
-        List<URL> result = new ArrayList<URL>();
+        List<URL> result = new ArrayList<>();
         Enumeration<? extends ZipEntry> entries = archive.entries();
         while (entries.hasMoreElements())
         {

@@ -39,7 +39,7 @@ import org.papoose.core.util.AttributesWrapper;
 class SystemArchiveStore implements ArchiveStore
 {
     private final Logger LOGGER = Logger.getLogger(SystemArchiveStore.class.getName());
-    private final List<ExportDescription> exportDescriptions = new ArrayList<ExportDescription>();
+    private final List<ExportDescription> exportDescriptions = new ArrayList<>();
     private final Papoose framework;
     private final Version version;
     private final Attributes attributes;

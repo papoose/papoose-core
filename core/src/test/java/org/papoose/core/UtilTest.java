@@ -64,8 +64,8 @@ public class UtilTest
     public void testParseParameters() throws Exception
     {
         MockPOJO pojo = new MockPOJO();
-        Map<String, Object> parameters = new HashMap<String, Object>();
-        Set<String> paths = new HashSet<String>();
+        Map<String, Object> parameters = new HashMap<>();
+        Set<String> paths = new HashSet<>();
 
         Util.parseParameters("com.acme.dynamite;com.acme.gasoline;foo:=bar;foo=bar", pojo, parameters, true, paths);
 
@@ -76,16 +76,16 @@ public class UtilTest
         Assert.assertTrue(paths.contains("com.acme.dynamite"));
         Assert.assertTrue(paths.contains("com.acme.gasoline"));
 
-        parameters = new HashMap<String, Object>();
-        paths = new HashSet<String>();
+        parameters = new HashMap<>();
+        paths = new HashSet<>();
 
         Util.parseParameters("com.acme.dynamite", pojo, parameters, true, paths);
 
         Assert.assertEquals(paths.size(), 1);
         Assert.assertTrue(paths.contains("com.acme.dynamite"));
 
-        parameters = new HashMap<String, Object>();
-        paths = new HashSet<String>();
+        parameters = new HashMap<>();
+        paths = new HashSet<>();
         pojo = new MockPOJO();
 
         Util.parseParameters("com.acme.dynamite;com.acme.gasoline", pojo, parameters, true, paths);
@@ -96,7 +96,7 @@ public class UtilTest
         Assert.assertTrue(paths.contains("com.acme.dynamite"));
         Assert.assertTrue(paths.contains("com.acme.gasoline"));
 
-        parameters = new HashMap<String, Object>();
+        parameters = new HashMap<>();
         pojo = new MockPOJO();
 
         Util.parseParameters("foo:=\"bar;car;star\";foo=bar", pojo, parameters, true);
@@ -105,7 +105,7 @@ public class UtilTest
         Assert.assertEquals(parameters.size(), 1);
         Assert.assertEquals(parameters.get("foo"), "bar");
 
-        parameters = new HashMap<String, Object>();
+        parameters = new HashMap<>();
         pojo = new MockPOJO();
 
         Util.parseParameters("foo:=bar;foo=\"bar;car;star\"", pojo, parameters, true);
@@ -114,7 +114,7 @@ public class UtilTest
         Assert.assertEquals(parameters.size(), 1);
         Assert.assertEquals(parameters.get("foo"), "bar;car;star");
 
-        parameters = new HashMap<String, Object>();
+        parameters = new HashMap<>();
         pojo = new MockPOJO();
 
         Util.parseParameters("foo:=bar;include:=\"Qux*,BarImpl,*Foo,*,*Baf*\";exclude:=QuxImpl", pojo, parameters, true);
@@ -133,8 +133,8 @@ public class UtilTest
         Assert.assertEquals("*", Util.encodeName(pojo.getInclude().get(3)));
         Assert.assertEquals("*Baf*", Util.encodeName(pojo.getInclude().get(4)));
 
-        parameters = new HashMap<String, Object>();
-        paths = new HashSet<String>();
+        parameters = new HashMap<>();
+        paths = new HashSet<>();
         pojo = new MockPOJO();
 
         Util.parseParameters("com.acme.*;com.*", pojo, parameters, true, paths);
@@ -205,7 +205,7 @@ public class UtilTest
     @Test
     public void testCombinations()
     {
-        List<String> strings = new ArrayList<String>();
+        List<String> strings = new ArrayList<>();
 
         strings.add("a");
         strings.add("b");

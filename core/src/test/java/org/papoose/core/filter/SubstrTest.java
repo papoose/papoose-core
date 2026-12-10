@@ -62,7 +62,7 @@ public class SubstrTest
         TestSubtr test = new TestSubtr("FoO", new String[]{ "", "no", "brown", "" });
         Dictionary<String, Object> dictionary = new Dictionary<String, Object>()
         {
-            final Map<String, Object> map = new TreeMap<String, Object>(String.CASE_INSENSITIVE_ORDER);
+            final Map<String, Object> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
             public int size()
             {
@@ -132,7 +132,7 @@ public class SubstrTest
     public void testDictionaryCase()
     {
         TestSubtr test = new TestSubtr("FoO", new String[]{ "", "no", "brown", "" });
-        Dictionary<String, Object> dictionary = new Hashtable<String, Object>();
+        Dictionary<String, Object> dictionary = new Hashtable<>();
 
         dictionary.put("FoO", "How now brown cow");
         Assert.assertTrue(test.match(dictionary));

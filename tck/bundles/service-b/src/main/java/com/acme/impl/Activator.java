@@ -27,7 +27,7 @@ public class Activator implements BundleActivator
         ServiceReference shareReference = context.getServiceReference(Share.class.getName());
         final Share share = (Share)context.getService(shareReference);
 
-        Dictionary<String, Object> properties = new Hashtable<String, Object>();
+        Dictionary<String, Object> properties = new Hashtable<>();
         properties.put("SERVICE", "B");
         properties.put(Constants.SERVICE_RANKING, 0);
 

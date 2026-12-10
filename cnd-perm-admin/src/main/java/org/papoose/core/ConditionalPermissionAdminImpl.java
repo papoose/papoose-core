@@ -35,7 +35,7 @@ import org.papoose.core.spi.ProtectionDomainFactory;
  */
 public class ConditionalPermissionAdminImpl implements ConditionalPermissionAdmin, SynchronousBundleListener, ProtectionDomainFactory
 {
-    private final Map<String, ConditionalPermissionInfo> permissionTable = new HashMap<String, ConditionalPermissionInfo>();
+    private final Map<String, ConditionalPermissionInfo> permissionTable = new HashMap<>();
     private Papoose framework;
     private ServiceRegistration registration;
     private ProtectionDomainFactory savedFactory;

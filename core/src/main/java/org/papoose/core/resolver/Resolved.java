@@ -20,11 +20,11 @@ import org.papoose.core.spi.ArchiveStore;
  */
 public class Resolved extends Candidate implements CandidateBundle
 {
-    private final List<RequiredBundleWrapper> candidateRequiredBundles = new ArrayList<RequiredBundleWrapper>();
-    private final List<ImportDescriptionWrapper> imports = new ArrayList<ImportDescriptionWrapper>();
-    private final Set<ExportDescriptionWrapper> exports = new HashSet<ExportDescriptionWrapper>();
-    private final Set<CandidateWiring> wirings = new HashSet<CandidateWiring>();
-    private final Set<CandidateWiring> candidateWirings = new HashSet<CandidateWiring>();
+    private final List<RequiredBundleWrapper> candidateRequiredBundles = new ArrayList<>();
+    private final List<ImportDescriptionWrapper> imports = new ArrayList<>();
+    private final Set<ExportDescriptionWrapper> exports = new HashSet<>();
+    private final Set<CandidateWiring> wirings = new HashSet<>();
+    private final Set<CandidateWiring> candidateWirings = new HashSet<>();
 
     public Resolved(BundleGeneration bundleGeneration)
     {
@@ -81,7 +81,7 @@ public class Resolved extends Candidate implements CandidateBundle
 
     public Set<CandidateWiring> getWirings()
     {
-        Set<CandidateWiring> result = new HashSet<CandidateWiring>();
+        Set<CandidateWiring> result = new HashSet<>();
 
         result.addAll(wirings);
         result.addAll(candidateWirings);

@@ -24,14 +24,14 @@ public class BoundHost extends UnResolved implements CandidateBundle
 {
     private final BundleGeneration bundleGeneration;
     private final List<FragmentGeneration> fragments;
-    private final List<ImportDescriptionWrapper> imports = new ArrayList<ImportDescriptionWrapper>();
-    private final Set<ExportDescriptionWrapper> exports = new HashSet<ExportDescriptionWrapper>();
-    private final List<RequireDescription> requireDescriptions = new ArrayList<RequireDescription>();
-    private final Set<CandidateWiring> wirings = new HashSet<CandidateWiring>();
-    private final Set<CandidateWiring> candidateWirings = new HashSet<CandidateWiring>();
-    private final List<RequiredBundleWrapper> candidateRequiredBundles = new ArrayList<RequiredBundleWrapper>();
-    private final Set<String> removeImports = new HashSet<String>();
-    private final Set<String> removeExports = new HashSet<String>();
+    private final List<ImportDescriptionWrapper> imports = new ArrayList<>();
+    private final Set<ExportDescriptionWrapper> exports = new HashSet<>();
+    private final List<RequireDescription> requireDescriptions = new ArrayList<>();
+    private final Set<CandidateWiring> wirings = new HashSet<>();
+    private final Set<CandidateWiring> candidateWirings = new HashSet<>();
+    private final List<RequiredBundleWrapper> candidateRequiredBundles = new ArrayList<>();
+    private final Set<String> removeImports = new HashSet<>();
+    private final Set<String> removeExports = new HashSet<>();
 
     public BoundHost(BundleGeneration bundleGeneration, List<FragmentGeneration> fragments) throws IncompatibleException
     {
@@ -41,7 +41,7 @@ public class BoundHost extends UnResolved implements CandidateBundle
         assert fragments != null;
 
         this.bundleGeneration = bundleGeneration;
-        this.fragments = Collections.unmodifiableList(new ArrayList<FragmentGeneration>(fragments));
+        this.fragments = Collections.unmodifiableList(new ArrayList<>(fragments));
 
         this.requireDescriptions.addAll(bundleGeneration.getArchiveStore().getRequireDescriptions());
 
@@ -54,7 +54,7 @@ public class BoundHost extends UnResolved implements CandidateBundle
         super(candidateBundle.getBundleGeneration());
 
         this.bundleGeneration = candidateBundle.getBundleGeneration();
-        this.fragments = Collections.unmodifiableList(new ArrayList<FragmentGeneration>(candidateBundle.getFragments()));
+        this.fragments = Collections.unmodifiableList(new ArrayList<>(candidateBundle.getFragments()));
         this.imports.addAll(candidateBundle.getImports());
         this.exports.addAll(candidateBundle.getExports());
         this.requireDescriptions.addAll(candidateBundle.getRequireDescriptions());
@@ -70,7 +70,7 @@ public class BoundHost extends UnResolved implements CandidateBundle
         super(generation);
 
         this.bundleGeneration = generation;
-        this.fragments = Collections.unmodifiableList(new ArrayList<FragmentGeneration>(generation.getFragments()));
+        this.fragments = Collections.unmodifiableList(new ArrayList<>(generation.getFragments()));
         this.requireDescriptions.addAll(bundleGeneration.getArchiveStore().getRequireDescriptions());
 
         for (String packageName : importDescription.getPackageNames())
@@ -129,7 +129,7 @@ public class BoundHost extends UnResolved implements CandidateBundle
 
     public Set<CandidateWiring> getWirings()
     {
-        Set<CandidateWiring> result = new HashSet<CandidateWiring>();
+        Set<CandidateWiring> result = new HashSet<>();
 
         result.addAll(wirings);
         result.addAll(candidateWirings);
@@ -201,14 +201,14 @@ public class BoundHost extends UnResolved implements CandidateBundle
      */
     private void initializeImports() throws IncompatibleException
     {
-        Map<String, List<ImportDescription>> descriptions = new HashMap<String, List<ImportDescription>>();
+        Map<String, List<ImportDescription>> descriptions = new HashMap<>();
 
         for (ImportDescription description : getBundleGeneration().getArchiveStore().getImportDescriptions())
         {
             for (String packageName : description.getPackageNames())
             {
                 List<ImportDescription> list = descriptions.get(packageName);
-                if (list == null) descriptions.put(packageName, list = new ArrayList<ImportDescription>());
+                if (list == null) descriptions.put(packageName, list = new ArrayList<>());
                 if (!list.contains(description)) list.add(description);
             }
         }
@@ -220,7 +220,7 @@ public class BoundHost extends UnResolved implements CandidateBundle
                 for (String packageName : description.getPackageNames())
                 {
                     List<ImportDescription> list = descriptions.get(packageName);
-                    if (list == null) descriptions.put(packageName, list = new ArrayList<ImportDescription>());
+                    if (list == null) descriptions.put(packageName, list = new ArrayList<>());
                     if (!list.contains(description)) list.add(description);
                 }
             }
@@ -244,15 +244,15 @@ public class BoundHost extends UnResolved implements CandidateBundle
     {
         exports.clear();
 
-        Map<String, List<ExportDescription>> descriptions = new HashMap<String, List<ExportDescription>>();
-        Set<ExportDescription> set = new HashSet<ExportDescription>();
+        Map<String, List<ExportDescription>> descriptions = new HashMap<>();
+        Set<ExportDescription> set = new HashSet<>();
 
         for (ExportDescription description : getBundleGeneration().getArchiveStore().getExportDescriptions())
         {
             for (String packageName : description.getPackageNames())
             {
                 List<ExportDescription> list = descriptions.get(packageName);
-                if (list == null) descriptions.put(packageName, list = new ArrayList<ExportDescription>());
+                if (list == null) descriptions.put(packageName, list = new ArrayList<>());
                 if (!list.contains(description)) list.add(description);
                 if (!set.contains(description)) set.add(description);
             }
@@ -268,7 +268,7 @@ public class BoundHost extends UnResolved implements CandidateBundle
                     for (String packageName : description.getPackageNames())
                     {
                         List<ExportDescription> list = descriptions.get(packageName);
-                        if (list == null) descriptions.put(packageName, list = new ArrayList<ExportDescription>());
+                        if (list == null) descriptions.put(packageName, list = new ArrayList<>());
                         if (!list.contains(description)) list.add(description);
                         if (!set.contains(description)) set.add(description);
                     }
@@ -283,7 +283,7 @@ public class BoundHost extends UnResolved implements CandidateBundle
                 for (String packageName : description.getPackageNames())
                 {
                     List<ExportDescription> list = descriptions.get(packageName);
-                    if (list == null) descriptions.put(packageName, list = new ArrayList<ExportDescription>());
+                    if (list == null) descriptions.put(packageName, list = new ArrayList<>());
                     if (!list.contains(description)) list.add(description);
                     if (!set.contains(description)) set.add(description);
                 }

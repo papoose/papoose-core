@@ -41,8 +41,8 @@ class ServiceRegistry
     private final static String CLASS_NAME = ServiceRegistry.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final Object lock = new Object();
-    private final Map<Long, ServiceEntry> serviceEntries = new HashMap<Long, ServiceEntry>();
-    private final ThreadLocal<ServiceEntry> removing = new ThreadLocal<ServiceEntry>();
+    private final Map<Long, ServiceEntry> serviceEntries = new HashMap<>();
+    private final ThreadLocal<ServiceEntry> removing = new ThreadLocal<>();
     private final Papoose framework;
     private long lastServiceId;
 
@@ -283,7 +283,7 @@ class ServiceRegistry
             String[] c = new String[clazzes.length];
             System.arraycopy(clazzes, 0, c, 0, c.length);
 
-            Dictionary<String, Object> p = new Hashtable<String, Object>();
+            Dictionary<String, Object> p = new Hashtable<>();
             if (properties != null)
             {
                 Enumeration<String> enumeration = properties.keys();
@@ -330,7 +330,7 @@ class ServiceRegistry
         synchronized (lock)
         {
             DefaultFilter filter = (filterString == null ? null : new DefaultFilter(framework.getParser().parse(filterString)));
-            List<ServiceReference> result = new ArrayList<ServiceReference>();
+            List<ServiceReference> result = new ArrayList<>();
 
             for (ServiceEntry entry : serviceEntries.values())
             {
@@ -393,7 +393,7 @@ class ServiceRegistry
         synchronized (lock)
         {
             Expr expr = (filter == null ? null : framework.getParser().parse(filter));
-            List<ServiceReference> result = new ArrayList<ServiceReference>();
+            List<ServiceReference> result = new ArrayList<>();
 
             for (ServiceEntry entry : serviceEntries.values())
             {
@@ -446,7 +446,7 @@ class ServiceRegistry
 
         if (references.size() == 1) return references.toArray(new ServiceReference[1]);
 
-        SortedSet<ServiceReference> sorted = new TreeSet<ServiceReference>(new Comparator<ServiceReference>()
+        SortedSet<ServiceReference> sorted = new TreeSet<>(new Comparator<ServiceReference>()
         {
             public int compare(ServiceReference o1, ServiceReference o2)
             {
@@ -657,7 +657,7 @@ class ServiceRegistry
 
     public void unregister(BundleController bundleController)
     {
-        Set<ServiceEntry> entries = new HashSet<ServiceEntry>();
+        Set<ServiceEntry> entries = new HashSet<>();
 
         synchronized (lock)
         {
@@ -727,7 +727,7 @@ class ServiceRegistry
         private final ServiceRegistrationImpl registration;
         private final BundleController bundle;
         private final Object service;
-        private final Map<BundleController, BundleServiceReference> usingBundles = new HashMap<BundleController, BundleServiceReference>();
+        private final Map<BundleController, BundleServiceReference> usingBundles = new HashMap<>();
 
         private ServiceEntry(ServiceRegistrationImpl registration, BundleController bundle, Object service)
         {

@@ -47,12 +47,12 @@ class ArchiveMemoryStore extends AbstractArchiveStore
 {
     private final static String CLASS_NAME = ArchiveMemoryStore.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
-    private final List<ResourceLocation> resourceLocations = new ArrayList<ResourceLocation>();
-    private final Map<String, ResourceLocation> path2locations = new HashMap<String, ResourceLocation>();
-    private final static ThreadLocal<byte[]> threadLocalArchive = new ThreadLocal<byte[]>();
+    private final List<ResourceLocation> resourceLocations = new ArrayList<>();
+    private final Map<String, ResourceLocation> path2locations = new HashMap<>();
+    private final static ThreadLocal<byte[]> threadLocalArchive = new ThreadLocal<>();
     private byte[] archiveBytes;
-    private final List<ZipEntry> zipEntries = new ArrayList<ZipEntry>();
-    private final Map<ZipEntry, byte[]> jarContents = new HashMap<ZipEntry, byte[]>();
+    private final List<ZipEntry> zipEntries = new ArrayList<>();
+    private final Map<ZipEntry, byte[]> jarContents = new HashMap<>();
     private final Manifest manifest;
     private final URL codeSource;
     private transient Certificate[] certificates;
@@ -166,7 +166,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore
             return null;
         }
 
-        List<URL> result = new ArrayList<URL>();
+        List<URL> result = new ArrayList<>();
 
         for (ZipEntry zipEntry : zipEntries)
         {

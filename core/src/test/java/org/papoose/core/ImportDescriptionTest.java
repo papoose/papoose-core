@@ -22,8 +22,8 @@ public class ImportDescriptionTest
     @Test
     public void testConstruction()
     {
-        Set<String> packageNames = new HashSet<String>();
-        Map<String, Object> attributes = new HashMap<String, Object>();
+        Set<String> packageNames = new HashSet<>();
+        Map<String, Object> attributes = new HashMap<>();
 
         try
         {

@@ -34,7 +34,7 @@ class PapooseFramework implements Framework
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final Object lock = new Object();
     private final Papoose framework;
-    private final AtomicReference<SystemBundleController> systemBundle = new AtomicReference<SystemBundleController>();
+    private final AtomicReference<SystemBundleController> systemBundle = new AtomicReference<>();
     private volatile NonDaemonThread nonDaemon;
 
     PapooseFramework(Papoose framework)

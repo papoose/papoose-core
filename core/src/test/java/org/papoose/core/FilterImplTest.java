@@ -23,7 +23,7 @@ public class FilterImplTest
     @Test
     public void test() throws Exception
     {
-        Dictionary<String, Object> dictionary = new Hashtable<String, Object>();
+        Dictionary<String, Object> dictionary = new Hashtable<>();
         dictionary.put("c and f", new String[]{ "a", "b", "c" });
         Filter filter = new DefaultFilter(parser.parse("   ( c and f    =c) "));
 
@@ -97,7 +97,7 @@ public class FilterImplTest
 
         Assert.assertFalse(filter.matchCase(dictionary));
 
-        dictionary = new Hashtable<String, Object>();
+        dictionary = new Hashtable<>();
         dictionary.put("SeRvIcE.pId", "USB-1232312452");
         dictionary.put("VeNdOr", "ericssin01");
 

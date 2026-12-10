@@ -252,13 +252,13 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         if (headers.containsKey(Constants.BUNDLE_CLASSPATH))
         {
             String[] tokens = headers.getValue(Constants.BUNDLE_CLASSPATH).split(",");
-            result = new ArrayList<String>(tokens.length);
+            result = new ArrayList<>(tokens.length);
 
             for (String token : tokens) result.add(token.trim());
         }
         else
         {
-            result = new ArrayList<String>(1);
+            result = new ArrayList<>(1);
             result.add(".");
         }
 
@@ -283,13 +283,13 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         if (headers.containsKey(Constants.BUNDLE_NATIVECODE))
         {
             String[] nativecodes = Util.split(headers.getValue(Constants.BUNDLE_NATIVECODE), ",");
-            result = new ArrayList<NativeCodeDescription>(nativecodes.length);
+            result = new ArrayList<>(nativecodes.length);
             int ordinal = 0;
 
             for (String nativecode : nativecodes)
             {
-                Set<String> paths = new HashSet<String>(1);
-                Map<String, Object> parameters = new HashMap<String, Object>();
+                Set<String> paths = new HashSet<>(1);
+                Map<String, Object> parameters = new HashMap<>();
                 NativeCodeDescription nativeCodeDescription = new NativeCodeDescription(paths, parameters, ordinal++);
 
                 Util.parseParameters(nativecode, nativeCodeDescription, parameters, false, paths);
@@ -312,7 +312,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         if (headers.containsKey(Constants.BUNDLE_REQUIREDEXECUTIONENVIRONMENT))
         {
             String[] tokens = headers.getValue(Constants.BUNDLE_REQUIREDEXECUTIONENVIRONMENT).split(",");
-            result = new ArrayList<String>(tokens.length);
+            result = new ArrayList<>(tokens.length);
 
             for (String token : tokens) result.add(token.trim());
         }
@@ -346,12 +346,12 @@ public abstract class AbstractArchiveStore implements ArchiveStore
         if (headers.containsKey("DynamicImport-Package"))
         {
             String[] dynamicDescriptions = headers.getValue("DynamicImport-Package").split(",");
-            result = new ArrayList<DynamicDescription>(dynamicDescriptions.length);
+            result = new ArrayList<>(dynamicDescriptions.length);
 
             for (String dynamicDescription : dynamicDescriptions)
             {
-                Set<String> paths = new HashSet<String>(1);
-                Map<String, Object> parameters = new HashMap<String, Object>();
+                Set<String> paths = new HashSet<>(1);
+                Map<String, Object> parameters = new HashMap<>();
                 DynamicDescription description = new DynamicDescription(paths, parameters);
 
                 Util.parseParameters(dynamicDescription, description, parameters, true, paths);
@@ -399,7 +399,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore
 
         if (headers.containsKey(Constants.FRAGMENT_HOST))
         {
-            Map<String, Object> parameters = new HashMap<String, Object>();
+            Map<String, Object> parameters = new HashMap<>();
             String description = headers.getValue(Constants.FRAGMENT_HOST);
             int index = description.indexOf(';');
 
@@ -452,14 +452,14 @@ public abstract class AbstractArchiveStore implements ArchiveStore
 
         if (headers.containsKey(Constants.IMPORT_PACKAGE))
         {
-            Set<String> importedPaths = new HashSet<String>();
+            Set<String> importedPaths = new HashSet<>();
             String[] importDescriptions = Util.split(headers.getValue(Constants.IMPORT_PACKAGE), ",");
-            result = new ArrayList<ImportDescription>(importDescriptions.length);
+            result = new ArrayList<>(importDescriptions.length);
 
             for (String importDescription : importDescriptions)
             {
-                Set<String> paths = new HashSet<String>(1);
-                Map<String, Object> parameters = new HashMap<String, Object>();
+                Set<String> paths = new HashSet<>(1);
+                Map<String, Object> parameters = new HashMap<>();
 
                 ImportDescription description = new ImportDescription(paths, parameters);
 
@@ -515,14 +515,14 @@ public abstract class AbstractArchiveStore implements ArchiveStore
 
     protected static List<RequireDescription> obtainBundleRequireBundle(Attributes headers) throws BundleException
     {
-        List<RequireDescription> result = new ArrayList<RequireDescription>();
+        List<RequireDescription> result = new ArrayList<>();
 
         if (headers.containsKey(Constants.REQUIRE_BUNDLE))
         {
             String[] descriptions = Util.split(headers.getValue(Constants.REQUIRE_BUNDLE), ",");
             for (String description : descriptions)
             {
-                Map<String, Object> parameters = new HashMap<String, Object>();
+                Map<String, Object> parameters = new HashMap<>();
                 RequireDescription requireDescription;
                 int index = description.indexOf(';');
 
@@ -591,7 +591,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore
 
     protected static Object parseValue(String expression) throws InvalidSyntaxException
     {
-        List<String> values = new ArrayList<String>();
+        List<String> values = new ArrayList<>();
         int pointer = 0;
 
         if ("*".equals(expression)) return new String[]{ "" };

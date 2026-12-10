@@ -426,7 +426,7 @@ public abstract class BaseStoreTest
         assertNotNull(archiveStore.getDynamicDescriptions());
         assertEquals(0, archiveStore.getDynamicDescriptions().size());
 
-        Map<String, Object> map = new HashMap<String, Object>();
+        Map<String, Object> map = new HashMap<>();
         map.put("bundle-version", new Version(1, 1, 0));
         map.put("bundle-symbolic-name", "org.papoose.test.bundles.test-bundle");
         map.put("version", new Version(0, 0, 0));

@@ -54,8 +54,8 @@ public final class Papoose
     private final static Properties DEFAULTS = new Properties();
 
     private static int FRAMEWORK_COUNTER = 0;
-    private final static Map<Integer, Reference<Papoose>> FRAMEWORKS_BY_ID = new Hashtable<Integer, Reference<Papoose>>();
-    private final static Map<String, Reference<Papoose>> FRAMEWORKS_BY_NAME = new Hashtable<String, Reference<Papoose>>();
+    private final static Map<Integer, Reference<Papoose>> FRAMEWORKS_BY_ID = new Hashtable<>();
+    private final static Map<String, Reference<Papoose>> FRAMEWORKS_BY_NAME = new Hashtable<>();
 
     private final Object lock = new Object();
     private volatile State state = new Installed();
@@ -75,7 +75,7 @@ public final class Papoose
     private volatile Parser parser = new Parser();
     private volatile TrustManager trustManager = new DefaultTrustManager();
     private volatile Resolver resolver = new DefaultResolver();
-    private final List<Object> bootServices = new ArrayList<Object>();
+    private final List<Object> bootServices = new ArrayList<>();
 
     static
     {
@@ -181,8 +181,8 @@ public final class Papoose
 
             if (FRAMEWORKS_BY_NAME.containsKey(this.frameworkName)) throw new IllegalArgumentException("Papoose instance with framework name " + this.frameworkName + " already registered");
 
-            FRAMEWORKS_BY_ID.put(this.frameworkId, new WeakReference<Papoose>(this));
-            FRAMEWORKS_BY_NAME.put(this.frameworkName, new WeakReference<Papoose>(this));
+            FRAMEWORKS_BY_ID.put(this.frameworkId, new WeakReference<>(this));
+            FRAMEWORKS_BY_NAME.put(this.frameworkName, new WeakReference<>(this));
         }
 
         this.bundleManager = new BundleManager(this, store);

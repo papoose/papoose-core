@@ -160,7 +160,7 @@ public final class AdminPermission extends BasicPermission
 
         this.actions = convertActions(actions);
 
-        final Dictionary<String, Object> dictionary = new Hashtable<String, Object>();
+        final Dictionary<String, Object> dictionary = new Hashtable<>();
         this.target = dictionary;
 
         final BundleController bundleController = (BundleController) bundle;

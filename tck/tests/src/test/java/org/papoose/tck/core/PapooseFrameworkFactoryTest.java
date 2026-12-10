@@ -33,7 +33,7 @@ public class PapooseFrameworkFactoryTest
     @Test
     public void test() throws Exception
     {
-        Map<String, String> configuration = new HashMap<String, String>();
+        Map<String, String> configuration = new HashMap<>();
         configuration.put(Constants.FRAMEWORK_STORAGE, "target/papoose");
 
         final FrameworkFactory factory = new PapooseFrameworkFactory();

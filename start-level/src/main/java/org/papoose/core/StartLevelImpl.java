@@ -30,7 +30,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
     private final static String CLASS_NAME = StartLevelImpl.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final Object lock = new Object();
-    private final Set<StartedState> started = new HashSet<StartedState>();
+    private final Set<StartedState> started = new HashSet<>();
     private volatile Papoose framework;
     private volatile StartManager savedStartManager;
     private volatile SerialExecutor serialExecutor;

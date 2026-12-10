@@ -25,8 +25,8 @@ import org.papoose.core.util.Util;
 public class BundleGeneration extends Generation
 {
     private BundleClassLoader classLoader;
-    private final List<FragmentGeneration> fragments = new ArrayList<FragmentGeneration>();
-    private final List<BundleGeneration> requiredBundles = new ArrayList<BundleGeneration>();
+    private final List<FragmentGeneration> fragments = new ArrayList<>();
+    private final List<BundleGeneration> requiredBundles = new ArrayList<>();
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
 
     public BundleGeneration(BundleController bundleController, ArchiveStore archiveStore)

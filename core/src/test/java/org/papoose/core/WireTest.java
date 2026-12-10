@@ -36,7 +36,7 @@ public class WireTest
     @Test
     public void testMatch() throws Exception
     {
-        Set<String> packages = new HashSet<String>();
+        Set<String> packages = new HashSet<>();
         packages.add("com.acme");
 
         ExportDescription description = new ExportDescription(packages, Collections.<String, Object>emptyMap());
@@ -103,7 +103,7 @@ public class WireTest
         Assert.assertFalse(test.validFor("com/acme/oops.Dynamite.class"));
         Assert.assertFalse(test.validFor("com/acme/Anvil.class"));
 
-        List<String[]> included = new ArrayList<String[]>();
+        List<String[]> included = new ArrayList<>();
         included.add(new String[]{ "", "nam", "" });
         included.add(new String[]{ "", "vi", "" });
         description.setInclude(included);
@@ -112,7 +112,7 @@ public class WireTest
         Assert.assertFalse(test.validFor("com/acme/oops/Dynamite.class"));
         Assert.assertTrue(test.validFor("com/acme/Anvil.class"));
 
-        List<String[]> excluded = new ArrayList<String[]>();
+        List<String[]> excluded = new ArrayList<>();
         excluded.add(new String[]{ "", "nam", "" });
         excluded.add(new String[]{ "", "vi", "" });
         description.setExclude(excluded);
@@ -126,7 +126,7 @@ public class WireTest
     @Before
     public void setUp()
     {
-        executorService = new ThreadPoolExecutor(5, 5, 60, TimeUnit.SECONDS, new PriorityBlockingQueue<Runnable>());
+        executorService = new ThreadPoolExecutor(5, 5, 60, TimeUnit.SECONDS, new PriorityBlockingQueue<>());
         mockFramework = new Papoose(new MockStore(), executorService, new Properties());
     }
 

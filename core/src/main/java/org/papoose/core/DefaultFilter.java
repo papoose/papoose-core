@@ -77,7 +77,7 @@ public class DefaultFilter implements Filter
     {
         Dictionary<String, Object> caseInsensitive = new Dictionary<String, Object>()
         {
-            final Map<String, Object> map = new TreeMap<String, Object>(String.CASE_INSENSITIVE_ORDER);
+            final Map<String, Object> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
             {
                 for (Enumeration enumeration = dictionary.keys(); enumeration.hasMoreElements();)

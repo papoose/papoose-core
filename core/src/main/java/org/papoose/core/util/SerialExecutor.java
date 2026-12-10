@@ -19,7 +19,7 @@ public class SerialExecutor implements Executor
 {
     private final static String CLASS_NAME = SerialExecutor.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
-    private final Queue<Runnable> tasks = new LinkedBlockingQueue<Runnable>();
+    private final Queue<Runnable> tasks = new LinkedBlockingQueue<>();
     private final Executor executor;
     private Runnable active;
 

@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public class ResetableLatch
 {
-    private final AtomicReference<CountDownLatch> reference = new AtomicReference<CountDownLatch>();
+    private final AtomicReference<CountDownLatch> reference = new AtomicReference<>();
 
     public void set()
     {

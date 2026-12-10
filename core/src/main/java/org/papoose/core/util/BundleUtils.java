@@ -46,19 +46,19 @@ public class BundleUtils
     {
         ArchiveStore currentStore = bundle.getArchiveStore();
 
-        Set<String> exportedPackages = new HashSet<String>();
+        Set<String> exportedPackages = new HashSet<>();
 
         for (ExportDescription desc : currentStore.getExportDescriptions())
         {
             exportedPackages.addAll(desc.getPackageNames());
         }
 
-        Set<ArchiveStore> archiveStores = new HashSet<ArchiveStore>();
+        Set<ArchiveStore> archiveStores = new HashSet<>();
 
         archiveStores.add(currentStore);
         for (FragmentGeneration fragment : bundle.getFragments()) archiveStores.add(fragment.getArchiveStore());
 
-        List<ResourceLocation> resourceLocations = new ArrayList<ResourceLocation>();
+        List<ResourceLocation> resourceLocations = new ArrayList<>();
 
         for (String element : currentStore.getBundleClassPath())
         {
@@ -90,8 +90,8 @@ public class BundleUtils
         /**
          * Empty for system bundle
          */
-        List<Wire> requiredBundles = new ArrayList<Wire>();
-        Set<Wire> wires = new HashSet<Wire>();
+        List<Wire> requiredBundles = new ArrayList<>();
+        Set<Wire> wires = new HashSet<>();
 
         BundleClassLoader classLoader = new BundleClassLoader(framework,
                                                               bundle,
@@ -193,7 +193,7 @@ public class BundleUtils
      */
     private static  SortedSet<NativeCodeDescription> resolveNativeCodeDependencies(Papoose framework, List<NativeCodeDescription> bundleNativeCodeList) throws BundleException
     {
-        SortedSet<NativeCodeDescription> set = new TreeSet<NativeCodeDescription>();
+        SortedSet<NativeCodeDescription> set = new TreeSet<>();
 
         if (!bundleNativeCodeList.isEmpty())
         {

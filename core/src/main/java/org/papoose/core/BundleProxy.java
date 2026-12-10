@@ -28,7 +28,7 @@ public class BundleProxy implements Bundle
     {
         assert bundle != null;
 
-        reference = new WeakReference<Bundle>(bundle);
+        reference = new WeakReference<>(bundle);
     }
 
     private Bundle getBundle()

@@ -67,7 +67,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
 
         this.framework = framework;
         this.bundleGeneration = bundleGeneration;
-        this.wires = new HashSet<Wire>(wires);
+        this.wires = new HashSet<>(wires);
         this.requiredBundles = requiredBundles;
         this.exportedPackages = exportedPackages;
         this.dynamicImports = Collections.unmodifiableList(dynamicImports);
@@ -198,7 +198,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
             if (wire.validFor(resourceName)) return wire.getBundleClassLoader().delegateHuntResources(resourceName, stopAtFirst);
         }
 
-        List<URL> urls = new ArrayList<URL>();
+        List<URL> urls = new ArrayList<>();
         for (ResourceLocation location : boundClassPath)
         {
             ResourceHandle resourceHandle = location.getResourceHandle(resourceName);

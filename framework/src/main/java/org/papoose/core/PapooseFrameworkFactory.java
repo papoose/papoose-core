@@ -98,7 +98,7 @@ public class PapooseFrameworkFactory implements FrameworkFactory
             threadPoolSize = 5;
         }
 
-        ExecutorService executorService = new ThreadPoolExecutor(1, threadPoolSize, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+        ExecutorService executorService = new ThreadPoolExecutor(1, threadPoolSize, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
         String frameworkName = properties.getProperty(PapooseConstants.PAPOOSE_FRAMEWORK_NAME);
 

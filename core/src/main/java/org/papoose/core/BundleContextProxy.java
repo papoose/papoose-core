@@ -34,7 +34,7 @@ class BundleContextProxy implements BundleContext
     {
         assert bundle != null;
 
-        this.reference = new WeakReference<BundleController>(bundle);
+        this.reference = new WeakReference<>(bundle);
     }
 
     public String getProperty(String key)

@@ -57,7 +57,7 @@ public class BundleController implements Bundle
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
     private final Papoose framework;
     private final BundleStore bundleStore;
-    private final Map<Integer, Generation> generations = new HashMap<Integer, Generation>();
+    private final Map<Integer, Generation> generations = new HashMap<>();
     private Executor serialExecutor;
     private volatile Set<BundleListener> bundleListeners;
     private volatile Set<SynchronousBundleListener> syncBundleListeners;
@@ -748,7 +748,7 @@ public class BundleController implements Bundle
             }
 
             Generation currentGeneration = getCurrentGeneration();
-            List<URL> entries = new ArrayList<URL>();
+            List<URL> entries = new ArrayList<>();
 
             Enumeration<URL> enumeration = currentGeneration.getArchiveStore().findEntries(path, filePattern, true, recurse);
 
@@ -883,13 +883,13 @@ public class BundleController implements Bundle
         {
             if (bundleListener instanceof SynchronousBundleListener)
             {
-                if (syncBundleListeners == null) syncBundleListeners = new CopyOnWriteArraySet<SynchronousBundleListener>();
+                if (syncBundleListeners == null) syncBundleListeners = new CopyOnWriteArraySet<>();
 
                 syncBundleListeners.add((SynchronousBundleListener) bundleListener);
             }
             else
             {
-                if (bundleListeners == null) bundleListeners = new CopyOnWriteArraySet<BundleListener>();
+                if (bundleListeners == null) bundleListeners = new CopyOnWriteArraySet<>();
 
                 bundleListeners.add(bundleListener);
             }
@@ -928,7 +928,7 @@ public class BundleController implements Bundle
 
         try
         {
-            if (frameworkListeners == null) frameworkListeners = new CopyOnWriteArraySet<FrameworkListener>();
+            if (frameworkListeners == null) frameworkListeners = new CopyOnWriteArraySet<>();
 
             frameworkListeners.add(frameworkListener);
         }
@@ -965,7 +965,7 @@ public class BundleController implements Bundle
         {
             if (serviceListener instanceof AllServiceListener)
             {
-                if (allServiceListeners == null) allServiceListeners = new CopyOnWriteArraySet<ServiceListenerWithFilter>();
+                if (allServiceListeners == null) allServiceListeners = new CopyOnWriteArraySet<>();
 
                 if (!allServiceListeners.add(new ServiceListenerWithFilter(serviceListener, filter)))
                 {
@@ -974,7 +974,7 @@ public class BundleController implements Bundle
             }
             else
             {
-                if (serviceListeners == null) serviceListeners = new CopyOnWriteArraySet<ServiceListenerWithFilter>();
+                if (serviceListeners == null) serviceListeners = new CopyOnWriteArraySet<>();
 
                 if (!serviceListeners.add(new ServiceListenerWithFilter(serviceListener, filter)))
                 {

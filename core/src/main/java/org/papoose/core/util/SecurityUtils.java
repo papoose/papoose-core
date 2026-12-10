@@ -201,7 +201,7 @@ public class SecurityUtils
         // if a bad sig is detected on an entry - later jdk's do say that they
         // will throw a security Exception. The below should cater for both
         // behaviors.
-        List<List<Certificate>> certificateChains = new ArrayList<List<Certificate>>();
+        List<List<Certificate>> certificateChains = new ArrayList<>();
 
         Enumeration<JarEntry> enumeration = archive.entries();
         JarEntry entry;
@@ -228,7 +228,7 @@ public class SecurityUtils
 
                     if (signers != null)
                     {
-                        List<Certificate> certificateList = new ArrayList<Certificate>();
+                        List<Certificate> certificateList = new ArrayList<>();
 
                         for (CodeSigner signer : signers)
                         {
@@ -284,7 +284,7 @@ public class SecurityUtils
             }
         }
 
-        List<Certificate> result = new ArrayList<Certificate>();
+        List<Certificate> result = new ArrayList<>();
 
         for (List<Certificate> chain : certificateChains)
         {
@@ -296,8 +296,8 @@ public class SecurityUtils
 
     private static List<List<Certificate>> getRootChains(Certificate[] certificates, TrustManager trustManager)
     {
-        List<List<Certificate>> chains = new ArrayList<List<Certificate>>();
-        List<Certificate> chain = new ArrayList<Certificate>();
+        List<List<Certificate>> chains = new ArrayList<>();
+        List<Certificate> chain = new ArrayList<>();
 
         boolean revoked = false;
 
@@ -331,7 +331,7 @@ public class SecurityUtils
 
                 revoked = false;
 
-                if (!chain.isEmpty()) chain = new ArrayList<Certificate>();
+                if (!chain.isEmpty()) chain = new ArrayList<>();
             }
         }
 

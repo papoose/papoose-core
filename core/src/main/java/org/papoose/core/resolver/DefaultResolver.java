@@ -45,8 +45,8 @@ public class DefaultResolver implements Resolver
     private final static String CLASS_NAME = DefaultResolver.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final Object lock = new Object();
-    private final Set<Generation> bundles = new HashSet<Generation>();
-    private final Map<String, List<BundleGeneration>> indexByPackage = new HashMap<String, List<BundleGeneration>>();
+    private final Set<Generation> bundles = new HashSet<>();
+    private final Map<String, List<BundleGeneration>> indexByPackage = new HashMap<>();
     private Papoose framework;
     private String[] bootDelegates;
 
@@ -141,7 +141,7 @@ public class DefaultResolver implements Resolver
                     for (String packageName : exportDescription.getPackageNames())
                     {
                         List<BundleGeneration> bundleList = indexByPackage.get(packageName);
-                        if (bundleList == null) indexByPackage.put(packageName, bundleList = new ArrayList<BundleGeneration>());
+                        if (bundleList == null) indexByPackage.put(packageName, bundleList = new ArrayList<>());
 
                         bundleList.add((BundleGeneration) generation);
                     }
@@ -270,18 +270,18 @@ public class DefaultResolver implements Resolver
 
     private static Set<Solution> extractSolutions(CheckPoint result)
     {
-        Set<Solution> solutions = new HashSet<Solution>();
+        Set<Solution> solutions = new HashSet<>();
 
         for (BoundHost candidateBundle : result.getResolved())
         {
-            Set<Wire> wires = new HashSet<Wire>();
+            Set<Wire> wires = new HashSet<>();
 
             for (CandidateWiring candidateWiring : candidateBundle.getCandidateWirings())
             {
                 wires.add(new Wire(candidateWiring.getPackageName(), candidateWiring.getExportDescription(), (BundleGeneration) candidateWiring.getCandidate().getGeneration()));
             }
 
-            List<Solution.RequiredBundleWrapper> requiredBundles = new ArrayList<Solution.RequiredBundleWrapper>();
+            List<Solution.RequiredBundleWrapper> requiredBundles = new ArrayList<>();
 
             for (RequiredBundleWrapper requiredBundle : candidateBundle.getCandidateRequiredBundles())
             {
@@ -297,7 +297,7 @@ public class DefaultResolver implements Resolver
                 }
             }
 
-            List<FragmentGeneration> fragments = new ArrayList<FragmentGeneration>(candidateBundle.getFragments().size());
+            List<FragmentGeneration> fragments = new ArrayList<>(candidateBundle.getFragments().size());
 
             for (FragmentGeneration boundFragment : candidateBundle.getFragments()) fragments.add(boundFragment);
 
@@ -675,7 +675,7 @@ public class DefaultResolver implements Resolver
         return checkPoint;
     }
 
-    static final Set<CandidateBundle> BUNDLES_SCANNED = new HashSet<CandidateBundle>();
+    static final Set<CandidateBundle> BUNDLES_SCANNED = new HashSet<>();
 
     /**
      * Collect the implied constraints for a particular export for a particular
@@ -704,7 +704,7 @@ public class DefaultResolver implements Resolver
     {
         assert Thread.holdsLock(lock);
 
-        Set<CandidateWiring> result = new HashSet<CandidateWiring>();
+        Set<CandidateWiring> result = new HashSet<>();
 
         if (candidate instanceof CandidateBundle) return result;
 
@@ -737,7 +737,7 @@ public class DefaultResolver implements Resolver
 
     private static boolean isConsistent(Set<CandidateBundle> used, Set<CandidateWiring> impliedCandidateWirings)
     {
-        Map<String, CandidateWiring> implied = new HashMap<String, CandidateWiring>(impliedCandidateWirings.size());
+        Map<String, CandidateWiring> implied = new HashMap<>(impliedCandidateWirings.size());
 
         for (CandidateWiring wire : impliedCandidateWirings) implied.put(wire.getPackageName(), wire);
 
@@ -786,7 +786,7 @@ public class DefaultResolver implements Resolver
                     if (!range.includes(candidateExport.getCandidate().getGeneration().getVersion())) return false;
                 }
 
-                Set<String> importKeys = new HashSet<String>(importParameters.keySet());
+                Set<String> importKeys = new HashSet<>(importParameters.keySet());
                 importKeys.removeAll(Arrays.asList(Constants.VERSION_ATTRIBUTE, Constants.PACKAGE_SPECIFICATION_VERSION, Constants.BUNDLE_SYMBOLICNAME_ATTRIBUTE, Constants.BUNDLE_VERSION_ATTRIBUTE, Constants.MANDATORY_DIRECTIVE));
                 importKeys.removeAll(exportDescription.getMandatory());
 

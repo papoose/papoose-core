@@ -57,9 +57,9 @@ public class BundleManager
     private final static String CLASS_NAME = BundleManager.class.getName();
     private final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final ReadWriteLock readWriteLock = new ReentrantReadWriteLock();
-    private final Map<String, BundleController> locations = new HashMap<String, BundleController>();
-    private final Map<NameVersionKey, Generation> nameVersions = new HashMap<NameVersionKey, Generation>();
-    private final Map<Long, BundleController> installedBundles = Collections.synchronizedMap(new HashMap<Long, BundleController>());  // todo: handy but not sure it's consistently maintained
+    private final Map<String, BundleController> locations = new HashMap<>();
+    private final Map<NameVersionKey, Generation> nameVersions = new HashMap<>();
+    private final Map<Long, BundleController> installedBundles = Collections.synchronizedMap(new HashMap<>());  // todo: handy but not sure it's consistently maintained
     private final Papoose framework;
     private final Store store;
     private volatile ProtectionDomainFactory protectionDomainFactory;
@@ -444,13 +444,13 @@ public class BundleManager
             wire.getExportDescription().incrementReferenceCount();
         }
 
-        Set<String> exportedPackages = new HashSet<String>();
+        Set<String> exportedPackages = new HashSet<>();
         for (ExportDescription desc : currentStore.getExportDescriptions())
         {
             exportedPackages.addAll(desc.getPackageNames());
         }
 
-        List<Wire> requiredBundles = new ArrayList<Wire>();
+        List<Wire> requiredBundles = new ArrayList<>();
         for (Solution.RequiredBundleWrapper wrapper : solution.getRequiredBundles())
         {
             Wire wire = wrapper.getWire();
@@ -464,12 +464,12 @@ public class BundleManager
             }
         }
 
-        Set<ArchiveStore> archiveStores = new HashSet<ArchiveStore>();
+        Set<ArchiveStore> archiveStores = new HashSet<>();
 
         archiveStores.add(currentStore);
         for (FragmentGeneration fragment : solution.getFragments()) archiveStores.add(fragment.getArchiveStore());
 
-        List<ResourceLocation> resourceLocations = new ArrayList<ResourceLocation>();
+        List<ResourceLocation> resourceLocations = new ArrayList<>();
 
         for (String element : currentStore.getBundleClassPath())
         {
@@ -841,7 +841,7 @@ public class BundleManager
                 }
             }
 
-            Set<Generation> unused = new HashSet<Generation>(bundleController.getGenerations().values());
+            Set<Generation> unused = new HashSet<>(bundleController.getGenerations().values());
             boolean remove = true;
             for (Generation generation : bundleController.getGenerations().values())
             {
@@ -884,7 +884,7 @@ public class BundleManager
                 }
 
                 // todo: not sure this is correct
-                Set<NameVersionKey> keys = new HashSet<NameVersionKey>();
+                Set<NameVersionKey> keys = new HashSet<>();
                 for (Generation generation : bundleController.getGenerations().values())
                 {
                     for (Map.Entry<NameVersionKey, Generation> entry : nameVersions.entrySet())

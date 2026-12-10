@@ -224,7 +224,7 @@ public final class Util
 
         if ("*".equals(name)) return new String[]{ "" };
 
-        List<String> values = new ArrayList<String>();
+        List<String> values = new ArrayList<>();
         StringBuilder builder = new StringBuilder();
         int pointer = 0;
         char c;
@@ -298,7 +298,7 @@ public final class Util
         assert string != null;
         assert pattern != null;
 
-        List<String> list = new ArrayList<String>(1);
+        List<String> list = new ArrayList<>(1);
         StringBuilder builder = new StringBuilder();
         boolean inQuotes = false;
 
@@ -349,7 +349,7 @@ public final class Util
 
     public static void parseParameters(String string, Object pojo, Map<String, Object> parameters, boolean preventDuplicates) throws BundleException
     {
-        parseParameters(string, pojo, parameters, preventDuplicates, new HashSet<String>(0));
+        parseParameters(string, pojo, parameters, preventDuplicates, new HashSet<>(0));
     }
 
     public static void parseParameters(String string, Object pojo, Map<String, Object> parameters, boolean preventDuplicates, Set<String> paths) throws BundleException
@@ -358,8 +358,8 @@ public final class Util
         assert pojo != null;
         assert parameters != null;
 
-        Set<String> parameterKeys = new HashSet<String>();
-        Set<String> argumentKeys = new HashSet<String>();
+        Set<String> parameterKeys = new HashSet<>();
+        Set<String> argumentKeys = new HashSet<>();
         State state = new State(string);
 
         while (true)
@@ -447,7 +447,7 @@ public final class Util
                     else if ("uses".equals(token))
                     {
                         String[] packageNames = ((String) argument).split(",");
-                        Set<String> set = new HashSet<String>(packageNames.length);
+                        Set<String> set = new HashSet<>(packageNames.length);
 
                         for (String packageName : packageNames)
                         {
@@ -460,7 +460,7 @@ public final class Util
                     else if ("mandatory".equals(token))
                     {
                         String[] attributes = ((String) argument).split(",");
-                        List<String> list = new ArrayList<String>(attributes.length);
+                        List<String> list = new ArrayList<>(attributes.length);
 
                         list.addAll(Arrays.asList(attributes));
 
@@ -469,7 +469,7 @@ public final class Util
                     else if ("include".equals(token))
                     {
                         String[] names = ((String) argument).split(",");
-                        List<String[]> list = new ArrayList<String[]>(names.length);
+                        List<String[]> list = new ArrayList<>(names.length);
 
                         for (String name : names)
                         {
@@ -481,7 +481,7 @@ public final class Util
                     else if ("exclude".equals(token))
                     {
                         String[] names = ((String) argument).split(",");
-                        List<String[]> list = new ArrayList<String[]>(names.length);
+                        List<String[]> list = new ArrayList<>(names.length);
 
                         for (String name : names)
                         {
@@ -518,7 +518,7 @@ public final class Util
         assert string != null;
         assert pojo != null;
 
-        Set<String> argumentKeys = new HashSet<String>();
+        Set<String> argumentKeys = new HashSet<>();
         State state = new State(string);
 
         while (true)
@@ -556,7 +556,7 @@ public final class Util
                     if ("include".equals(token))
                     {
                         String[] packageNames = ((String) argument).split(",");
-                        Set<String> set = new HashSet<String>(packageNames.length);
+                        Set<String> set = new HashSet<>(packageNames.length);
 
                         for (String packageName : packageNames)
                         {
@@ -569,7 +569,7 @@ public final class Util
                     else if ("exclude".equals(token))
                     {
                         String[] packageNames = ((String) argument).split(",");
-                        Set<String> set = new HashSet<String>(packageNames.length);
+                        Set<String> set = new HashSet<>(packageNames.length);
 
                         for (String packageName : packageNames)
                         {
@@ -836,7 +836,7 @@ public final class Util
 
     public static <T> Iterable<List<T>> combinations(final List<T> set)
     {
-        final List<T> list = new ArrayList<T>(set);
+        final List<T> list = new ArrayList<>(set);
         return new Iterable<List<T>>()
         {
             public Iterator<List<T>> iterator()
@@ -916,7 +916,7 @@ public final class Util
                     numLeft = numLeft.subtract(BigInteger.ONE);
                 }
 
-                List<T> result = new ArrayList<T>(indexes.length);
+                List<T> result = new ArrayList<>(indexes.length);
 
                 for (int index : indexes) result.add(list.get(index));
 

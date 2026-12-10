@@ -25,7 +25,7 @@ public class I18nUtils
      */
     public static List<Locale> generateLocaleList(Locale locale)
     {
-        List<Locale> result = new Vector<Locale>(3);
+        List<Locale> result = new Vector<>(3);
         String language = locale.getLanguage();
         int languageLength = language.length();
         String country = locale.getCountry();

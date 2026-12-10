@@ -137,7 +137,7 @@ public class FileStore implements Store
         LOGGER.entering(CLASS_NAME, "loadBundleStores");
 
         File bundlesRoot = new File(root, BUNDLES_DIR);
-        List<BundleStore> result = new ArrayList<BundleStore>();
+        List<BundleStore> result = new ArrayList<>();
 
         for (String bundleId : bundlesRoot.list())
         {
@@ -262,7 +262,7 @@ public class FileStore implements Store
 
         File archivesRoot = FileUtils.buildPath(root, BUNDLES_DIR, bundleId, GENERATIONS_DIR);
 
-        SortedSet<Integer> generations = new TreeSet<Integer>();
+        SortedSet<Integer> generations = new TreeSet<>();
 
         String[] list = archivesRoot.list();
 

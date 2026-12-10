@@ -34,7 +34,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
 
         this.properties = properties;
         this.serviceId = (Long) properties.get(Constants.SERVICE_ID);
-        this.serviceRegistry = new WeakReference<ServiceRegistry>(serviceRegistry);
+        this.serviceRegistry = new WeakReference<>(serviceRegistry);
     }
 
     /**
@@ -60,7 +60,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
         {
             pinnedRegistry.validate(serviceId);
 
-            Dictionary<String, Object> old = new Hashtable<String, Object>();
+            Dictionary<String, Object> old = new Hashtable<>();
 
             Enumeration<String> enumeration = this.properties.keys();
             while (enumeration.hasMoreElements())
@@ -131,7 +131,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
          */
         public String[] getPropertyKeys()
         {
-            List<String> keys = new ArrayList<String>();
+            List<String> keys = new ArrayList<>();
             Enumeration<String> enumeration = properties.keys();
 
             while (enumeration.hasMoreElements()) keys.add(enumeration.nextElement());

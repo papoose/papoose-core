@@ -89,8 +89,8 @@ public class PackageAdminImpl implements PackageAdmin
     {
         LOGGER.entering(CLASS_NAME, "getExportedPackages", bundle);
 
-        Set<BundleController> collectedBundles = new HashSet<BundleController>();
-        Set<ExportedPackageImpl> collectedExports = new HashSet<ExportedPackageImpl>();
+        Set<BundleController> collectedBundles = new HashSet<>();
+        Set<ExportedPackageImpl> collectedExports = new HashSet<>();
 
         try
         {
@@ -142,7 +142,7 @@ public class PackageAdminImpl implements PackageAdmin
                                 Version version = (Version) export.getParameters().get(Constants.VERSION_ATTRIBUTE);
                                 for (String packageName : export.getPackageNames())
                                 {
-                                    Set<BundleController> importers = new HashSet<BundleController>();
+                                    Set<BundleController> importers = new HashSet<>();
 
                                     if (LOGGER.isLoggable(Level.FINEST)) LOGGER.finest("Searching package " + packageName);
 
@@ -205,7 +205,7 @@ public class PackageAdminImpl implements PackageAdmin
     {
         LOGGER.entering(CLASS_NAME, "getExportedPackages", targetPackageName);
 
-        Set<ExportedPackageImpl> collectedExports = new HashSet<ExportedPackageImpl>();
+        Set<ExportedPackageImpl> collectedExports = new HashSet<>();
 
         try
         {
@@ -233,7 +233,7 @@ public class PackageAdminImpl implements PackageAdmin
                                 {
                                     if (targetPackageName.equals(packageName))
                                     {
-                                        Set<BundleController> importers = new HashSet<BundleController>();
+                                        Set<BundleController> importers = new HashSet<>();
                                         for (Wire wire : classLoader.getWires())
                                         {
                                             if (packageName.equals(wire.getPackageName()))
@@ -306,7 +306,7 @@ public class PackageAdminImpl implements PackageAdmin
                                 {
                                     if (targetPackageName.equals(packageName))
                                     {
-                                        Set<BundleController> importers = new HashSet<BundleController>();
+                                        Set<BundleController> importers = new HashSet<>();
                                         for (Wire wire : classLoader.getWires())
                                         {
                                             if (packageName.equals(wire.getPackageName()))
@@ -369,7 +369,7 @@ public class PackageAdminImpl implements PackageAdmin
         if (sm != null) sm.checkPermission(new AdminPermission(framework.getBundleManager().getBundle(0), AdminPermission.RESOLVE));
 
         BundleManager manager = framework.getBundleManager();
-        Set<BundleController> bundleControllers = new HashSet<BundleController>();
+        Set<BundleController> bundleControllers = new HashSet<>();
         boolean result = true;
 
         if (bundles == null) bundles = manager.getBundles();
@@ -431,7 +431,7 @@ public class PackageAdminImpl implements PackageAdmin
 
         Bundle[] bundles = framework.getBundleManager().getBundles();
 
-        Map<BundleGeneration, Set<BundleGeneration>> requiring = new HashMap<BundleGeneration, Set<BundleGeneration>>();
+        Map<BundleGeneration, Set<BundleGeneration>> requiring = new HashMap<>();
 
         for (Bundle bundle : bundles)
         {
@@ -450,7 +450,7 @@ public class PackageAdminImpl implements PackageAdmin
                         if (symbolicName == null || requiredGeneration.getSymbolicName().equals(symbolicName))
                         {
                             Set<BundleGeneration> set = requiring.get(requiredGeneration);
-                            if (set == null) requiring.put(requiredGeneration, set = new HashSet<BundleGeneration>());
+                            if (set == null) requiring.put(requiredGeneration, set = new HashSet<>());
                             set.add(requiringGeneration);
                         }
                     }
@@ -458,11 +458,11 @@ public class PackageAdminImpl implements PackageAdmin
             }
         }
 
-        List<RequiredBundle> list = new ArrayList<RequiredBundle>();
+        List<RequiredBundle> list = new ArrayList<>();
         for (BundleGeneration requiredGeneration : requiring.keySet())
         {
             Set<BundleGeneration> set = requiring.get(requiredGeneration);
-            Set<BundleController> bundleControllers = new HashSet<BundleController>();
+            Set<BundleController> bundleControllers = new HashSet<>();
 
             for (BundleGeneration bundleGeneration : set) bundleControllers.add(bundleGeneration.getBundleController());
 
@@ -509,7 +509,7 @@ public class PackageAdminImpl implements PackageAdmin
 
         Bundle[] bundles = framework.getBundleManager().getBundles();
 
-        SortedSet<Generation> sortedSet = new TreeSet<Generation>(new Comparator<Generation>()
+        SortedSet<Generation> sortedSet = new TreeSet<>(new Comparator<Generation>()
         {
             public int compare(Generation o1, Generation o2)
             {
@@ -531,7 +531,7 @@ public class PackageAdminImpl implements PackageAdmin
             }
         }
 
-        List<Bundle> list = new ArrayList<Bundle>();
+        List<Bundle> list = new ArrayList<>();
         for (Generation generation : sortedSet)
         {
             BundleController bundleController = generation.getBundleController();
@@ -564,7 +564,7 @@ public class PackageAdminImpl implements PackageAdmin
                     List<FragmentGeneration> fragmentList = ((BundleGeneration) generation).getFragments();
                     if (fragmentList != null && fragmentList.size() > 0)
                     {
-                        Set<BundleController> fragmentBundles = new HashSet<BundleController>();
+                        Set<BundleController> fragmentBundles = new HashSet<>();
                         for (FragmentGeneration fragment : fragmentList)
                         {
                             fragmentBundles.add(fragment.getBundleController());
@@ -602,7 +602,7 @@ public class PackageAdminImpl implements PackageAdmin
             BundleController fragmentBundle = (BundleController) bundle;
             if (fragmentBundle.getFramework() == framework)
             {
-                Set<BundleController> hosts = new HashSet<BundleController>();
+                Set<BundleController> hosts = new HashSet<>();
 
                 for (Generation generation : fragmentBundle.getGenerations().values())
                 {

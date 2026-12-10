@@ -34,7 +34,7 @@ public class ParserTest
         {
         }
 
-        Dictionary<String, Object> dictionary = new Hashtable<String, Object>();
+        Dictionary<String, Object> dictionary = new Hashtable<>();
         dictionary.put("c and f", new String[]{ "a", "b", "c" });
         Expr filter = parser.parse("   ( c and f    =c) ");
 
@@ -117,7 +117,7 @@ public class ParserTest
 
         dictionary = new Dictionary<String, Object>()
         {
-            final Map<String, Object> map = new TreeMap<String, Object>(String.CASE_INSENSITIVE_ORDER);
+            final Map<String, Object> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
             public int size()
             {
@@ -197,7 +197,7 @@ public class ParserTest
         {
             dictionary = new Dictionary<String, Object>()
             {
-                final Map<String, Object> map = new TreeMap<String, Object>(String.CASE_INSENSITIVE_ORDER);
+                final Map<String, Object> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
                 public int size()
                 {

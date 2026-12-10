@@ -18,7 +18,7 @@ public class GreaterTest
     @Test
     public void test()
     {
-        Dictionary<String, Object> dictionary = new Hashtable<String, Object>();
+        Dictionary<String, Object> dictionary = new Hashtable<>();
         Greater test = new Greater("foo", "45");
 
         dictionary.put("foo", 44L);

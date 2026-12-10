@@ -31,7 +31,7 @@ public abstract class BaseTest
     {
         root = "target/papoose_" + new Random().nextInt();
 
-        Map<String, String> configuration = new HashMap<String, String>();
+        Map<String, String> configuration = new HashMap<>();
         configuration.put(Constants.FRAMEWORK_STORAGE, root);
 
         FrameworkFactory factory = new PapooseFrameworkFactory();

@@ -165,7 +165,7 @@ public class Main
             }
         }
 
-        List<Bundle> start = new ArrayList<Bundle>();
+        List<Bundle> start = new ArrayList<>();
         for (String key : configuration.stringPropertyNames())
         {
             if (key.startsWith("papoose.auto.install") || key.startsWith("papoose.auto.start"))

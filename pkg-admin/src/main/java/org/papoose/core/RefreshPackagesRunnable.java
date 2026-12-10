@@ -56,7 +56,7 @@ public class RefreshPackagesRunnable implements Runnable
 
         try
         {
-            Set<Bundle> old = new HashSet<Bundle>();
+            Set<Bundle> old = new HashSet<>();
             for (Bundle bundle : bundles)
             {
             }

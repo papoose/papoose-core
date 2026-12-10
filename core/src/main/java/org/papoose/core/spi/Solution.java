@@ -33,9 +33,9 @@ public class Solution
         if (requiredBundles == null) throw new IllegalArgumentException("Required bundles cannot be null");
 
         this.bundle = bundle;
-        this.fragments = Collections.unmodifiableList(new ArrayList<FragmentGeneration>(fragments));
-        this.wires = Collections.unmodifiableSet(new HashSet<Wire>(wires));
-        this.requiredBundles = Collections.unmodifiableList(new ArrayList<RequiredBundleWrapper>(requiredBundles));
+        this.fragments = Collections.unmodifiableList(new ArrayList<>(fragments));
+        this.wires = Collections.unmodifiableSet(new HashSet<>(wires));
+        this.requiredBundles = Collections.unmodifiableList(new ArrayList<>(requiredBundles));
     }
 
     public BundleGeneration getBundle()

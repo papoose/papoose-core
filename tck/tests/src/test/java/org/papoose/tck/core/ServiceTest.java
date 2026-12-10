@@ -42,7 +42,7 @@ public class ServiceTest extends BaseTest
     {
         BundleContext context = framework.getBundleContext();
 
-        final AtomicReference<String> storedMessage = new AtomicReference<String>();
+        final AtomicReference<String> storedMessage = new AtomicReference<>();
         ServiceRegistration registration = context.registerService(Service.class.getName(), new Service()
         {
             public void hello(String message)
@@ -155,7 +155,7 @@ public class ServiceTest extends BaseTest
 
         Properties properties = new Properties();
         properties.put("TEST", "PASS");
-        final AtomicReference<String> storedMessage = new AtomicReference<String>();
+        final AtomicReference<String> storedMessage = new AtomicReference<>();
         ServiceRegistration registration = context.registerService(Service.class.getName(), new Service()
         {
             public void hello(String message)
@@ -199,7 +199,7 @@ public class ServiceTest extends BaseTest
     {
         BundleContext context = framework.getBundleContext();
 
-        final AtomicReference<String> storedMessage1 = new AtomicReference<String>();
+        final AtomicReference<String> storedMessage1 = new AtomicReference<>();
         ServiceRegistration registration1 = context.registerService(Service.class.getName(), new Service()
         {
             public void hello(String message)
@@ -210,7 +210,7 @@ public class ServiceTest extends BaseTest
 
         assertNotNull(registration1);
 
-        final AtomicReference<String> storedMessage2 = new AtomicReference<String>();
+        final AtomicReference<String> storedMessage2 = new AtomicReference<>();
         ServiceRegistration registration2 = context.registerService(Service.class.getName(), new Service()
         {
             public void hello(String message)
@@ -262,7 +262,7 @@ public class ServiceTest extends BaseTest
 
         Properties properties = new Properties();
         properties.put(Constants.SERVICE_RANKING, 1);
-        final AtomicReference<String> storedMessage1 = new AtomicReference<String>();
+        final AtomicReference<String> storedMessage1 = new AtomicReference<>();
         ServiceRegistration registration1 = context.registerService(Service.class.getName(), new Service()
         {
             public void hello(String message)
@@ -274,7 +274,7 @@ public class ServiceTest extends BaseTest
         assertNotNull(registration1);
 
         properties.put(Constants.SERVICE_RANKING, 2);
-        final AtomicReference<String> storedMessage2 = new AtomicReference<String>();
+        final AtomicReference<String> storedMessage2 = new AtomicReference<>();
         ServiceRegistration registration2 = context.registerService(Service.class.getName(), new Service()
         {
             public void hello(String message)
@@ -604,8 +604,8 @@ public class ServiceTest extends BaseTest
     {
         BundleContext context = framework.getBundleContext();
 
-        final AtomicReference<ServiceEvent> storedEvent = new AtomicReference<ServiceEvent>();
-        final AtomicReference<String> storedTest = new AtomicReference<String>();
+        final AtomicReference<ServiceEvent> storedEvent = new AtomicReference<>();
+        final AtomicReference<String> storedTest = new AtomicReference<>();
         context.addServiceListener(new ServiceListener()
         {
             public void serviceChanged(ServiceEvent event)
@@ -617,7 +617,7 @@ public class ServiceTest extends BaseTest
 
         Properties properties = new Properties();
         properties.put("TEST", "PASS");
-        final AtomicReference<String> storedMessage = new AtomicReference<String>();
+        final AtomicReference<String> storedMessage = new AtomicReference<>();
         ServiceRegistration registration = context.registerService(Service.class.getName(), new Service()
         {
             public void hello(String message)
@@ -646,8 +646,8 @@ public class ServiceTest extends BaseTest
     {
         BundleContext context = framework.getBundleContext();
 
-        final AtomicReference<ServiceEvent> storedEvent = new AtomicReference<ServiceEvent>();
-        final AtomicReference<String> storedTest = new AtomicReference<String>();
+        final AtomicReference<ServiceEvent> storedEvent = new AtomicReference<>();
+        final AtomicReference<String> storedTest = new AtomicReference<>();
         context.addServiceListener(new ServiceListener()
         {
             public void serviceChanged(ServiceEvent event)
@@ -657,7 +657,7 @@ public class ServiceTest extends BaseTest
             }
         }, "( Te St=*)");
 
-        final AtomicReference<Boolean> noEvent = new AtomicReference<Boolean>(true);
+        final AtomicReference<Boolean> noEvent = new AtomicReference<>(true);
         context.addServiceListener(new ServiceListener()
         {
             public void serviceChanged(ServiceEvent event)
@@ -668,7 +668,7 @@ public class ServiceTest extends BaseTest
 
         Properties properties = new Properties();
         properties.put("TE ST", "PASS");
-        final AtomicReference<String> storedMessage = new AtomicReference<String>();
+        final AtomicReference<String> storedMessage = new AtomicReference<>();
         ServiceRegistration registration = context.registerService(Service.class.getName(), new Service()
         {
             public void hello(String message)

@@ -163,7 +163,7 @@ public class VersionRangeTest
         Assert.assertFalse(VersionRange.parseVersionRange("[1.0.0, 2.0.0]").equals(VersionRange.parseVersionRange("[1.0.0.yikes, 2.0.0]")));
         Assert.assertFalse(VersionRange.parseVersionRange("[1.0.0, 2.0.0]").equals(VersionRange.parseVersionRange("[1.0.0, 2.0.0.yikes]")));
 
-        Map<VersionRange, String> map = new HashMap<VersionRange, String>();
+        Map<VersionRange, String> map = new HashMap<>();
 
         map.put(VersionRange.parseVersionRange("1.0.0"), "Hello");
 

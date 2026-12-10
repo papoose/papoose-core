@@ -23,9 +23,9 @@ class BundlePermissionCollection extends PermissionCollection
 {
     private final static String CLASS_NAME = BundlePermissionCollection.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
-    private final static Map<String, PermissionInfo> PERMISSION_INFO = new HashMap<String, PermissionInfo>();
-    private final static Set<PermissionInfo> DEFAULT_PERMISSION_INFO = new HashSet<PermissionInfo>();
-    private final static Map<String, Permissions> PERMISSIONS = new HashMap<String, Permissions>();
+    private final static Map<String, PermissionInfo> PERMISSION_INFO = new HashMap<>();
+    private final static Set<PermissionInfo> DEFAULT_PERMISSION_INFO = new HashSet<>();
+    private final static Map<String, Permissions> PERMISSIONS = new HashMap<>();
     private final static Permissions DEFAULT_PERMISSIONS = new Permissions();
     private final Permissions permissions = new Permissions();
     private final String location;

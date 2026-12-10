@@ -33,7 +33,7 @@ public class PapooseFrameworkFactoryTest
     @Test
     public void test() throws Exception
     {
-        Map<String, String> configuration = new HashMap<String, String>();
+        Map<String, String> configuration = new HashMap<>();
         configuration.put(Constants.FRAMEWORK_STORAGE, "target/papoose");
 
         FrameworkFactory factory = new PapooseFrameworkFactory();
@@ -52,7 +52,7 @@ public class PapooseFrameworkFactoryTest
         assertEquals(Bundle.STARTING, framework.getState());
         assertEquals(Bundle.STARTING, systemBundle.getState());
 
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
         try
         {

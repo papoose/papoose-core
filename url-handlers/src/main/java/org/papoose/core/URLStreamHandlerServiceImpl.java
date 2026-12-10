@@ -34,8 +34,8 @@ public class URLStreamHandlerServiceImpl
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final static URLStreamHandlerService URL_STREAM_HANDLER_NOT_FOUND = new URLStreamHandlerNotFound();
     private final static ContentHandler CONTENT_HANDLER_NOT_FOUND = new ContentHandlerNotFound();
-    private final static Map<String, Set<UrlStreamHandlerHolder>> urlHandlers = new Hashtable<String, Set<UrlStreamHandlerHolder>>();
-    private final static Map<String, Set<ContentHandlerHolder>> contentHandlers = new Hashtable<String, Set<ContentHandlerHolder>>();
+    private final static Map<String, Set<UrlStreamHandlerHolder>> urlHandlers = new Hashtable<>();
+    private final static Map<String, Set<ContentHandlerHolder>> contentHandlers = new Hashtable<>();
     private Papoose framework;
 
     public void start(Papoose framework)
@@ -182,7 +182,7 @@ public class URLStreamHandlerServiceImpl
             Set<UrlStreamHandlerHolder> handlerSet = urlHandlers.get(protocol);
             if (handlerSet == null)
             {
-                urlHandlers.put(protocol, handlerSet = Collections.synchronizedSet(new TreeSet<UrlStreamHandlerHolder>()));
+                urlHandlers.put(protocol, handlerSet = Collections.synchronizedSet(new TreeSet<>()));
                 handlerSet.add(new UrlStreamHandlerHolder(URL_STREAM_HANDLER_NOT_FOUND));
             }
 
@@ -214,7 +214,7 @@ public class URLStreamHandlerServiceImpl
             Set<ContentHandlerHolder> handlerSet = contentHandlers.get(mimetype);
             if (handlerSet == null)
             {
-                contentHandlers.put(mimetype, handlerSet = Collections.synchronizedSet(new TreeSet<ContentHandlerHolder>()));
+                contentHandlers.put(mimetype, handlerSet = Collections.synchronizedSet(new TreeSet<>()));
                 handlerSet.add(new ContentHandlerHolder(CONTENT_HANDLER_NOT_FOUND));
             }
 

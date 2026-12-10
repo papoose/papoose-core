@@ -17,7 +17,7 @@ import java.io.IOException;
 public class MockURLStreamHandlerFactory implements URLStreamHandlerFactory
 {
     private final static String PREFIX = "sun.net.www.protocol";
-    private final static Set<MockURLStreamHandlerProvider> providers = new HashSet<MockURLStreamHandlerProvider>();
+    private final static Set<MockURLStreamHandlerProvider> providers = new HashSet<>();
 
     public static void addProvider(MockURLStreamHandlerProvider archiveStore)
     {

@@ -47,7 +47,7 @@ public class FutureFrameworkEventTest
 
         Assert.assertFalse(futureFrameworkEvent.isDone());
 
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
         try
         {
@@ -85,7 +85,7 @@ public class FutureFrameworkEventTest
 
         Assert.assertFalse(futureFrameworkEvent.isDone());
 
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
         try
         {
@@ -123,7 +123,7 @@ public class FutureFrameworkEventTest
 
         Assert.assertFalse(futureFrameworkEvent.isDone());
 
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
         try
         {

@@ -39,14 +39,14 @@ public class AttributeUtils
 
             public Enumeration<String> keys()
             {
-                Set<String> set = new HashSet<String>();
+                Set<String> set = new HashSet<>();
                 for (Object key : attributes.keySet()) set.add(key.toString());
                 return Collections.enumeration(set);
             }
 
             public Enumeration<String> elements()
             {
-                List<String> values = new ArrayList<String>(attributes.size());
+                List<String> values = new ArrayList<>(attributes.size());
                 for (Object value : attributes.values()) values.add(value.toString());
                 return Collections.enumeration(values);
             }
@@ -69,7 +69,7 @@ public class AttributeUtils
 
             public Enumeration<String> keys()
             {
-                Set<String> set = new HashSet<String>();
+                Set<String> set = new HashSet<>();
                 for (Object key : attributes.keySet()) set.add(key.toString());
                 return Collections.enumeration(set);
             }
@@ -108,12 +108,12 @@ public class AttributeUtils
     public static List<ExportDescription> parseBundleExportList(String value, String bundleSymbolicName, Version bundleVersion) throws BundleException
     {
         String[] exportDescriptions = Util.split(value, ",");
-        List<ExportDescription> result = new ArrayList<ExportDescription>(exportDescriptions.length);
+        List<ExportDescription> result = new ArrayList<>(exportDescriptions.length);
 
         for (String exportDescription : exportDescriptions)
         {
-            Set<String> paths = new HashSet<String>(1);
-            Map<String, Object> parameters = new HashMap<String, Object>();
+            Set<String> paths = new HashSet<>(1);
+            Map<String, Object> parameters = new HashMap<>();
             ExportDescription description = new ExportDescription(paths, parameters);
 
             Util.parseParameters(exportDescription, description, parameters, true, paths);

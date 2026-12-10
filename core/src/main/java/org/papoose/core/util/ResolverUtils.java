@@ -45,7 +45,7 @@ public class ResolverUtils
      */
     public static Set<Candidate> collectCanonicalSet(Set<Generation> bundles)
     {
-        Set<Candidate> result = new HashSet<Candidate>();
+        Set<Candidate> result = new HashSet<>();
 
         for (Generation generation : bundles)
         {
@@ -73,7 +73,7 @@ public class ResolverUtils
 
     public static List<FragmentGeneration> collectAvailableFragments(BundleGeneration host, Set<Candidate> canonicalSet)
     {
-        List<FragmentGeneration> result = new ArrayList<FragmentGeneration>();
+        List<FragmentGeneration> result = new ArrayList<>();
 
         String hostSymbolName = host.getSymbolicName();
         Version hostVersion = host.getVersion();
@@ -111,7 +111,7 @@ public class ResolverUtils
 
     public static List<CandidateBundle> collectEligibleBundlesFromUsed(RequireDescription requireDescription, CheckPoint checkPoint)
     {
-        List<CandidateBundle> result = new ArrayList<CandidateBundle>();
+        List<CandidateBundle> result = new ArrayList<>();
         Map<String, Object> prameters = requireDescription.getParameters();
 
         for (CandidateBundle candidate : checkPoint.getUsed())
@@ -171,7 +171,7 @@ public class ResolverUtils
 
     public static List<Candidate> collectEligibleBundlesFromUnused(RequireDescription requireDescription, CheckPoint checkPoint)
     {
-        List<Candidate> result = new ArrayList<Candidate>();
+        List<Candidate> result = new ArrayList<>();
         Map<String, Object> prameters = requireDescription.getParameters();
 
         for (Candidate candidate : checkPoint.getUnused())
@@ -233,7 +233,7 @@ public class ResolverUtils
     {
         BoundHost resolving = checkPoint.getResolving();
         String importPackage = targetImport.getPackageName();
-        List<ExportDescriptionWrapper> results = new ArrayList<ExportDescriptionWrapper>();
+        List<ExportDescriptionWrapper> results = new ArrayList<>();
 
         for (CandidateBundle candidateBundle : checkPoint.getUsed())
         {
@@ -258,7 +258,7 @@ public class ResolverUtils
     public static List<ExportDescriptionWrapper> collectEligibleExportsFromUnused(ImportDescriptionWrapper targetImport, CheckPoint checkPoint)
     {
         String importPackage = targetImport.getPackageName();
-        List<ExportDescriptionWrapper> results = new ArrayList<ExportDescriptionWrapper>();
+        List<ExportDescriptionWrapper> results = new ArrayList<>();
 
         for (Candidate candidate : checkPoint.getUnused())
         {
@@ -304,7 +304,7 @@ public class ResolverUtils
     public static List<ExportDescriptionWrapper> collectEligibleExportsFromUnresolved(ImportDescriptionWrapper targetImport, CheckPoint checkPoint)
     {
         String importPackage = targetImport.getPackageName();
-        List<ExportDescriptionWrapper> results = new ArrayList<ExportDescriptionWrapper>();
+        List<ExportDescriptionWrapper> results = new ArrayList<>();
 
         for (UnBound unBound : checkPoint.getUnResolved())
         {
