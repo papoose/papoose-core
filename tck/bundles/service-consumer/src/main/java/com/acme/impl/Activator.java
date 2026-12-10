@@ -8,7 +8,6 @@ import org.osgi.framework.BundleContext;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class Activator implements BundleActivator
 {

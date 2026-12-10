@@ -33,7 +33,6 @@ import org.osgi.framework.ServiceRegistration;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class ServiceTest extends BaseTest
 {

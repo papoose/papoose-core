@@ -30,8 +30,6 @@ import org.papoose.core.PapooseFrameworkFactory;
  * class to create a FrameworkFactory instance.  This class is hardcoded to always
  * instantiate an instance of {@link PapooseFrameworkFactory}.
  * from the resource.
- *
- * @version $Revision: $ $Date: $
  */
 public class Main
 {

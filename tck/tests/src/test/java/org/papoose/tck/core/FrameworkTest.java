@@ -16,7 +16,6 @@ import org.osgi.framework.ServiceReference;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class FrameworkTest extends BaseTest
 {

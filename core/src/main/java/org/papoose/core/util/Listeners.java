@@ -8,7 +8,6 @@ import java.util.concurrent.CopyOnWriteArraySet;
 
 
 /**
- * @version $Rev$ $Date$
  */
 public class Listeners<L, E>
 {

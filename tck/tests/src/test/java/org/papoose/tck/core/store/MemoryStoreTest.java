@@ -13,7 +13,6 @@ import org.papoose.store.test.BaseStoreTest;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class MemoryStoreTest extends BaseStoreTest
 {

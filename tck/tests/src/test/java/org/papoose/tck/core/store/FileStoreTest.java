@@ -16,7 +16,6 @@ import org.papoose.store.test.BaseStoreTest;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class FileStoreTest extends BaseStoreTest
 {

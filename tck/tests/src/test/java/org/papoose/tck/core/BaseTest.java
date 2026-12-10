@@ -19,7 +19,6 @@ import org.papoose.core.util.FileUtils;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public abstract class BaseTest
 {

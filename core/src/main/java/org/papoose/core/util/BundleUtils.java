@@ -38,7 +38,6 @@ import org.papoose.core.spi.BootClasspathManager;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class BundleUtils
 {

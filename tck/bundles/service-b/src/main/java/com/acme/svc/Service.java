@@ -4,7 +4,6 @@
 package com.acme.svc;
 
 /**
- * @version $Revision: $ $Date: $
  */
 public interface Service
 {

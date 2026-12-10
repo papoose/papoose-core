@@ -4,7 +4,6 @@
 package com.acme;
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class NoInterfaceService
 {

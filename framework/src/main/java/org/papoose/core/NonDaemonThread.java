@@ -8,7 +8,6 @@ import java.util.logging.Logger;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 class NonDaemonThread implements Runnable
 {

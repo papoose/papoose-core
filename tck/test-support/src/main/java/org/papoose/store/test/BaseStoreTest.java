@@ -47,7 +47,6 @@ import org.papoose.core.spi.Store;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public abstract class BaseStoreTest
 {
