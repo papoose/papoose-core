@@ -196,7 +196,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
                 }
                 catch (BundleException e)
                 {
-                    e.printStackTrace();  //Todo change body of catch statement use File | Settings | File Templates.
+                    framework.getBundleManager().fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, e));
                 }
             }
         }
@@ -212,7 +212,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
             }
             catch (BundleException e)
             {
-                e.printStackTrace();  //Todo change body of catch statement use File | Settings | File Templates.
+                framework.getBundleManager().fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, e));
             }
         }
     }
