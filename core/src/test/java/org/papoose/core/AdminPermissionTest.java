@@ -3,6 +3,7 @@
 
 package org.papoose.core;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -117,6 +118,58 @@ public class AdminPermissionTest {
 
         assertFalse(permission.implies(permission));
         assertFalse(new AdminPermission("*", "*").implies(permission));
+    }
+
+    @Test
+    public void eachActionIsReportedAlone() {
+        String[] actions = {
+            AdminPermission.CLASS,
+            AdminPermission.EXECUTE,
+            AdminPermission.EXTENSIONLIFECYCLE,
+            AdminPermission.LIFECYCLE,
+            AdminPermission.LISTENER,
+            AdminPermission.METADATA,
+            AdminPermission.RESOLVE,
+            AdminPermission.RESOURCE,
+            AdminPermission.STARTLEVEL
+        };
+
+        for (String action : actions) {
+            assertEquals(action, new AdminPermission("*", action).getActions());
+        }
+    }
+
+    @Test
+    public void allActionsAreReportedInCanonicalOrder() {
+        assertEquals(
+                "class,execute,extensionLifecycle,lifecycle,listener,metadata,resolve,resource,"
+                        + "startlevel",
+                new AdminPermission("*", "*").getActions());
+    }
+
+    @Test
+    public void permissionDoesNotImplyAnActionThatSharesNoNameWithIt() {
+        String[] actions = {
+            AdminPermission.CLASS,
+            AdminPermission.EXECUTE,
+            AdminPermission.EXTENSIONLIFECYCLE,
+            AdminPermission.LIFECYCLE,
+            AdminPermission.LISTENER,
+            AdminPermission.METADATA,
+            AdminPermission.RESOLVE,
+            AdminPermission.RESOURCE,
+            AdminPermission.STARTLEVEL
+        };
+
+        for (String granted : actions) {
+            for (String requested : actions) {
+                assertEquals(
+                        granted + " implies " + requested,
+                        granted.equals(requested),
+                        new AdminPermission("*", granted)
+                                .implies(new AdminPermission("*", requested)));
+            }
+        }
     }
 
     private BundleController bundle(long id) {
