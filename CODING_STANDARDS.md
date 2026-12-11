@@ -19,6 +19,11 @@ the 100-column limit, import order, and unused imports. Do not format by hand
 and do not argue with the formatter. Run it, and commit what it writes. The
 commands are in `AGENTS.md`.
 
+Checkstyle enforces the rules that the formatter does not: imports, naming,
+declarations, braces, empty catch blocks, and Javadoc. Do not suppress a
+Checkstyle rule to make a change pass. Fix the code. If a rule is wrong for all
+five repos, change `config/checkstyle/checkstyle.xml` in all five.
+
 The root POM sets `maven.compiler.release` to 8. Do not use a language feature
 or a JDK API that is newer than Java 8.
 

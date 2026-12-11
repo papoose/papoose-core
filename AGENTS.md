@@ -22,8 +22,11 @@ follow the stricter rule.
 - Tests, including the TCK tests: `./mvnw test`
 - Gate: the format check, then `./mvnw test`
 
-Checkstyle and SpotBugs are not set up yet. Add their commands here when they
-are.
+Checkstyle runs in the `validate` phase, so `./mvnw test` runs it. Run it alone
+with `./mvnw validate`. The rules are in `config/checkstyle/checkstyle.xml`.
+This file is identical in all five Papoose repos. A violation fails the build.
+
+SpotBugs is not set up yet. Add its command here when it is.
 
 ## Git
 
