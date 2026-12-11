@@ -28,6 +28,7 @@ public class DefaultStartLevelStore implements StartLevelStore {
     private final Properties properties = new Properties();
     private volatile File file;
 
+    @Override
     public void start(Papoose framework) {
         BundleContext bundleContext = framework.getSystemBundleContext();
         file = bundleContext.getDataFile("start-level.properties");
@@ -40,10 +41,12 @@ public class DefaultStartLevelStore implements StartLevelStore {
         }
     }
 
+    @Override
     public void stop() {
         file = null;
     }
 
+    @Override
     public int getBundleStartLevel(Bundle bundle) {
         try {
             return Integer.valueOf(
@@ -53,6 +56,7 @@ public class DefaultStartLevelStore implements StartLevelStore {
         }
     }
 
+    @Override
     public void setBundleStartLevel(Bundle bundle, int bundleStartLevel) {
         properties.put(
                 BUNDLE_START_LEVEL + "." + bundle.getBundleId(),
@@ -60,6 +64,7 @@ public class DefaultStartLevelStore implements StartLevelStore {
         save();
     }
 
+    @Override
     public void clearBundleStartLevel(Bundle bundle) {
         properties.remove(BUNDLE_START_LEVEL + "." + bundle.getBundleId());
         save();
@@ -69,6 +74,7 @@ public class DefaultStartLevelStore implements StartLevelStore {
         return Integer.valueOf(properties.getProperty(INITIAL_START_LEVEL));
     }
 
+    @Override
     public void setInitialBundleStartLevel(int initialBundleStartLevel) {
         properties.put(INITIAL_START_LEVEL, Integer.toString(initialBundleStartLevel));
         save();

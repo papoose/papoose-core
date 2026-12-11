@@ -39,6 +39,7 @@ public class CodesourceUrlConnection extends URLConnection {
         this.generation = generation;
     }
 
+    @Override
     public synchronized void connect() throws IOException {
         if (connected) {
             return;

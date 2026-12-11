@@ -51,6 +51,7 @@ public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWra
         return candidate;
     }
 
+    @Override
     public int compareTo(ExportDescriptionWrapper o) {
         int result = version.compareTo(o.version);
         if (result == 0) {

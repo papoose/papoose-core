@@ -41,6 +41,7 @@ public class EntryUrlConnection extends URLConnection {
         this.generation = generation;
     }
 
+    @Override
     public synchronized void connect() throws IOException {
         if (connected) {
             return;
@@ -53,6 +54,7 @@ public class EntryUrlConnection extends URLConnection {
         connected = true;
     }
 
+    @Override
     public synchronized InputStream getInputStream() throws IOException {
         if (connected) {
             return inputStream;

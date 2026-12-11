@@ -16,6 +16,7 @@ public class UnBound extends UnResolved {
         super(toBeResolved);
     }
 
+    @Override
     @SuppressWarnings({"CloneDoesntCallSuperClone"})
     public Object clone() throws CloneNotSupportedException {
         return new UnBound(getToBeResolved());

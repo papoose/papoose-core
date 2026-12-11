@@ -145,10 +145,12 @@ public class BoundHost extends UnResolved implements CandidateBundle {
         initializeExports();
     }
 
+    @Override
     public boolean addCandidateWiring(CandidateWiring candidateWiring) {
         return candidateWirings.add(candidateWiring);
     }
 
+    @Override
     public boolean replaceCandidateWiring(CandidateWiring candidateWiring) {
         return candidateWirings.remove(candidateWiring) && candidateWirings.add(candidateWiring);
     }
@@ -165,6 +167,7 @@ public class BoundHost extends UnResolved implements CandidateBundle {
         return wirings.add(candidateWiring);
     }
 
+    @Override
     public Set<CandidateWiring> getWirings() {
         Set<CandidateWiring> result = new HashSet<>();
 

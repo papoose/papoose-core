@@ -131,6 +131,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         this.lazyActivation = lazyActivation;
     }
 
+    @Override
     @SuppressWarnings({"EmptyCatchBlock"})
     public Class<?> loadClass(String className) throws ClassNotFoundException {
         if (className.startsWith("java.")) {
@@ -154,6 +155,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         return delegateLoadClass(className);
     }
 
+    @Override
     public URL getResource(String resourceName) {
         try {
             Enumeration<URL> enumeration = huntResources(resourceName, true);
@@ -167,6 +169,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         }
     }
 
+    @Override
     public Enumeration<URL> findResources(String resourceName) {
         try {
             return huntResources(resourceName, false);
@@ -265,6 +268,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         return Collections.enumeration(Collections.<URL>emptySet());
     }
 
+    @Override
     protected String findLibrary(String libname) {
         String path = null;
         for (ArchiveStore store : archiveStores) {

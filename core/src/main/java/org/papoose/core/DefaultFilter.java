@@ -64,11 +64,13 @@ public class DefaultFilter implements Filter {
         this.expr = expr;
     }
 
+    @Override
     public boolean match(ServiceReference serviceReference) {
         return match(
                 ((ServiceRegistrationImpl.ServiceReferenceImpl) serviceReference).getProperties());
     }
 
+    @Override
     @SuppressWarnings("rawtypes")
     public boolean match(final Dictionary dictionary) {
         Dictionary<String, Object> caseInsensitive =
@@ -116,6 +118,7 @@ public class DefaultFilter implements Filter {
         return expr.match(caseInsensitive);
     }
 
+    @Override
     @SuppressWarnings({"rawtypes", "unchecked"})
     public boolean matchCase(Dictionary dictionary) {
         return expr.match(dictionary);

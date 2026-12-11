@@ -106,6 +106,7 @@ public class FileStore implements Store {
         return root;
     }
 
+    @Override
     public void clear() throws PapooseException {
         File properties = new File(root, PROPERTIES_FILE);
         if (properties.exists()) {
@@ -150,10 +151,13 @@ public class FileStore implements Store {
         init();
     }
 
+    @Override
     public void start() throws PapooseException {}
 
+    @Override
     public void stop() throws PapooseException {}
 
+    @Override
     public synchronized List<BundleStore> loadBundleStores() throws PapooseException {
         File bundlesRoot = new File(root, BUNDLES_DIR);
         List<BundleStore> result = new ArrayList<>();
@@ -185,6 +189,7 @@ public class FileStore implements Store {
         return result;
     }
 
+    @Override
     public synchronized BundleStore obtainSystemBundleStore() throws BundleException {
         File bundleRoot = new File(root, SYSTEM_DIR);
 
@@ -198,6 +203,7 @@ public class FileStore implements Store {
         return result;
     }
 
+    @Override
     public synchronized BundleStore allocateBundleStore(long bundleId, String location)
             throws BundleException {
         if (bundleId <= 0) {
@@ -225,6 +231,7 @@ public class FileStore implements Store {
         return result;
     }
 
+    @Override
     public synchronized void removeBundleStore(long bundleId) throws BundleException {
         File bundleRoot = FileUtils.buildPath(root, BUNDLES_DIR, bundleId);
 
@@ -239,6 +246,7 @@ public class FileStore implements Store {
         }
     }
 
+    @Override
     public synchronized ArchiveStore allocateArchiveStore(
             Papoose framework, long bundleId, InputStream inputStream) throws BundleException {
         ArchiveFileStore result;
@@ -270,6 +278,7 @@ public class FileStore implements Store {
         return result;
     }
 
+    @Override
     public synchronized ArchiveStore loadArchiveStore(Papoose framework, long bundleId)
             throws BundleException {
         File archivesRoot = FileUtils.buildPath(root, BUNDLES_DIR, bundleId, GENERATIONS_DIR);

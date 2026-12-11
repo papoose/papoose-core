@@ -42,6 +42,7 @@ public class RefreshPackagesRunnable implements Runnable {
         }
     }
 
+    @Override
     public void run() {
         BundleManager manager = framework.getBundleManager();
 

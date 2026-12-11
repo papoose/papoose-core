@@ -16,6 +16,7 @@ import java.net.URLStreamHandler;
  * @see org.papoose.core.ServiceURLStreamHandlerFactory
  */
 public class Handler extends URLStreamHandler {
+    @Override
     protected URLConnection openConnection(URL url) throws IOException {
         return UrlUtils.allocateCodesourceConnection(url);
     }

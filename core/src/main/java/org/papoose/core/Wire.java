@@ -105,6 +105,7 @@ public class Wire {
         return false;
     }
 
+    @Override
     public String toString() {
         return packageName + " " + exportDescription + " " + bundleGeneration.getBundleId();
     }

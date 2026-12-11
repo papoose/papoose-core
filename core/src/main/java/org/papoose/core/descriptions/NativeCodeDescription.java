@@ -110,6 +110,7 @@ public class NativeCodeDescription implements Comparable<NativeCodeDescription> 
         return result;
     }
 
+    @Override
     public int compareTo(NativeCodeDescription that) {
         int result = 0;
 

@@ -52,20 +52,25 @@ public class MemoryStore implements Store {
         this.clock = clock;
     }
 
+    @Override
     public void clear() throws PapooseException {
         properties.clear();
     }
 
+    @Override
     public void start() throws PapooseException {}
 
+    @Override
     public void stop() throws PapooseException {}
 
+    @Override
     public synchronized List<BundleStore> loadBundleStores() throws PapooseException {
         List<BundleStore> result = Collections.emptyList();
 
         return result;
     }
 
+    @Override
     public synchronized BundleStore obtainSystemBundleStore() throws BundleException {
         BundleMemoryStore result =
                 new BundleMemoryStore(0, Constants.SYSTEM_BUNDLE_LOCATION, clock);
@@ -73,6 +78,7 @@ public class MemoryStore implements Store {
         return result;
     }
 
+    @Override
     public synchronized BundleStore allocateBundleStore(long bundleId, String location)
             throws BundleException {
         if (bundleId <= 0) {
@@ -92,10 +98,12 @@ public class MemoryStore implements Store {
         return result;
     }
 
+    @Override
     public synchronized void removeBundleStore(long bundleId) throws BundleException {
         properties.remove(GENERATION_KEY + bundleId);
     }
 
+    @Override
     public synchronized ArchiveStore allocateArchiveStore(
             Papoose framework, long bundleId, InputStream inputStream) throws BundleException {
         String generationKey = GENERATION_KEY + bundleId;
@@ -115,6 +123,7 @@ public class MemoryStore implements Store {
         return result;
     }
 
+    @Override
     public synchronized ArchiveStore loadArchiveStore(Papoose framework, long bundleId)
             throws BundleException {
         throw new UnsupportedOperationException(

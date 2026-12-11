@@ -160,6 +160,7 @@ public class VersionRange {
         return new VersionRange(start, end, startsWith, endsWith);
     }
 
+    @Override
     public boolean equals(Object o) {
         if (this == o) {
             return true;
@@ -182,6 +183,7 @@ public class VersionRange {
         return start.equals(that.start);
     }
 
+    @Override
     public int hashCode() {
         int result = start.hashCode();
         result = 29 * result + (end != null ? end.hashCode() : 0);
@@ -190,6 +192,7 @@ public class VersionRange {
         return result;
     }
 
+    @Override
     public String toString() {
         if (string == null) {
             StringBuilder builder = new StringBuilder();

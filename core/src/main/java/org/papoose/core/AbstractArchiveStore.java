@@ -229,6 +229,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         return lazyActivationDescription.isLazyActivation();
     }
 
+    @Override
     public int compareTo(ArchiveStore o) {
         if (!(o instanceof AbstractArchiveStore)) {
             return 1;

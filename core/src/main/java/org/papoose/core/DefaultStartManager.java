@@ -24,13 +24,16 @@ public class DefaultStartManager implements StartManager {
         this.bundleManager = bundleManager;
     }
 
+    @Override
     public void start(BundleGeneration bundle, int options) throws BundleException {
         bundleManager.beginStart(bundle, options);
     }
 
+    @Override
     public void stop(BundleGeneration bundle, int options) throws BundleException {
         bundleManager.beginStop(bundle, options);
     }
 
+    @Override
     public void setStartLevel(int startlevel) {}
 }

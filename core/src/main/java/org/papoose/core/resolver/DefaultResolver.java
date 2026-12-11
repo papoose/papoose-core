@@ -195,6 +195,7 @@ public class DefaultResolver implements Resolver {
         }
     }
 
+    @Override
     public Set<Solution> resolve(
             BundleGeneration bundleGeneration, ImportDescription importDescription)
             throws BundleException {

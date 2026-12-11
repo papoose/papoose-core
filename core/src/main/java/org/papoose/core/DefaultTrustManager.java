@@ -9,10 +9,12 @@ import java.security.cert.Certificate;
 
 /** */
 public class DefaultTrustManager implements TrustManager {
+    @Override
     public boolean trusted(Certificate certificate) {
         return true;
     }
 
+    @Override
     public boolean revoked(Certificate certificate) {
         return false;
     }

@@ -47,30 +47,37 @@ public class BundleProxy implements Bundle {
         return getBundle().getState();
     }
 
+    @Override
     public void start(int options) throws BundleException {
         getBundle().start(options);
     }
 
+    @Override
     public void start() throws BundleException {
         getBundle().start();
     }
 
+    @Override
     public void stop(int options) throws BundleException {
         getBundle().stop(options);
     }
 
+    @Override
     public void stop() throws BundleException {
         getBundle().stop();
     }
 
+    @Override
     public void update(InputStream input) throws BundleException {
         getBundle().update(input);
     }
 
+    @Override
     public void update() throws BundleException {
         getBundle().update();
     }
 
+    @Override
     public void uninstall() throws BundleException {
         getBundle().uninstall();
     }
@@ -96,14 +103,17 @@ public class BundleProxy implements Bundle {
         return getBundle().getServicesInUse();
     }
 
+    @Override
     public boolean hasPermission(Object permission) {
         return getBundle().hasPermission(permission);
     }
 
+    @Override
     public URL getResource(String name) {
         return getBundle().getResource(name);
     }
 
+    @Override
     @SuppressWarnings("rawtypes")
     public Dictionary getHeaders(String locale) {
         return getBundle().getHeaders(locale);
@@ -113,20 +123,24 @@ public class BundleProxy implements Bundle {
         return getBundle().getSymbolicName();
     }
 
+    @Override
     public Class<?> loadClass(String name) throws ClassNotFoundException {
         return getBundle().loadClass(name);
     }
 
+    @Override
     @SuppressWarnings("rawtypes")
     public Enumeration getResources(String name) throws IOException {
         return getBundle().getResources(name);
     }
 
+    @Override
     @SuppressWarnings("rawtypes")
     public Enumeration getEntryPaths(String path) {
         return getBundle().getEntryPaths(path);
     }
 
+    @Override
     public URL getEntry(String path) {
         return getBundle().getEntry(path);
     }
@@ -135,6 +149,7 @@ public class BundleProxy implements Bundle {
         return getBundle().getLastModified();
     }
 
+    @Override
     @SuppressWarnings("rawtypes")
     public Enumeration findEntries(String path, String filePattern, boolean recurse) {
         return getBundle().findEntries(path, filePattern, recurse);
@@ -144,6 +159,7 @@ public class BundleProxy implements Bundle {
         return getBundle().getBundleContext();
     }
 
+    @Override
     @SuppressWarnings("rawtypes")
     public Map getSignerCertificates(int signersType) {
         return getBundle().getSignerCertificates(signersType);

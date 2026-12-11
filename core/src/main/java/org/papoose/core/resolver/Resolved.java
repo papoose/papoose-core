@@ -64,14 +64,17 @@ public class Resolved extends Candidate implements CandidateBundle {
         return Collections.unmodifiableSet(exports);
     }
 
+    @Override
     public boolean addCandidateWiring(CandidateWiring candidateWiring) {
         return candidateWirings.add(candidateWiring);
     }
 
+    @Override
     public boolean replaceCandidateWiring(CandidateWiring candidateWiring) {
         return candidateWirings.remove(candidateWiring) && candidateWirings.add(candidateWiring);
     }
 
+    @Override
     public Set<CandidateWiring> getWirings() {
         Set<CandidateWiring> result = new HashSet<>();
 

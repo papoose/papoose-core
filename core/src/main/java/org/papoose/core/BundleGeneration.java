@@ -83,6 +83,7 @@ public class BundleGeneration extends Generation {
         return requiredBundles;
     }
 
+    @Override
     public URL getResource(String name) {
         return null; // TODO: Implement this method.
     }
@@ -96,18 +97,22 @@ public class BundleGeneration extends Generation {
         return lock;
     }
 
+    @Override
     public Enumeration<URL> getResources(String name) {
         return null; // TODO: Implement this method.
     }
 
+    @Override
     public Class<?> loadClass(String name) {
         return null; // TODO: Implement this method.
     }
 
+    @Override
     public boolean hasPermission(Object object) {
         return true; // TODO: Implement this method.
     }
 
+    @Override
     public void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions)
             throws BundleException {
         // TODO: Implement this method.

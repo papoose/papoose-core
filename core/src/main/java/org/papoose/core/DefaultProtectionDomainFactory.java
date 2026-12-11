@@ -19,6 +19,7 @@ public class DefaultProtectionDomainFactory implements ProtectionDomainFactory {
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final Map<CodeSource, WeakReference<ProtectionDomain>> domains = new WeakHashMap<>();
 
+    @Override
     public ProtectionDomain assignProtectionDomain(
             BundleGeneration bundle, CodeSource codesource, PermissionCollection permissions) {
         assert bundle != null;

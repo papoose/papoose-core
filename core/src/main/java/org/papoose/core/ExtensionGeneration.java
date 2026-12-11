@@ -23,23 +23,28 @@ public abstract class ExtensionGeneration extends Generation {
         super(bundleController, archiveStore);
     }
 
+    @Override
     public void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions)
             throws BundleException {
         // TODO: Implement this method.
     }
 
+    @Override
     public URL getResource(String name) {
         return null; // TODO: Implement this method.
     }
 
+    @Override
     public Enumeration<URL> getResources(String name) {
         return null; // TODO: Implement this method.
     }
 
+    @Override
     public Class<?> loadClass(String name) {
         return null; // TODO: Implement this method.
     }
 
+    @Override
     public boolean hasPermission(Object object) {
         return false; // TODO: Implement this method.
     }

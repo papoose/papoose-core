@@ -46,6 +46,7 @@ public class ResourceUrlConnection extends URLConnection {
         this.location = location;
     }
 
+    @Override
     public synchronized void connect() throws IOException {
         if (connected) {
             return;
@@ -58,6 +59,7 @@ public class ResourceUrlConnection extends URLConnection {
         connected = true;
     }
 
+    @Override
     public synchronized InputStream getInputStream() throws IOException {
         if (connected) {
             return inputStream;

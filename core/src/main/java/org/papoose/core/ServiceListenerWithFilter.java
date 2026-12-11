@@ -38,6 +38,7 @@ public class ServiceListenerWithFilter implements AllServiceListener {
         return filter;
     }
 
+    @Override
     public void serviceChanged(ServiceEvent event) {
         delegate.serviceChanged(event);
     }

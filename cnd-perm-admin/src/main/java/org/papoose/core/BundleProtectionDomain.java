@@ -57,14 +57,17 @@ public class BundleProtectionDomain extends ProtectionDomain implements Permissi
         this.bundleGeneration = bundleGeneration;
     }
 
+    @Override
     public void added(ConditionalPermissionInfo info) {
         // TODO: Implement this method.
     }
 
+    @Override
     public void replaced(ConditionalPermissionInfo info) {
         // TODO: Implement this method.
     }
 
+    @Override
     public void removed(ConditionalPermissionInfo info) {
         // TODO: Implement this method.
     }

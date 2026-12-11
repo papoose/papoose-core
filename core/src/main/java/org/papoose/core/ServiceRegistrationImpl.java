@@ -172,6 +172,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
             return serviceRegistry;
         }
 
+        @Override
         public int compareTo(Object o) {
             ServiceReferenceImpl their = (ServiceReferenceImpl) o;
 

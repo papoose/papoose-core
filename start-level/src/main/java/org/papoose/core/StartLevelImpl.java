@@ -99,6 +99,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         started.clear();
     }
 
+    @Override
     public void start(BundleGeneration bundle, int options) throws BundleException {
         synchronized (lock) {
             BundleController bundleController = bundle.getBundleController();
@@ -118,6 +119,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         }
     }
 
+    @Override
     public void stop(BundleGeneration bundle, int options) throws BundleException {
         synchronized (lock) {
             BundleController bundleController = bundle.getBundleController();
@@ -141,14 +143,17 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         return startLevel;
     }
 
+    @Override
     public void setStartLevel(int desiredStartLevel) {
         serialExecutor.execute(new SetStartLevel(desiredStartLevel));
     }
 
+    @Override
     public int getBundleStartLevel(Bundle bundle) {
         return store.getBundleStartLevel(bundle);
     }
 
+    @Override
     public void setBundleStartLevel(Bundle bundle, int startLevel) {
         store.setBundleStartLevel(bundle, startLevel);
     }
@@ -161,15 +166,18 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         this.initialBundleStartLevel = initialBundleStartLevel;
     }
 
+    @Override
     public boolean isBundlePersistentlyStarted(Bundle bundle) {
         return ((BundleController) bundle).getAutostartSetting() != AutostartSetting.STOPPED;
     }
 
+    @Override
     public boolean isBundleActivationPolicyUsed(Bundle bundle) {
         return ((BundleController) bundle).getAutostartSetting()
                 == AutostartSetting.ACTIVATION_POLICY;
     }
 
+    @Override
     public void bundleChanged(BundleEvent bundleEvent) {
         if (bundleEvent.getType() == BundleEvent.INSTALLED) {
             BundleController bundle = (BundleController) bundleEvent.getBundle();
