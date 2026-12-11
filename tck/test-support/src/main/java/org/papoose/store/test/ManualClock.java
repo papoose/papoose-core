@@ -13,6 +13,12 @@ import java.time.ZoneOffset;
 public class ManualClock extends Clock {
     private volatile Instant instant;
 
+    /**
+     * Creates a clock.
+     *
+     * @param instant the time that the clock reports until a test advances it
+     * @throws IllegalArgumentException if {@code instant} is {@code null}
+     */
     public ManualClock(Instant instant) {
         if (instant == null) {
             throw new IllegalArgumentException("Instant cannot be null");
@@ -21,6 +27,11 @@ public class ManualClock extends Clock {
         this.instant = instant;
     }
 
+    /**
+     * Moves the clock forward.
+     *
+     * @param duration the time to add
+     */
     public void advance(Duration duration) {
         instant = instant.plus(duration);
     }

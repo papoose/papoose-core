@@ -49,6 +49,12 @@ import java.util.jar.Attributes;
 public abstract class BaseStoreTest {
     protected final ManualClock clock = new ManualClock(Instant.parse("2026-01-01T00:00:00Z"));
 
+    /**
+     * Creates the store to test.
+     *
+     * @param clock the clock that the store uses
+     * @return the new store
+     */
     protected abstract Store createStore(Clock clock);
 
     @Test
@@ -223,18 +229,21 @@ public abstract class BaseStoreTest {
             store.allocateBundleStore(0, "Test");
             fail("Should not be able to allocate system bundle store using this method");
         } catch (BundleException e) {
+            // The exception is the expected result.
         }
 
         try {
             store.allocateBundleStore(-1, "Test");
             fail("Should not be able to use invalid bundle id");
         } catch (BundleException e) {
+            // The exception is the expected result.
         }
 
         try {
             store.allocateBundleStore(1, null);
             fail("Should not be able to use null location");
         } catch (BundleException e) {
+            // The exception is the expected result.
         }
 
         BundleStore bundleStore = store.allocateBundleStore(1, "First Bundle");
@@ -243,6 +252,7 @@ public abstract class BaseStoreTest {
             store.allocateBundleStore(1, "Another Try");
             fail("Should not be able to re-allocate bundle");
         } catch (BundleException e) {
+            // The exception is the expected result.
         }
 
         assertNotNull(bundleStore);
@@ -358,6 +368,7 @@ public abstract class BaseStoreTest {
             store.loadArchiveStore(framework, 1);
             fail("The archive should no longer exist");
         } catch (BundleException e) {
+            // The exception is the expected result.
         }
 
         store.stop();
@@ -370,11 +381,19 @@ public abstract class BaseStoreTest {
             store.loadArchiveStore(framework, 1);
             fail("The archive should no longer exist");
         } catch (BundleException e) {
+            // The exception is the expected result.
         }
 
         store.stop();
     }
 
+    /**
+     * Checks that an archive store holds the contents of the test bundle.
+     *
+     * @param archiveStore the archive store to check
+     * @param framework the framework under test
+     * @throws Exception if a check cannot run
+     */
     protected void checkArchiveStore(ArchiveStore archiveStore, Papoose framework)
             throws Exception {
         assertNotNull(archiveStore);
@@ -490,9 +509,18 @@ public abstract class BaseStoreTest {
                 22, count(archiveStore.getInputStreamForEntry("com/acme/resource/camera.xml")));
     }
 
+    /**
+     * Compares two streams byte by byte.
+     *
+     * @param first the first stream
+     * @param second the second stream
+     * @return {@code true} if both streams hold the same bytes, {@code false} if the bytes differ
+     *     or a read fails
+     */
     protected boolean compare(InputStream first, InputStream second) {
         try {
-            int i1, i2;
+            int i1;
+            int i2;
             while (true) {
                 i1 = first.read();
                 i2 = second.read();
@@ -509,6 +537,12 @@ public abstract class BaseStoreTest {
         }
     }
 
+    /**
+     * Counts the bytes of a stream.
+     *
+     * @param in the stream to read
+     * @return the number of bytes read before the end of the stream or a read failure
+     */
     protected int count(InputStream in) {
         int count = 0;
 
@@ -517,6 +551,7 @@ public abstract class BaseStoreTest {
                 count++;
             }
         } catch (IOException ignore) {
+            // A read failure ends the count.
         }
 
         return count;

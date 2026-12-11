@@ -5,5 +5,10 @@ package com.acme.svc;
 
 /** */
 public interface Service {
+    /**
+     * Receives a message from a client of the service.
+     *
+     * @param message the message text
+     */
     void hello(String message);
 }

@@ -19,6 +19,7 @@ import java.util.Hashtable;
 public class Activator implements BundleActivator {
     private volatile ServiceRegistration registration;
 
+    @Override
     public void start(final BundleContext context) throws Exception {
         ServiceReference shareReference = context.getServiceReference(Share.class.getName());
         final Share share = (Share) context.getService(shareReference);
@@ -43,6 +44,7 @@ public class Activator implements BundleActivator {
                         properties);
     }
 
+    @Override
     public void stop(BundleContext context) throws Exception {
         registration.unregister();
     }
