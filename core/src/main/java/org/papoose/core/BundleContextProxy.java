@@ -25,7 +25,7 @@ import java.util.Dictionary;
 class BundleContextProxy implements BundleContext {
     private final WeakReference<BundleController> reference;
 
-    public BundleContextProxy(BundleController bundle) {
+    BundleContextProxy(BundleController bundle) {
         assert bundle != null;
 
         this.reference = new WeakReference<>(bundle);

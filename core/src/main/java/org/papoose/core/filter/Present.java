@@ -11,7 +11,7 @@ class Present implements Expr {
 
     private final String attribute;
 
-    public Present(String attribute) {
+    Present(String attribute) {
         assert attribute != null;
 
         this.attribute = attribute;

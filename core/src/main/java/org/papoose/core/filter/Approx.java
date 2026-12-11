@@ -8,7 +8,7 @@ class Approx extends CompareExpr {
     private final ApproxAlgorithm algorithm;
     private transient volatile String string;
 
-    public Approx(String attribute, String value, ApproxAlgorithm algorithm) {
+    Approx(String attribute, String value, ApproxAlgorithm algorithm) {
         super(attribute, value);
 
         assert algorithm != null;

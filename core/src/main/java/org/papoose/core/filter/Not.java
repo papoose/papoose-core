@@ -10,7 +10,7 @@ class Not implements Expr {
     private final Expr expression;
     private transient volatile String string;
 
-    public Not(Expr expression) {
+    Not(Expr expression) {
         assert expression != null;
 
         this.expression = expression;

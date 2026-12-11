@@ -23,7 +23,7 @@ public interface BootClasspathManager {
      * The framework property key for the boot classpath manager. The framework reads the boot
      * classpath manager from the property with this key.
      */
-    public static final String BOOT_CLASSPATH_MANAGER = BootClasspathManager.class.getName();
+    String BOOT_CLASSPATH_MANAGER = BootClasspathManager.class.getName();
 
     /**
      * Obtain the boot classpath manager's capabilities, i.e. if it supports boot classpath

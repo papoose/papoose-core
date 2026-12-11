@@ -7,7 +7,7 @@ package org.papoose.core.filter;
 class Lesser extends CompareExpr {
     private transient volatile String string;
 
-    public Lesser(String attribute, String value) {
+    Lesser(String attribute, String value) {
         super(attribute, value);
     }
 

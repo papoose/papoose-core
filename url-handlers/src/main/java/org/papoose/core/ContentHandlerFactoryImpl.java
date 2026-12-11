@@ -10,7 +10,7 @@ import java.net.ContentHandlerFactory;
 class ContentHandlerFactoryImpl implements ContentHandlerFactory {
     private final URLStreamHandlerServiceImpl owner;
 
-    public ContentHandlerFactoryImpl(URLStreamHandlerServiceImpl owner) {
+    ContentHandlerFactoryImpl(URLStreamHandlerServiceImpl owner) {
         assert owner != null;
 
         this.owner = owner;

@@ -733,7 +733,7 @@ public final class Util {
         private final String string;
         private int pointer = 0;
 
-        public State(String string) {
+        State(String string) {
             assert string != null;
 
             this.string = string;

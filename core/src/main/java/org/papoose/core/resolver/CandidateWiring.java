@@ -12,8 +12,7 @@ class CandidateWiring {
     private final ExportDescription exportDescription;
     private final Candidate candidate;
 
-    public CandidateWiring(
-            String packageName, ExportDescription exportDescription, Candidate candidate) {
+    CandidateWiring(String packageName, ExportDescription exportDescription, Candidate candidate) {
         assert packageName != null;
         assert exportDescription != null;
         assert candidate != null;
@@ -23,7 +22,7 @@ class CandidateWiring {
         this.candidate = candidate;
     }
 
-    public CandidateWiring(CandidateWiring that, Candidate candidate) {
+    CandidateWiring(CandidateWiring that, Candidate candidate) {
         assert candidate != null;
 
         this.packageName = that.packageName;

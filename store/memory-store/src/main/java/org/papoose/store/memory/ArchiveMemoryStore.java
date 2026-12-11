@@ -288,7 +288,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         private final String path;
         private final int location;
 
-        public BundleDirectoryResourceLocation(String path, int location) {
+        BundleDirectoryResourceLocation(String path, int location) {
             super(codeSource);
             this.path = (path.length() == 0 || path.endsWith("/") ? path : path + "/");
             this.location = location;
@@ -344,7 +344,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
             private final ZipEntry entry;
             private final URL url;
 
-            public BundleDirectoryResourceHandle(ZipEntry entry, URL url) {
+            BundleDirectoryResourceHandle(ZipEntry entry, URL url) {
                 this.entry = entry;
                 this.url = url;
             }
@@ -387,7 +387,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         private class BundleRootResourceHandle extends AbstractResourceHandle {
             private final URL url;
 
-            public BundleRootResourceHandle(URL url) {
+            BundleRootResourceHandle(URL url) {
                 this.url = url;
             }
 
@@ -435,7 +435,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         private final ZipEntry jarEntry;
         private final int location;
 
-        public BundleJarResourceLocation(ZipEntry jarEntry, int location) throws BundleException {
+        BundleJarResourceLocation(ZipEntry jarEntry, int location) throws BundleException {
             super(
                     UrlUtils.generateCodeSourceUrl(
                             getFrameworkName(),
@@ -484,7 +484,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
             private final ZipEntry entry;
             private final URL url;
 
-            public BundleJarResourceHandle(ZipEntry entry, URL url) {
+            BundleJarResourceHandle(ZipEntry entry, URL url) {
                 this.entry = entry;
                 this.url = url;
             }

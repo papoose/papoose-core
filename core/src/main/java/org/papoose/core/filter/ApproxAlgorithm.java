@@ -12,5 +12,5 @@ public interface ApproxAlgorithm {
      * @param object2 the second object to compare
      * @return {@code true} if the two objects are approximately equal
      */
-    public boolean test(Object object1, Object object2);
+    boolean test(Object object1, Object object2);
 }

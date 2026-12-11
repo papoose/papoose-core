@@ -75,6 +75,6 @@ public class Listeners<L, E> {
          * @param listener the listener that receives the event
          * @param event the event to send
          */
-        public void fire(T listener, E event);
+        void fire(T listener, E event);
     }
 }

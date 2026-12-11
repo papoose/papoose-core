@@ -10,7 +10,7 @@ class And implements Expr {
     private final Expr[] expressions;
     private transient volatile String string;
 
-    public And(Expr[] expressions) {
+    And(Expr[] expressions) {
         assert expressions != null;
         assert expressions.length != 0;
 

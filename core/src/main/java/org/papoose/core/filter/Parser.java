@@ -231,7 +231,7 @@ public final class Parser {
         private final String expression;
         private int pointer = 0;
 
-        public State(String expression) {
+        State(String expression) {
             this.expression = expression;
         }
 

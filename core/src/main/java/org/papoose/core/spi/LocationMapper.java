@@ -19,7 +19,7 @@ import java.io.InputStream;
  */
 public interface LocationMapper {
     /** The key to use when passing in a custom location mapper to the Papoose constructor. */
-    public static final String LOCATION_MANAGER = LocationMapper.class.getName();
+    String LOCATION_MANAGER = LocationMapper.class.getName();
 
     /**
      * Map the bundle location to an input stream.

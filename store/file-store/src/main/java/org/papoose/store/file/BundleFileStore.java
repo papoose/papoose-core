@@ -72,7 +72,7 @@ class BundleFileStore implements BundleStore {
         }
     }
 
-    public BundleFileStore(File bundleRoot, long bundleId, Clock clock) throws BundleException {
+    BundleFileStore(File bundleRoot, long bundleId, Clock clock) throws BundleException {
         assert clock != null;
         assert bundleRoot != null;
         assert bundleId >= 0;

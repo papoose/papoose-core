@@ -14,7 +14,7 @@ class Substr implements Expr {
     private final String[] values;
     private transient volatile String string;
 
-    public Substr(String attribute, String[] values) {
+    Substr(String attribute, String[] values) {
         assert attribute != null;
         assert values != null;
         assert values.length >= 2;

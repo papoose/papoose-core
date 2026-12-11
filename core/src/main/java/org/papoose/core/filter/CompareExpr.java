@@ -14,7 +14,7 @@ abstract class CompareExpr implements Expr {
     protected final String attribute;
     protected final String value;
 
-    public CompareExpr(String attribute, String value) {
+    CompareExpr(String attribute, String value) {
         assert attribute != null;
         assert value != null;
 

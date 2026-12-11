@@ -40,7 +40,7 @@ class SystemArchiveStore implements ArchiveStore {
     private final Version version;
     private final Attributes attributes;
 
-    public SystemArchiveStore(Papoose framework, Version version) throws BundleException {
+    SystemArchiveStore(Papoose framework, Version version) throws BundleException {
         assert framework != null;
         assert version != null;
 

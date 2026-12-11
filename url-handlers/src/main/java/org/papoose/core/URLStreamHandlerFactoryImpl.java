@@ -10,7 +10,7 @@ import java.net.URLStreamHandlerFactory;
 class URLStreamHandlerFactoryImpl implements URLStreamHandlerFactory {
     private final URLStreamHandlerServiceImpl owner;
 
-    public URLStreamHandlerFactoryImpl(URLStreamHandlerServiceImpl owner) {
+    URLStreamHandlerFactoryImpl(URLStreamHandlerServiceImpl owner) {
         assert owner != null;
 
         this.owner = owner;

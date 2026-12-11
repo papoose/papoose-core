@@ -18,7 +18,7 @@ class Equal extends CompareExpr {
 
     private transient volatile String string;
 
-    public Equal(String attribute, String value) {
+    Equal(String attribute, String value) {
         super(attribute, value);
     }
 

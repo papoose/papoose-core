@@ -315,7 +315,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
         private final String path;
         private final int location;
 
-        public BundleDirectoryResourceLocation(String path, int location) {
+        BundleDirectoryResourceLocation(String path, int location) {
             super(codeSource);
             this.path = (path.length() == 0 || path.endsWith("/") ? path : path + "/");
             this.location = location;
@@ -372,7 +372,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
             private final ZipEntry entry;
             private final URL url;
 
-            public BundleDirectoryResourceHandle(ZipEntry entry, URL url) {
+            BundleDirectoryResourceHandle(ZipEntry entry, URL url) {
                 this.entry = entry;
                 this.url = url;
             }
@@ -415,7 +415,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
         private class BundleRootResourceHandle extends AbstractResourceHandle {
             private final URL url;
 
-            public BundleRootResourceHandle(URL url) {
+            BundleRootResourceHandle(URL url) {
                 this.url = url;
             }
 
@@ -464,7 +464,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
         private final String path;
         private final int location;
 
-        public BundleJarResourceLocation(JarEntry entry, int location) throws BundleException {
+        BundleJarResourceLocation(JarEntry entry, int location) throws BundleException {
             super(
                     UrlUtils.generateCodeSourceUrl(
                             getFrameworkName(), getBundleId(), entry.getName(), getGeneration()));
@@ -507,7 +507,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
             private final JarEntry entry;
             private final URL url;
 
-            public BundleJarResourceHandle(JarEntry entry, URL url) {
+            BundleJarResourceHandle(JarEntry entry, URL url) {
                 this.entry = entry;
                 this.url = url;
             }
