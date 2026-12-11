@@ -116,11 +116,11 @@ public final class AdminPermission extends BasicPermission {
     private static final int EXTENSIONLIFECYCLE_BIT = 0x04;
     private static final int LIFECYCLE_BIT = 0x08;
     private static final int LISTENER_BIT = 0x10;
-    private static final int METADATA_BIT = 0x11;
-    private static final int RESOLVE_BIT = 0x12;
-    private static final int RESOURCE_BIT = 0x14;
-    private static final int STARTLEVEL_BIT = 0x18;
-    private static final int ALL_BIT = 0x1F;
+    private static final int METADATA_BIT = 0x20;
+    private static final int RESOLVE_BIT = 0x40;
+    private static final int RESOURCE_BIT = 0x80;
+    private static final int STARTLEVEL_BIT = 0x100;
+    private static final int ALL_BIT = 0x1FF;
 
     /** The bit mask of the actions that this permission grants. */
     private final short actions;
