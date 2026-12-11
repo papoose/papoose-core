@@ -49,10 +49,10 @@ public class DefaultStartLevelStore implements StartLevelStore {
     @Override
     public int getBundleStartLevel(Bundle bundle) {
         try {
-            return Integer.valueOf(
+            return Integer.parseInt(
                     properties.getProperty(BUNDLE_START_LEVEL + "." + bundle.getBundleId()));
         } catch (NumberFormatException e) {
-            return Integer.valueOf(properties.getProperty(INITIAL_START_LEVEL));
+            return Integer.parseInt(properties.getProperty(INITIAL_START_LEVEL));
         }
     }
 
@@ -71,7 +71,7 @@ public class DefaultStartLevelStore implements StartLevelStore {
     }
 
     public int getInitialBundleStartLevel() {
-        return Integer.valueOf(properties.getProperty(INITIAL_START_LEVEL));
+        return Integer.parseInt(properties.getProperty(INITIAL_START_LEVEL));
     }
 
     @Override
