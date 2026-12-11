@@ -85,7 +85,7 @@ public class MemoryStore implements Store {
             throw new BundleException("Invalid bundle id " + bundleId);
         }
         if (location == null) {
-            throw new BundleException("Invalid location " + location);
+            throw new BundleException("Invalid location null");
         }
         if (properties.containsKey(GENERATION_KEY + bundleId)) {
             throw new BundleException("Bundle already exists with id " + bundleId);

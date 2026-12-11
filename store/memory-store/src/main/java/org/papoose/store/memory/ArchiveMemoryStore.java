@@ -71,7 +71,6 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
             ZipInputStream zipInputStream =
                     new ZipInputStream(new ByteArrayInputStream(archiveBytes));
             ZipEntry jarEntry;
-            byte[] buffer = new byte[4096];
             while ((jarEntry = zipInputStream.getNextEntry()) != null) {
                 zipEntries.add(jarEntry);
 
@@ -512,7 +511,6 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
                 ZipEntry zipEntry;
                 while ((zipEntry = zipInputStream.getNextEntry()) != null) {
                     if (entry.getName().equals(zipEntry.getName())) {
-                        byte[] buffer = new byte[4096];
                         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                         Util.copy(zipInputStream, outputStream);
 
