@@ -61,6 +61,8 @@ public final class Util {
                 return "RESOLVED";
             case Bundle.UNINSTALLED:
                 return "UNINSTALLED";
+            default:
+                break;
         }
         return "UNKNOWN";
     }

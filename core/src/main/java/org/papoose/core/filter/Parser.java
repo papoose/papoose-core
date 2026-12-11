@@ -176,6 +176,8 @@ public final class Parser {
                     state.eat("=");
                     return parseLess(state, attribute);
                 }
+            default:
+                break;
         }
 
         return null;
