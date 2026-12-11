@@ -24,6 +24,12 @@ declarations, braces, empty catch blocks, and Javadoc. Do not suppress a
 Checkstyle rule to make a change pass. Fix the code. If a rule is wrong for all
 five repos, change `config/checkstyle/checkstyle.xml` in all five.
 
+SpotBugs finds defects in the compiled classes. Fix the code. Do not add an
+entry to `config/spotbugs/exclude.xml` to make a change pass. An entry is for a
+pattern that does not apply to this code base, or for code that is deliberate,
+and it states the reason. If you add or remove an entry, change the file in all
+five repos.
+
 The root POM sets `maven.compiler.release` to 8. Do not use a language feature
 or a JDK API that is newer than Java 8.
 
