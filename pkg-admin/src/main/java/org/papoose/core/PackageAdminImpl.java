@@ -451,8 +451,10 @@ public class PackageAdminImpl implements PackageAdmin {
         }
 
         List<RequiredBundle> list = new ArrayList<>();
-        for (BundleGeneration requiredGeneration : requiring.keySet()) {
-            Set<BundleGeneration> set = requiring.get(requiredGeneration);
+        for (Map.Entry<BundleGeneration, Set<BundleGeneration>> requiringEntry :
+                requiring.entrySet()) {
+            BundleGeneration requiredGeneration = requiringEntry.getKey();
+            Set<BundleGeneration> set = requiringEntry.getValue();
             Set<BundleController> bundleControllers = new HashSet<>();
 
             for (BundleGeneration bundleGeneration : set) {
@@ -496,7 +498,7 @@ public class PackageAdminImpl implements PackageAdmin {
         Bundle[] bundles = framework.getBundleManager().getBundles();
 
         SortedSet<Generation> sortedSet =
-                new TreeSet<>((o1, o2) -> -o1.getVersion().compareTo(o2.getVersion()));
+                new TreeSet<>((o1, o2) -> o2.getVersion().compareTo(o1.getVersion()));
 
         for (Bundle bundle : bundles) {
             BundleController bundleController = (BundleController) bundle;
