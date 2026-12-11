@@ -86,7 +86,9 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
                                     + ((Math.abs(value1) * (short) APPROX_CRITERIA)
                                             / (short) 100)));
         } else if (obj1 instanceof String) {
-            int distance = LD(obj1.toString().toLowerCase(), obj2.toString().toLowerCase());
+            int distance =
+                    levenshteinDistance(
+                            obj1.toString().toLowerCase(), obj2.toString().toLowerCase());
             int size = ((String) obj1).length();
             return (distance <= ((size * APPROX_CRITERIA) / 100));
         } else {
@@ -106,7 +108,7 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
      * @return the Levenshtein distance between s and t
      * @see <a href="http://www.merriampark.com/ld.htm">http://www.merriampark.com/ld.htm</a>
      */
-    public static int LD(String s, String t) {
+    public static int levenshteinDistance(String s, String t) {
         int[][] d; // matrix
         int n; // length of s
         int m; // length of t
