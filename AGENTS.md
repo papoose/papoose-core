@@ -26,7 +26,10 @@ Checkstyle runs in the `validate` phase, so `./mvnw test` runs it. Run it alone
 with `./mvnw validate`. The rules are in `config/checkstyle/checkstyle.xml`.
 This file is identical in all five Papoose repos. A violation fails the build.
 
-SpotBugs is not set up yet. Add its command here when it is.
+SpotBugs runs in the `process-classes` phase of each module that has main code,
+so `./mvnw test` runs it. Run it alone with `./mvnw process-classes`. The
+exclusions are in `config/spotbugs/exclude.xml`. This file is identical in all
+five Papoose repos. A finding that is not excluded fails the build.
 
 ## Git
 

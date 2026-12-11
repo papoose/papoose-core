@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs exclusions. This file is identical in all Papoose repos.
+
+  Each entry names a pattern or a place that SpotBugs reports and that the
+  code keeps on purpose, with the reason. Do not add an entry to hide a new
+  defect. Fix the code.
+-->
+<FindBugsFilter>
+
+    <!-- Patterns that do not apply to this code base. -->
+
+    <!-- Finalizer attacks. Finalization is deprecated, and the framework classes are not
+         security boundaries against subclassing in other protection domains. -->
+    <Match>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    </Match>
+
+    <!-- The framework implements the OSGi permission model with SecurityManager checks. -->
+    <Match>
+        <Bug pattern="VSC_VULNERABLE_SECURITY_CHECK_METHODS"/>
+    </Match>
+
+    <!-- The framework classes hand live references to their collaborators and to their
+         collections to each other. A defensive copy would change what callers see. Arrays that
+         the classes store or return are copied. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+
+    <!-- Servlet classes are serializable by inheritance. No code serializes them. -->
+    <Match>
+        <Bug pattern="SE_BAD_FIELD"/>
+        <Class name="~org\.papoose\.http\.(ResourceServletWrapper|ServletDispatcher)"/>
+    </Match>
+
+    <!-- The lock fields are private and final, and no method returns them. -->
+    <Match>
+        <Bug pattern="USO_UNSAFE_ACCESSIBLE_OBJECT_SYNCHRONIZATION"/>
+        <Class name="~org\.papoose\.core\.(Papoose|StartLevelImpl)"/>
+    </Match>
+
+    <!-- Code that is deliberate. -->
+
+    <!-- The filter classes use an object that is never equal to anything as the result of a
+         comparison that cannot succeed. -->
+    <Match>
+        <Bug pattern="EQ_ALWAYS_FALSE"/>
+        <Class name="~org\.papoose\.core\.filter\.(Equal|Greater|Lesser)\$1"/>
+    </Match>
+
+    <!-- clone creates the copy with a copy constructor. -->
+    <Match>
+        <Bug pattern="CN_IDIOM_NO_SUPER_CALL"/>
+        <Class name="~org\.papoose\.core\.resolver\.(BoundHost|UnBound)"/>
+    </Match>
+
+    <!-- The holders order by rank. Two holders of equal rank are different holders. -->
+    <Match>
+        <Bug pattern="EQ_COMPARETO_USE_OBJECT_EQUALS"/>
+        <Class name="~org\.papoose\.core\.(ContentHandlerHolder|UrlStreamHandlerHolder)"/>
+    </Match>
+
+    <!-- The timeout result of await is not part of its contract. -->
+    <Match>
+        <Bug pattern="RV_RETURN_VALUE_IGNORED"/>
+        <Class name="org.papoose.core.util.ResetableLatch"/>
+        <Method name="await"/>
+    </Match>
+
+    <!-- BundleClassLoader.getPermissions calls super.getPermissions(CodeSource). -->
+    <Match>
+        <Bug pattern="PERM_SUPER_NOT_CALLED_IN_GETPERMISSIONS"/>
+        <Class name="org.papoose.core.BundleClassLoader"/>
+    </Match>
+
+    <!-- The class loader of the system bundle is created by framework code. -->
+    <Match>
+        <Bug pattern="DP_CREATE_CLASSLOADER_INSIDE_DO_PRIVILEGED"/>
+        <Class name="org.papoose.core.util.BundleUtils"/>
+        <Method name="insertSystemClassLoader"/>
+    </Match>
+
+    <!-- The streams wrap a ByteArrayInputStream. Closing them releases nothing. -->
+    <Match>
+        <Bug pattern="OS_OPEN_STREAM"/>
+        <Class name="~org\.papoose\.store\.memory\.ArchiveMemoryStore.*"/>
+    </Match>
+
+    <!-- Methods that the code does not implement yet. -->
+    <Match>
+        <Bug pattern="ESync_EMPTY_SYNC,UC_USELESS_VOID_METHOD"/>
+        <Class name="org.papoose.core.ServiceRegistry"/>
+        <Method name="~(lock|unlock)"/>
+    </Match>
+    <Match>
+        <Bug pattern="DLS_DEAD_LOCAL_STORE,DLS_DEAD_LOCAL_STORE_SHADOWS_FIELD"/>
+        <Class name="org.papoose.core.BundleController"/>
+        <Method name="update"/>
+    </Match>
+    <Match>
+        <Bug pattern="DLS_DEAD_LOCAL_STORE"/>
+        <Class name="org.papoose.core.resolver.CheckPoint"/>
+        <Method name="nextBundle"/>
+    </Match>
+    <Match>
+        <Bug pattern="UCF_USELESS_CONTROL_FLOW"/>
+        <Class name="org.papoose.core.ConditionalPermissionAdminImpl"/>
+        <Method name="bundleChanged"/>
+    </Match>
+
+    <!-- Open defects. Fix the code and remove the entry. -->
+
+    <!-- The directory resource handles of the archive stores are created with a null entry,
+         and getName on them throws a NullPointerException. -->
+    <Match>
+        <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE"/>
+        <Class name="~org\.papoose\.store\.(file\.ArchiveFileStore|memory\.ArchiveMemoryStore)\$BundleDirectoryResourceLocation"/>
+    </Match>
+
+    <!-- Another person is fixing these classes. Remove each entry when that fix lands. -->
+    <Match>
+        <Bug pattern="DLS_DEAD_LOCAL_STORE"/>
+        <Class name="org.papoose.core.AdminPermission"/>
+    </Match>
+    <Match>
+        <Bug pattern="DM_BOXED_PRIMITIVE_FOR_COMPARE,NS_DANGEROUS_NON_SHORT_CIRCUIT"/>
+        <Class name="org.papoose.core.AbstractArchiveStore"/>
+    </Match>
+    <Match>
+        <Bug pattern="EQ_COMPARETO_USE_OBJECT_EQUALS"/>
+        <Class name="org.papoose.core.SystemArchiveStore"/>
+    </Match>
+
+</FindBugsFilter>
