@@ -4,33 +4,28 @@
 package org.papoose.core.resolver;
 
 import org.osgi.framework.Version;
-
 import org.papoose.core.descriptions.ExportDescription;
 
 /**
- * A simple wrapper to make sure that export descriptions are searched in
- * the proper order.  This wrapper assumes that <code>BundleImpl</code>
- * classes initially sort by their resolution status, i.e. resolved bundles
- * appear before un-resolved bundles.
+ * A simple wrapper to make sure that export descriptions are searched in the proper order. This
+ * wrapper assumes that <code>BundleImpl</code> classes initially sort by their resolution status,
+ * i.e. resolved bundles appear before un-resolved bundles.
  *
  * <p>TODO: So why don't we include status in compareTo()?
  */
-public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWrapper>
-{
+public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWrapper> {
     private final ExportDescription exportDescription;
     private final Candidate candidate;
     private final Version version;
 
     /**
-     * Creates a wrapper for an export description of a candidate.
-     * The constructor reads the version from the "version" parameter of the
-     * export description.
+     * Creates a wrapper for an export description of a candidate. The constructor reads the version
+     * from the "version" parameter of the export description.
      *
      * @param exportDescription the export description to wrap
      * @param candidate the candidate that supplies the export description
      */
-    public ExportDescriptionWrapper(ExportDescription exportDescription, Candidate candidate)
-    {
+    public ExportDescriptionWrapper(ExportDescription exportDescription, Candidate candidate) {
         this.exportDescription = exportDescription;
         this.candidate = candidate;
         this.version = (Version) exportDescription.getParameters().get("version");
@@ -43,8 +38,7 @@ public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWra
      *
      * @return the wrapped export description
      */
-    public ExportDescription getExportDescription()
-    {
+    public ExportDescription getExportDescription() {
         return exportDescription;
     }
 
@@ -53,22 +47,26 @@ public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWra
      *
      * @return the candidate that supplies the export description
      */
-    public Candidate getCandidate()
-    {
+    public Candidate getCandidate() {
         return candidate;
     }
 
-    public int compareTo(ExportDescriptionWrapper o)
-    {
+    public int compareTo(ExportDescriptionWrapper o) {
         int result = version.compareTo(o.version);
-        if (result == 0) result = (int) (candidate.getGeneration().getBundleId() - o.getCandidate().getGeneration().getBundleId());
-        if (result == 0) result = candidate.getGeneration().getState() - o.getCandidate().getGeneration().getState();
+        if (result == 0)
+            result =
+                    (int)
+                            (candidate.getGeneration().getBundleId()
+                                    - o.getCandidate().getGeneration().getBundleId());
+        if (result == 0)
+            result =
+                    candidate.getGeneration().getState()
+                            - o.getCandidate().getGeneration().getState();
         return result;
     }
 
     @Override
-    public boolean equals(Object o)
-    {
+    public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof ExportDescriptionWrapper)) return false;
 
@@ -78,14 +76,12 @@ public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWra
     }
 
     @Override
-    public int hashCode()
-    {
+    public int hashCode() {
         return exportDescription.hashCode();
     }
 
     @Override
-    public String toString()
-    {
+    public String toString() {
         return exportDescription.toString();
     }
 }

@@ -3,6 +3,15 @@
 
 package org.papoose.core.main;
 
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleException;
+import org.osgi.framework.launch.Framework;
+import org.osgi.framework.launch.FrameworkFactory;
+import org.osgi.service.startlevel.StartLevel;
+import org.papoose.core.PapooseConstants;
+import org.papoose.core.PapooseFrameworkFactory;
+
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -12,47 +21,31 @@ import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleContext;
-import org.osgi.framework.BundleException;
-import org.osgi.framework.launch.Framework;
-import org.osgi.framework.launch.FrameworkFactory;
-import org.osgi.service.startlevel.StartLevel;
-
-import org.papoose.core.PapooseConstants;
-import org.papoose.core.PapooseFrameworkFactory;
-
-
 /**
  * A simple class to instantiate a single instance of {@link Framework}.
  *
- * <p>Note that this class does not use the Java&#8482; SE 6 <code>ServiceLoader</code>
- * class to create a FrameworkFactory instance.  This class is hardcoded to always
- * instantiate an instance of {@link PapooseFrameworkFactory}.
- * from the resource.
+ * <p>Note that this class does not use the Java&#8482; SE 6 <code>ServiceLoader</code> class to
+ * create a FrameworkFactory instance. This class is hardcoded to always instantiate an instance of
+ * {@link PapooseFrameworkFactory}. from the resource.
  */
-public class Main
-{
+public class Main {
 
-    private final static String CLASS_NAME = Main.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
+    private static final String CLASS_NAME = Main.class.getName();
+    private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private static volatile Framework framework;
 
-    /**
-     * The property name used to specify whether the launcher should
-     * install a shutdown hook.
-     */
+    /** The property name used to specify whether the launcher should install a shutdown hook. */
     public static final String SHUTDOWN_HOOK_PROP = "papoose.shutdown.hook";
 
     /**
-     * The property name used to specify an URL to the configuration
-     * property file to be used for the created the framework instance.
+     * The property name used to specify an URL to the configuration property file to be used for
+     * the created the framework instance.
      */
     public static final String CONFIG_PROPERTIES_PROP = "papoose.config.properties";
 
     /**
-     * The property name used to specify the initial start level value that is
-     * assigned to a Bundle when it is first installed.
+     * The property name used to specify the initial start level value that is assigned to a Bundle
+     * when it is first installed.
      *
      * <p>See {@link StartLevel#setInitialBundleStartLevel(int)} for more details.
      */
@@ -62,40 +55,38 @@ public class Main
      * Construct an instance of {@link org.papoose.core.PapooseFramework}.
      *
      * <p>The steps taken are
+     *
      * <ol>
-     * <li>initialize the instance using properties from a properties file
-     * located located by a URL in the systems property "papoose.config.properties".</li>
-     * <li>install and optionally start bundles.  The lists of bundles to
-     * install are found under the following property keys:
-     * <dl>
-     * <dt>{@code papoose.auto.install}</dt>
-     * <dd>A space delimited list of bundle URLs to be installed when the
-     * framework has been started.</dd>
-     * <dt>{@code papoose.auto.install.N}</dt>
-     * <dd>A space delimited list of bundle URLs to be installed when the
-     * framework has been started.  When N is a non-negative integer the
-     * bundles that are installed have their start level set to that integer.</dd>
-     * <dt>{@code papoose.auto.start}</dt>
-     * <dd>A space delimited list of bundle URLs to be installed and started
-     * when the framework has been started.</dd>
-     * <dt>{@code papoose.auto.start.N}</dt>
-     * <dd>A space delimited list of bundle URLs to be installed and started
-     * when the framework has been started.  When N is a non-negative integer
-     * the bundles that are installed have their start level set to that
-     * integer.</dd>
-     * </dl>
-     * </li>
-     * <li>start the framework instance and wait for it to be stopped</li>
+     *   <li>initialize the instance using properties from a properties file located located by a
+     *       URL in the systems property "papoose.config.properties".
+     *   <li>install and optionally start bundles. The lists of bundles to install are found under
+     *       the following property keys:
+     *       <dl>
+     *         <dt>{@code papoose.auto.install}
+     *         <dd>A space delimited list of bundle URLs to be installed when the framework has been
+     *             started.
+     *         <dt>{@code papoose.auto.install.N}
+     *         <dd>A space delimited list of bundle URLs to be installed when the framework has been
+     *             started. When N is a non-negative integer the bundles that are installed have
+     *             their start level set to that integer.
+     *         <dt>{@code papoose.auto.start}
+     *         <dd>A space delimited list of bundle URLs to be installed and started when the
+     *             framework has been started.
+     *         <dt>{@code papoose.auto.start.N}
+     *         <dd>A space delimited list of bundle URLs to be installed and started when the
+     *             framework has been started. When N is a non-negative integer the bundles that are
+     *             installed have their start level set to that integer.
+     *       </dl>
+     *   <li>start the framework instance and wait for it to be stopped
      * </ol>
      *
-     * <p>The framework instance can be interrupted but an orderly shutdown by
-     * having a bundle call {@link Bundle#stop()} on the system bundle.
+     * <p>The framework instance can be interrupted but an orderly shutdown by having a bundle call
+     * {@link Bundle#stop()} on the system bundle.
      *
      * @param args not used
      * @throws Exception is thrown if there is an error starting the framework
      */
-    public static void main(String... args) throws Exception
-    {
+    public static void main(String... args) throws Exception {
         Properties configuration = obtainConfigProps();
 
         configuration.put(PapooseConstants.PAPOOSE_BOOT_LEVEL_SERVICES, "start-level");
@@ -104,24 +95,24 @@ public class Main
         FrameworkFactory factory = new PapooseFrameworkFactory();
         framework = factory.newFramework(configuration);
 
-        boolean enableHook = Boolean.parseBoolean(configuration.getProperty(SHUTDOWN_HOOK_PROP, "false"));
-        if (enableHook)
-        {
-            Runtime.getRuntime().addShutdownHook(new Thread("Papoose Shutdown Hook")
-            {
-                public void run()
-                {
-                    try
-                    {
-                        framework.stop();
-                        framework.waitForStop(0);
-                    }
-                    catch (BundleException | InterruptedException e)
-                    {
-                        LOGGER.log(Level.WARNING, "Error stopping framework from JVM shutdown hook", e);
-                    }
-                }
-            });
+        boolean enableHook =
+                Boolean.parseBoolean(configuration.getProperty(SHUTDOWN_HOOK_PROP, "false"));
+        if (enableHook) {
+            Runtime.getRuntime()
+                    .addShutdownHook(
+                            new Thread("Papoose Shutdown Hook") {
+                                public void run() {
+                                    try {
+                                        framework.stop();
+                                        framework.waitForStop(0);
+                                    } catch (BundleException | InterruptedException e) {
+                                        LOGGER.log(
+                                                Level.WARNING,
+                                                "Error stopping framework from JVM shutdown hook",
+                                                e);
+                                    }
+                                }
+                            });
         }
 
         framework.init();
@@ -136,104 +127,83 @@ public class Main
     }
 
     /**
-     * Process possible bundle install and start requests that may be present
-     * in the configuration.
+     * Process possible bundle install and start requests that may be present in the configuration.
      *
      * @param configuration the configuration which may contain bundle install and start requests
      */
-    private static void processBundleRequests(Properties configuration)
-    {
+    private static void processBundleRequests(Properties configuration) {
         BundleContext context = framework.getBundleContext();
-        StartLevel startLevel = (StartLevel) context.getService(context.getServiceReference(StartLevel.class.getName()));
+        StartLevel startLevel =
+                (StartLevel)
+                        context.getService(context.getServiceReference(StartLevel.class.getName()));
 
-        if (startLevel == null)
-        {
+        if (startLevel == null) {
             LOGGER.log(Level.WARNING, "Unable to find StartLevel service");
-        }
-        else if (configuration.contains(BUNDLE_START_LEVEL))
-        {
+        } else if (configuration.contains(BUNDLE_START_LEVEL)) {
             String initialBundleStartLevel = configuration.getProperty(BUNDLE_START_LEVEL);
-            try
-            {
+            try {
                 startLevel.setInitialBundleStartLevel(Integer.parseInt(initialBundleStartLevel));
-            }
-            catch (NumberFormatException nfe)
-            {
-                LOGGER.log(Level.WARNING, "Unable to parse initial bundle start level " + initialBundleStartLevel, nfe);
+            } catch (NumberFormatException nfe) {
+                LOGGER.log(
+                        Level.WARNING,
+                        "Unable to parse initial bundle start level " + initialBundleStartLevel,
+                        nfe);
             }
         }
 
         List<Bundle> start = new ArrayList<>();
-        for (String key : configuration.stringPropertyNames())
-        {
-            if (key.startsWith("papoose.auto.install") || key.startsWith("papoose.auto.start"))
-            {
+        for (String key : configuration.stringPropertyNames()) {
+            if (key.startsWith("papoose.auto.install") || key.startsWith("papoose.auto.start")) {
                 String[] tokens = key.split("\\.");
                 int level = -1;
-                try
-                {
+                try {
                     if (tokens.length == 4) level = Integer.parseInt(tokens[3]);
-                }
-                catch (NumberFormatException nfe)
-                {
+                } catch (NumberFormatException nfe) {
                     LOGGER.log(Level.WARNING, "Unable to parse bundle start level " + key, nfe);
                 }
                 String[] urls = configuration.getProperty(key).split(" ");
 
-                for (String url : urls)
-                {
+                for (String url : urls) {
                     if (url.charAt(0) == '"') url = url.substring(1, url.length() - 1);
 
-                    try
-                    {
+                    try {
                         Bundle bundle = context.installBundle(url);
-                        if (startLevel != null && level >= 0) startLevel.setBundleStartLevel(bundle, level);
+                        if (startLevel != null && level >= 0)
+                            startLevel.setBundleStartLevel(bundle, level);
                         if (key.startsWith("papoose.auto.start")) start.add(bundle);
-                    }
-                    catch (BundleException be)
-                    {
+                    } catch (BundleException be) {
                         LOGGER.log(Level.WARNING, "Unable to install " + url, be);
                     }
                 }
             }
         }
 
-        for (Bundle bundle : start)
-        {
-            try
-            {
+        for (Bundle bundle : start) {
+            try {
                 bundle.start();
-            }
-            catch (BundleException be)
-            {
+            } catch (BundleException be) {
                 LOGGER.log(Level.WARNING, "Unable to start " + bundle.getLocation(), be);
             }
         }
     }
 
     /**
-     * Load a properties file specified by the URL in the system property
-     * <code>papoose.config.properties</code>.  If that property does not exist
-     * or of there is a problem loading the file then an empty properties
-     * object is returned.
+     * Load a properties file specified by the URL in the system property <code>
+     * papoose.config.properties</code>. If that property does not exist or of there is a problem
+     * loading the file then an empty properties object is returned.
      *
-     * @return a properties file specified by the URL in the system property <code>papoose.config.properties</code>
+     * @return a properties file specified by the URL in the system property <code>
+     *     papoose.config.properties</code>
      */
-    private static Properties obtainConfigProps()
-    {
+    private static Properties obtainConfigProps() {
         Properties properties = new Properties();
 
         String urlString = System.getProperty(CONFIG_PROPERTIES_PROP);
-        try
-        {
+        try {
             properties.load(new URL(urlString).openStream());
-        }
-        catch (MalformedURLException mue)
-        {
+        } catch (MalformedURLException mue) {
             LOGGER.log(Level.WARNING, "Bad properties URL " + urlString, mue);
-        }
-        catch (IOException ioe)
-        {
+        } catch (IOException ioe) {
             LOGGER.log(Level.WARNING, "Unable to open URL", ioe);
         }
 

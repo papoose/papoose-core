@@ -6,14 +6,13 @@ package org.papoose.core.util;
 /**
  * Spring's default <code>toString()</code> styler.
  *
- * <p>This class is used by {@link ToStringCreator} to style <code>toString()</code>
- * output in a consistent manner according to Spring conventions.
+ * <p>This class is used by {@link ToStringCreator} to style <code>toString()</code> output in a
+ * consistent manner according to Spring conventions.
  *
  * @author Keith Donald
  * @author Juergen Hoeller
  */
-public class DefaultToStringStyler implements ToStringStyler
-{
+public class DefaultToStringStyler implements ToStringStyler {
     private final ValueStyler valueStyler;
 
     /**
@@ -21,8 +20,7 @@ public class DefaultToStringStyler implements ToStringStyler
      *
      * @param valueStyler the ValueStyler to use
      */
-    public DefaultToStringStyler(ValueStyler valueStyler)
-    {
+    public DefaultToStringStyler(ValueStyler valueStyler) {
         assert valueStyler != null;
         this.valueStyler = valueStyler;
     }
@@ -32,21 +30,15 @@ public class DefaultToStringStyler implements ToStringStyler
      *
      * @return the value styler
      */
-    protected final ValueStyler getValueStyler()
-    {
+    protected final ValueStyler getValueStyler() {
         return this.valueStyler;
     }
 
-
-    public void styleStart(StringBuilder buffer, Object obj)
-    {
-        if (!obj.getClass().isArray())
-        {
+    public void styleStart(StringBuilder buffer, Object obj) {
+        if (!obj.getClass().isArray()) {
             buffer.append('[').append(ClassUtils.getShortName(obj.getClass()));
             styleIdentityHashCode(buffer, obj);
-        }
-        else
-        {
+        } else {
             buffer.append('[');
             styleIdentityHashCode(buffer, obj);
             buffer.append(' ');
@@ -54,19 +46,16 @@ public class DefaultToStringStyler implements ToStringStyler
         }
     }
 
-    private void styleIdentityHashCode(StringBuilder buffer, Object obj)
-    {
+    private void styleIdentityHashCode(StringBuilder buffer, Object obj) {
         buffer.append('@');
         buffer.append(Integer.toHexString(System.identityHashCode(obj)));
     }
 
-    public void styleEnd(StringBuilder buffer, Object o)
-    {
+    public void styleEnd(StringBuilder buffer, Object o) {
         buffer.append(']');
     }
 
-    public void styleField(StringBuilder buffer, String fieldName, Object value)
-    {
+    public void styleField(StringBuilder buffer, String fieldName, Object value) {
         styleFieldStart(buffer, fieldName);
         styleValue(buffer, value);
         styleFieldEnd(buffer, fieldName);
@@ -75,31 +64,26 @@ public class DefaultToStringStyler implements ToStringStyler
     /**
      * Appends a space, the field name, and {@code " = "} to the buffer.
      *
-     * @param buffer    the buffer to append to
+     * @param buffer the buffer to append to
      * @param fieldName the name of the field
      */
-    protected void styleFieldStart(StringBuilder buffer, String fieldName)
-    {
+    protected void styleFieldStart(StringBuilder buffer, String fieldName) {
         buffer.append(' ').append(fieldName).append(" = ");
     }
 
     /**
      * Appends the end of a field to the buffer. This implementation appends nothing.
      *
-     * @param buffer    the buffer to append to
+     * @param buffer the buffer to append to
      * @param fieldName the name of the field
      */
-    protected void styleFieldEnd(StringBuilder buffer, String fieldName)
-    {
-    }
+    protected void styleFieldEnd(StringBuilder buffer, String fieldName) {}
 
-    public void styleValue(StringBuilder buffer, Object value)
-    {
+    public void styleValue(StringBuilder buffer, Object value) {
         buffer.append(this.valueStyler.style(value));
     }
 
-    public void styleFieldSeparator(StringBuilder buffer)
-    {
+    public void styleFieldSeparator(StringBuilder buffer) {
         buffer.append(',');
     }
 }

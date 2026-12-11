@@ -3,6 +3,12 @@
 
 package org.papoose.core.mock;
 
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleException;
+import org.osgi.framework.ServiceReference;
+import org.osgi.framework.Version;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -10,143 +16,101 @@ import java.util.Dictionary;
 import java.util.Enumeration;
 import java.util.Map;
 
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleContext;
-import org.osgi.framework.BundleException;
-import org.osgi.framework.ServiceReference;
-import org.osgi.framework.Version;
-
-
-/**
- */
-public class MockBundle implements Bundle
-{
-    public int getState()
-    {
+/** */
+public class MockBundle implements Bundle {
+    public int getState() {
         return 0;
     }
 
-    public void start(int options) throws BundleException
-    {
-    }
+    public void start(int options) throws BundleException {}
 
-    public void start() throws BundleException
-    {
-    }
+    public void start() throws BundleException {}
 
-    public void stop(int options) throws BundleException
-    {
-    }
+    public void stop(int options) throws BundleException {}
 
-    public void stop() throws BundleException
-    {
-    }
+    public void stop() throws BundleException {}
 
-    public void update(InputStream input) throws BundleException
-    {
-    }
+    public void update(InputStream input) throws BundleException {}
 
-    public void update() throws BundleException
-    {
-    }
+    public void update() throws BundleException {}
 
-    public void uninstall() throws BundleException
-    {
-    }
+    public void uninstall() throws BundleException {}
 
     @SuppressWarnings("rawtypes")
-    public Dictionary getHeaders()
-    {
+    public Dictionary getHeaders() {
         return null;
     }
 
-    public long getBundleId()
-    {
+    public long getBundleId() {
         return 0;
     }
 
-    public String getLocation()
-    {
+    public String getLocation() {
         return null;
     }
 
-    public ServiceReference[] getRegisteredServices()
-    {
+    public ServiceReference[] getRegisteredServices() {
         return new ServiceReference[0];
     }
 
-    public ServiceReference[] getServicesInUse()
-    {
+    public ServiceReference[] getServicesInUse() {
         return new ServiceReference[0];
     }
 
-    public boolean hasPermission(Object permission)
-    {
+    public boolean hasPermission(Object permission) {
         return false;
     }
 
-    public URL getResource(String name)
-    {
+    public URL getResource(String name) {
         return null;
     }
 
     @SuppressWarnings("rawtypes")
-    public Dictionary getHeaders(String locale)
-    {
+    public Dictionary getHeaders(String locale) {
         return null;
     }
 
-    public String getSymbolicName()
-    {
+    public String getSymbolicName() {
         return null;
     }
 
-    public Class<?> loadClass(String name) throws ClassNotFoundException
-    {
-        return null;
-    }
-
-    @SuppressWarnings("rawtypes")
-    public Enumeration getResources(String name) throws IOException
-    {
+    public Class<?> loadClass(String name) throws ClassNotFoundException {
         return null;
     }
 
     @SuppressWarnings("rawtypes")
-    public Enumeration getEntryPaths(String path)
-    {
+    public Enumeration getResources(String name) throws IOException {
         return null;
     }
 
-    public URL getEntry(String path)
-    {
+    @SuppressWarnings("rawtypes")
+    public Enumeration getEntryPaths(String path) {
         return null;
     }
 
-    public long getLastModified()
-    {
+    public URL getEntry(String path) {
+        return null;
+    }
+
+    public long getLastModified() {
         return 0;
     }
 
     @SuppressWarnings("rawtypes")
-    public Enumeration findEntries(String path, String filePattern, boolean recurse)
-    {
+    public Enumeration findEntries(String path, String filePattern, boolean recurse) {
         return null;
     }
 
-    public BundleContext getBundleContext()
-    {
+    public BundleContext getBundleContext() {
         return null;
     }
 
     @SuppressWarnings("rawtypes")
-    public Map getSignerCertificates(int signersType)
-    {
+    public Map getSignerCertificates(int signersType) {
         return null;
     }
 
-    public Version getVersion()
-    {
+    public Version getVersion() {
         return null;
     }
 }

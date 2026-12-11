@@ -3,23 +3,18 @@
 
 package org.papoose.core.filter;
 
+import org.papoose.core.util.Util;
+
 import java.util.Collection;
 import java.util.Dictionary;
 
-import org.papoose.core.util.Util;
-
-
-/**
- *
- */
-class Substr implements Expr
-{
+/** */
+class Substr implements Expr {
     private final String attribute;
     private final String[] values;
     private transient volatile String string;
 
-    public Substr(String attribute, String[] values)
-    {
+    public Substr(String attribute, String[] values) {
         assert attribute != null;
         assert values != null;
         assert values.length >= 2;
@@ -28,42 +23,31 @@ class Substr implements Expr
         this.values = values;
     }
 
-    public boolean match(Dictionary<String, Object> dictionary)
-    {
+    public boolean match(Dictionary<String, Object> dictionary) {
         Object test = dictionary.get(attribute);
-        if (test instanceof String)
-        {
+        if (test instanceof String) {
             return match((String) test);
-        }
-        else if (test instanceof String[])
-        {
-            for (String element : (String[]) test) if (element != null && match(element)) return true;
+        } else if (test instanceof String[]) {
+            for (String element : (String[]) test)
+                if (element != null && match(element)) return true;
             return false;
-        }
-        else if (test instanceof Collection)
-        {
-            for (Object element : (Collection) test)
-            {
+        } else if (test instanceof Collection) {
+            for (Object element : (Collection) test) {
                 if (!(element instanceof String)) return false;
                 if (match((String) element)) return true;
             }
             return false;
-        }
-        else
-        {
+        } else {
             return false;
         }
     }
 
-    protected boolean match(String test)
-    {
+    protected boolean match(String test) {
         return Util.match(values, test);
     }
 
-    public String toString()
-    {
-        if (string == null)
-        {
+    public String toString() {
+        if (string == null) {
             StringBuilder builder = new StringBuilder();
 
             builder.append('(');
@@ -71,12 +55,12 @@ class Substr implements Expr
             builder.append('=');
             if (values[0].length() != 0) builder.append(values[0]);
             builder.append('*');
-            for (int i = 1; i < values.length - 1; i++)
-            {
+            for (int i = 1; i < values.length - 1; i++) {
                 builder.append(escape(values[i]));
                 builder.append('*');
             }
-            if (values[values.length - 1].length() != 0) builder.append(escape(values[values.length - 1]));
+            if (values[values.length - 1].length() != 0)
+                builder.append(escape(values[values.length - 1]));
             builder.append(')');
 
             string = builder.toString();
@@ -84,35 +68,32 @@ class Substr implements Expr
         return string;
     }
 
-    private StringBuilder escape(String string)
-    {
+    private StringBuilder escape(String string) {
         StringBuilder builder = new StringBuilder();
 
-        for (int i = 0; i < string.length(); i++)
-        {
+        for (int i = 0; i < string.length(); i++) {
             char c = string.charAt(i);
-            switch (c)
-            {
+            switch (c) {
                 case '\\':
-                {
-                    builder.append("\\\\");
-                    break;
-                }
+                    {
+                        builder.append("\\\\");
+                        break;
+                    }
                 case '(':
-                {
-                    builder.append("\\(");
-                    break;
-                }
+                    {
+                        builder.append("\\(");
+                        break;
+                    }
                 case '*':
-                {
-                    builder.append("\\*");
-                    break;
-                }
+                    {
+                        builder.append("\\*");
+                        break;
+                    }
                 case ')':
-                {
-                    builder.append("\\)");
-                    break;
-                }
+                    {
+                        builder.append("\\)");
+                        break;
+                    }
                 default:
                     builder.append(c);
             }
@@ -121,4 +102,3 @@ class Substr implements Expr
         return builder;
     }
 }
-

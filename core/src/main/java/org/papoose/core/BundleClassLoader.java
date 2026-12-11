@@ -3,6 +3,17 @@
 
 package org.papoose.core;
 
+import org.apache.xbean.classloader.NamedClassLoader;
+import org.apache.xbean.classloader.ResourceHandle;
+import org.apache.xbean.classloader.ResourceLocation;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleException;
+import org.osgi.framework.BundleReference;
+import org.osgi.framework.FrameworkEvent;
+import org.papoose.core.descriptions.DynamicDescription;
+import org.papoose.core.descriptions.ImportDescription;
+import org.papoose.core.spi.ArchiveStore;
+
 import java.io.IOException;
 import java.net.URL;
 import java.security.AccessController;
@@ -21,27 +32,12 @@ import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 
-import org.apache.xbean.classloader.NamedClassLoader;
-import org.apache.xbean.classloader.ResourceHandle;
-import org.apache.xbean.classloader.ResourceLocation;
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleException;
-import org.osgi.framework.BundleReference;
-import org.osgi.framework.FrameworkEvent;
-
-import org.papoose.core.descriptions.DynamicDescription;
-import org.papoose.core.descriptions.ImportDescription;
-import org.papoose.core.spi.ArchiveStore;
-
-
 /**
- * The class loader of a bundle generation. It loads classes through the wires
- * of the generation, the required bundles, the bound class path and the
- * dynamic imports.
+ * The class loader of a bundle generation. It loads classes through the wires of the generation,
+ * the required bundles, the bound class path and the dynamic imports.
  */
-public class BundleClassLoader extends NamedClassLoader implements BundleReference
-{
-    private final static URL[] EMPTY_URLS = new URL[0];
+public class BundleClassLoader extends NamedClassLoader implements BundleReference {
+    private static final URL[] EMPTY_URLS = new URL[0];
     private final Papoose framework;
     private final BundleGeneration bundleGeneration;
     private final Set<Wire> wires;
@@ -53,31 +49,34 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     private volatile boolean lazyActivation;
 
     /**
-     * Creates a class loader for a bundle generation. The class loader uses the
-     * location of the bundle as its name and the framework class loader as its
-     * parent.
+     * Creates a class loader for a bundle generation. The class loader uses the location of the
+     * bundle as its name and the framework class loader as its parent.
      *
-     * @param framework        the framework instance
+     * @param framework the framework instance
      * @param bundleGeneration the bundle generation that owns this class loader
-     * @param wires            the wires of the imported packages
-     * @param requiredBundles  the wires to the required bundles
+     * @param wires the wires of the imported packages
+     * @param requiredBundles the wires to the required bundles
      * @param exportedPackages the names of the packages that the bundle exports
-     * @param dynamicImports   the dynamic import descriptions of the bundle
-     * @param boundClassPath   the bound class path of the bundle
-     * @param archiveStores    the archive stores that {@link #findLibrary(String)}
-     *                         searches for native libraries
+     * @param dynamicImports the dynamic import descriptions of the bundle
+     * @param boundClassPath the bound class path of the bundle
+     * @param archiveStores the archive stores that {@link #findLibrary(String)} searches for native
+     *     libraries
      * @throws BundleException this constructor does not throw this exception
      */
-    public BundleClassLoader(Papoose framework,
-                             BundleGeneration bundleGeneration,
-                             Set<Wire> wires,
-                             List<Wire> requiredBundles,
-                             String[] exportedPackages,
-                             List<DynamicDescription> dynamicImports,
-                             List<ResourceLocation> boundClassPath,
-                             Set<ArchiveStore> archiveStores) throws BundleException
-    {
-        super(bundleGeneration.getBundleController().getLocation(), EMPTY_URLS, framework.getClassLoader());
+    public BundleClassLoader(
+            Papoose framework,
+            BundleGeneration bundleGeneration,
+            Set<Wire> wires,
+            List<Wire> requiredBundles,
+            String[] exportedPackages,
+            List<DynamicDescription> dynamicImports,
+            List<ResourceLocation> boundClassPath,
+            Set<ArchiveStore> archiveStores)
+            throws BundleException {
+        super(
+                bundleGeneration.getBundleController().getLocation(),
+                EMPTY_URLS,
+                framework.getClassLoader());
 
         assert wires != null;
         assert requiredBundles != null;
@@ -93,16 +92,12 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         this.archiveStores = archiveStores;
     }
 
-    /**
-     * {@inheritDoc}
-     */
-    public Bundle getBundle()
-    {
+    /** {@inheritDoc} */
+    public Bundle getBundle() {
         return bundleGeneration.getBundleController();
     }
 
-    BundleGeneration getBundleGeneration()
-    {
+    BundleGeneration getBundleGeneration() {
         return bundleGeneration;
     }
 
@@ -111,8 +106,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
      *
      * @return an unmodifiable view of the wires
      */
-    public Set<Wire> getWires()
-    {
+    public Set<Wire> getWires() {
         return Collections.unmodifiableSet(wires);
     }
 
@@ -121,8 +115,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
      *
      * @return a copy of the package names
      */
-    public String[] getExportedPackages()
-    {
+    public String[] getExportedPackages() {
         String[] result = new String[exportedPackages.length];
 
         System.arraycopy(exportedPackages, 0, result, 0, result.length);
@@ -130,33 +123,27 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         return result;
     }
 
-    boolean isLazyActivation()
-    {
+    boolean isLazyActivation() {
         return lazyActivation;
     }
 
-    void setLazyActivation(boolean lazyActivation)
-    {
+    void setLazyActivation(boolean lazyActivation) {
         this.lazyActivation = lazyActivation;
     }
 
-    @SuppressWarnings({ "EmptyCatchBlock" })
-    public Class<?> loadClass(String className) throws ClassNotFoundException
-    {
+    @SuppressWarnings({"EmptyCatchBlock"})
+    public Class<?> loadClass(String className) throws ClassNotFoundException {
         if (className.startsWith("java.")) return getParent().loadClass(className);
 
         String packageName = className.substring(0, Math.max(0, className.lastIndexOf('.')));
 
-        for (String delegate : framework.getBootDelegates())
-        {
-            if ((delegate.endsWith(".") && packageName.regionMatches(0, delegate, 0, delegate.length() - 1)) || packageName.equals(delegate))
-            {
-                try
-                {
+        for (String delegate : framework.getBootDelegates()) {
+            if ((delegate.endsWith(".")
+                            && packageName.regionMatches(0, delegate, 0, delegate.length() - 1))
+                    || packageName.equals(delegate)) {
+                try {
                     return getParent().loadClass(className);
-                }
-                catch (ClassNotFoundException doNothing)
-                {
+                } catch (ClassNotFoundException doNothing) {
                 }
             }
         }
@@ -164,47 +151,40 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         return delegateLoadClass(className);
     }
 
-    public URL getResource(String resourceName)
-    {
-        try
-        {
+    public URL getResource(String resourceName) {
+        try {
             Enumeration<URL> enumeration = huntResources(resourceName, true);
 
             if (enumeration.hasMoreElements()) return enumeration.nextElement();
             return null;
-        }
-        catch (IOException ioe)
-        {
+        } catch (IOException ioe) {
             return null;
         }
     }
 
-    public Enumeration<URL> findResources(String resourceName)
-    {
-        try
-        {
+    public Enumeration<URL> findResources(String resourceName) {
+        try {
             return huntResources(resourceName, false);
-        }
-        catch (IOException ioe)
-        {
+        } catch (IOException ioe) {
             return Collections.enumeration(Collections.<URL>emptySet());
         }
     }
 
-    private Enumeration<URL> huntResources(String resourceName, boolean stopAtFirst) throws IOException
-    {
-        if (resourceName.startsWith("/")) resourceName = resourceName.substring(1, resourceName.length());
+    private Enumeration<URL> huntResources(String resourceName, boolean stopAtFirst)
+            throws IOException {
+        if (resourceName.startsWith("/"))
+            resourceName = resourceName.substring(1, resourceName.length());
 
         if (resourceName.startsWith("java/")) return getParent().getResources(resourceName);
 
         String packageName = resourceName.substring(0, Math.max(0, resourceName.lastIndexOf('/')));
 
-        for (String delegate : framework.getBootDelegates())
-        {
+        for (String delegate : framework.getBootDelegates()) {
             delegate = delegate.replace(".", "/");
 
-            if ((delegate.endsWith("/") && packageName.regionMatches(0, delegate, 0, delegate.length() - 1)) || packageName.equals(delegate))
-            {
+            if ((delegate.endsWith("/")
+                            && packageName.regionMatches(0, delegate, 0, delegate.length() - 1))
+                    || packageName.equals(delegate)) {
                 return getParent().getResources(resourceName);
             }
         }
@@ -212,57 +192,57 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         return delegateHuntResources(resourceName, stopAtFirst);
     }
 
-    private Enumeration<URL> delegateHuntResources(String resourceName, boolean stopAtFirst)
-    {
+    private Enumeration<URL> delegateHuntResources(String resourceName, boolean stopAtFirst) {
         String packageName = resourceName.substring(0, Math.max(0, resourceName.lastIndexOf('/')));
 
-        for (Wire wire : wires)
-        {
-            if (wire.validFor(resourceName)) return wire.getBundleClassLoader().delegateHuntResources(resourceName, stopAtFirst);
+        for (Wire wire : wires) {
+            if (wire.validFor(resourceName))
+                return wire.getBundleClassLoader().delegateHuntResources(resourceName, stopAtFirst);
         }
 
-        for (Wire wire : requiredBundles)
-        {
-            if (wire.validFor(resourceName)) return wire.getBundleClassLoader().delegateHuntResources(resourceName, stopAtFirst);
+        for (Wire wire : requiredBundles) {
+            if (wire.validFor(resourceName))
+                return wire.getBundleClassLoader().delegateHuntResources(resourceName, stopAtFirst);
         }
 
         List<URL> urls = new ArrayList<>();
-        for (ResourceLocation location : boundClassPath)
-        {
+        for (ResourceLocation location : boundClassPath) {
             ResourceHandle resourceHandle = location.getResourceHandle(resourceName);
-            if (resourceHandle != null)
-            {
+            if (resourceHandle != null) {
                 urls.add(resourceHandle.getUrl());
             }
         }
         if (!urls.isEmpty()) return Collections.enumeration(urls);
 
-
-        for (String exportedPackage : exportedPackages)
-        {
-            if (exportedPackage.equals(packageName)) return Collections.enumeration(Collections.<URL>emptySet());
+        for (String exportedPackage : exportedPackages) {
+            if (exportedPackage.equals(packageName))
+                return Collections.enumeration(Collections.<URL>emptySet());
         }
 
-        synchronized (dynamicImports)
-        {
-            for (DynamicDescription dynamicDescription : dynamicImports)
-            {
-                for (String packagePattern : dynamicDescription.getPackagePatterns())
-                {
+        synchronized (dynamicImports) {
+            for (DynamicDescription dynamicDescription : dynamicImports) {
+                for (String packagePattern : dynamicDescription.getPackagePatterns()) {
                     if (packagePattern.length() == 0
-                        || (packagePattern.endsWith("/") && packageName.startsWith(packagePattern))
-                        || packageName.equals(packagePattern))
-                    {
+                            || (packagePattern.endsWith("/")
+                                    && packageName.startsWith(packagePattern))
+                            || packageName.equals(packagePattern)) {
                         BundleController bundleController = bundleGeneration.getBundleController();
-                        ImportDescription importDescription = new ImportDescription(Collections.singleton(packageName), dynamicDescription.getParameters());
+                        ImportDescription importDescription =
+                                new ImportDescription(
+                                        Collections.singleton(packageName),
+                                        dynamicDescription.getParameters());
 
-                        Wire wire = bundleController.getFramework().getBundleManager().resolve(bundleController, importDescription);
+                        Wire wire =
+                                bundleController
+                                        .getFramework()
+                                        .getBundleManager()
+                                        .resolve(bundleController, importDescription);
 
-                        if (wire != null)
-                        {
+                        if (wire != null) {
                             wires.add(wire);
 
-                            return wire.getBundleClassLoader().delegateHuntResources(resourceName, stopAtFirst);
+                            return wire.getBundleClassLoader()
+                                    .delegateHuntResources(resourceName, stopAtFirst);
                         }
                     }
                 }
@@ -272,97 +252,89 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         return Collections.enumeration(Collections.<URL>emptySet());
     }
 
-    protected String findLibrary(String libname)
-    {
+    protected String findLibrary(String libname) {
         String path = null;
-        for (ArchiveStore store : archiveStores)
-        {
+        for (ArchiveStore store : archiveStores) {
             if ((path = store.loadLibrary(libname)) != null) break;
         }
         return path;
     }
 
     /**
-     * Loads a class without boot delegation. The method searches these
-     * sources in this order:
+     * Loads a class without boot delegation. The method searches these sources in this order:
+     *
      * <ol>
-     * <li>the classes that this class loader loaded before</li>
-     * <li>the wires of the imported packages</li>
-     * <li>the wires to the required bundles</li>
-     * <li>the bound class path</li>
-     * <li>the dynamic imports</li>
+     *   <li>the classes that this class loader loaded before
+     *   <li>the wires of the imported packages
+     *   <li>the wires to the required bundles
+     *   <li>the bound class path
+     *   <li>the dynamic imports
      * </ol>
      *
-     * <p>If a wire of an imported package matches the class, the method loads
-     * the class from that wire only. If the bundle exports the package of the
-     * class, the search stops after the bound class path. For a dynamic import
-     * that matches the package, the method asks the bundle manager for a wire.
-     * The method adds that wire to the wires of this class loader.
+     * <p>If a wire of an imported package matches the class, the method loads the class from that
+     * wire only. If the bundle exports the package of the class, the search stops after the bound
+     * class path. For a dynamic import that matches the package, the method asks the bundle manager
+     * for a wire. The method adds that wire to the wires of this class loader.
      *
      * @param className the name of the class
      * @return the class
      * @throws ClassNotFoundException if the method cannot find the class
      */
-    @SuppressWarnings({ "EmptyCatchBlock" })
-    protected synchronized Class<?> delegateLoadClass(String className) throws ClassNotFoundException
-    {
+    @SuppressWarnings({"EmptyCatchBlock"})
+    protected synchronized Class<?> delegateLoadClass(String className)
+            throws ClassNotFoundException {
         Class<?> clazz = findLoadedClass(className);
 
-        if (clazz != null)
-        {
+        if (clazz != null) {
             return clazz;
         }
 
         String packageName = className.substring(0, Math.max(0, className.lastIndexOf('.')));
 
         String wireCheck = className.replace('.', '/');
-        for (Wire wire : wires)
-        {
-            if (wire.validFor(wireCheck)) return wire.getBundleClassLoader().delegateLoadClass(className);
+        for (Wire wire : wires) {
+            if (wire.validFor(wireCheck))
+                return wire.getBundleClassLoader().delegateLoadClass(className);
         }
 
-        for (Wire wire : requiredBundles)
-        {
-            try
-            {
-                if (wire.validFor(wireCheck)) return wire.getBundleClassLoader().delegateLoadClass(className);
-            }
-            catch (ClassNotFoundException doNothing)
-            {
+        for (Wire wire : requiredBundles) {
+            try {
+                if (wire.validFor(wireCheck))
+                    return wire.getBundleClassLoader().delegateLoadClass(className);
+            } catch (ClassNotFoundException doNothing) {
             }
         }
 
-        for (ResourceLocation location : boundClassPath)
-        {
-            try
-            {
+        for (ResourceLocation location : boundClassPath) {
+            try {
                 return findClass(location, className);
-            }
-            catch (ClassNotFoundException doNothing)
-            {
+            } catch (ClassNotFoundException doNothing) {
             }
         }
 
-        for (String exportedPackage : exportedPackages)
-        {
-            if (exportedPackage.equals(packageName)) throw new ClassNotFoundException("Package " + packageName + " for " + className);
+        for (String exportedPackage : exportedPackages) {
+            if (exportedPackage.equals(packageName))
+                throw new ClassNotFoundException("Package " + packageName + " for " + className);
         }
 
-        for (DynamicDescription dynamicDescription : dynamicImports)
-        {
-            for (String packagePattern : dynamicDescription.getPackagePatterns())
-            {
+        for (DynamicDescription dynamicDescription : dynamicImports) {
+            for (String packagePattern : dynamicDescription.getPackagePatterns()) {
                 if (packagePattern.length() == 0
-                    || (packagePattern.endsWith(".") && packageName.startsWith(packagePattern))
-                    || packageName.equals(packagePattern))
-                {
+                        || (packagePattern.endsWith(".") && packageName.startsWith(packagePattern))
+                        || packageName.equals(packagePattern)) {
                     BundleController bundleController = bundleGeneration.getBundleController();
-                    ImportDescription importDescription = new ImportDescription(Collections.singleton(packageName), dynamicDescription.getParameters());
+                    ImportDescription importDescription =
+                            new ImportDescription(
+                                    Collections.singleton(packageName),
+                                    dynamicDescription.getParameters());
 
-                    Wire wire = bundleController.getFramework().getBundleManager().resolve(bundleController, importDescription);
+                    Wire wire =
+                            bundleController
+                                    .getFramework()
+                                    .getBundleManager()
+                                    .resolve(bundleController, importDescription);
 
-                    if (wire != null)
-                    {
+                    if (wire != null) {
                         // todo: should we remove this description if a wire is created?
                         wires.add(wire);
 
@@ -375,92 +347,99 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         throw new ClassNotFoundException();
     }
 
-    private Class<?> findClass(final ResourceLocation location, final String className) throws ClassNotFoundException
-    {
-        try
-        {
-            return AccessController.doPrivileged((PrivilegedExceptionAction<Class<?>>) () ->
-            {
-                BundleManager manager = framework.getBundleManager();
+    private Class<?> findClass(final ResourceLocation location, final String className)
+            throws ClassNotFoundException {
+        try {
+            return AccessController.doPrivileged(
+                    (PrivilegedExceptionAction<Class<?>>)
+                            () -> {
+                                BundleManager manager = framework.getBundleManager();
 
-                // first think check if we are allowed to define the package
-                SecurityManager securityManager = System.getSecurityManager();
-                if (securityManager != null)
-                {
-                    int packageEnd = className.lastIndexOf('.');
-                    if (packageEnd >= 0)
-                    {
-                        String packageName = className.substring(0, packageEnd);
-                        securityManager.checkPackageDefinition(packageName);
-                    }
-                }
+                                // first think check if we are allowed to define the package
+                                SecurityManager securityManager = System.getSecurityManager();
+                                if (securityManager != null) {
+                                    int packageEnd = className.lastIndexOf('.');
+                                    if (packageEnd >= 0) {
+                                        String packageName = className.substring(0, packageEnd);
+                                        securityManager.checkPackageDefinition(packageName);
+                                    }
+                                }
 
-                // convert the class name to a file name
-                String resourceName = className.replace('.', '/') + ".class";
+                                // convert the class name to a file name
+                                String resourceName = className.replace('.', '/') + ".class";
 
-                // find the class file resource
-                ResourceHandle resourceHandle = location.getResourceHandle(resourceName);
+                                // find the class file resource
+                                ResourceHandle resourceHandle =
+                                        location.getResourceHandle(resourceName);
 
-                if (resourceHandle == null) throw new ClassNotFoundException(className);
+                                if (resourceHandle == null)
+                                    throw new ClassNotFoundException(className);
 
-                byte[] bytes;
-                Manifest manifest;
-                try
-                {
-                    // get the bytes from the class file
-                    bytes = resourceHandle.getBytes();
+                                byte[] bytes;
+                                Manifest manifest;
+                                try {
+                                    // get the bytes from the class file
+                                    bytes = resourceHandle.getBytes();
 
-                    // get the manifest for defining the packages
-                    manifest = resourceHandle.getManifest();
-                }
-                catch (IOException e)
-                {
-                    throw new ClassNotFoundException(className, e);
-                }
+                                    // get the manifest for defining the packages
+                                    manifest = resourceHandle.getManifest();
+                                } catch (IOException e) {
+                                    throw new ClassNotFoundException(className, e);
+                                }
 
-                // get the certificates for the code source
-                Certificate[] certificates = resourceHandle.getCertificates();
+                                // get the certificates for the code source
+                                Certificate[] certificates = resourceHandle.getCertificates();
 
-                // the code source url is used to define the package and as the security context for the class
-                URL codeSourceUrl = resourceHandle.getCodeSourceUrl();
+                                // the code source url is used to define the package and as the
+                                // security context for the class
+                                URL codeSourceUrl = resourceHandle.getCodeSourceUrl();
 
-                // define the package (required for security)
-                definePackage(className, codeSourceUrl, manifest);
+                                // define the package (required for security)
+                                definePackage(className, codeSourceUrl, manifest);
 
-                // this is the security context of the class
-                CodeSource codeSource = new CodeSource(codeSourceUrl, certificates);
+                                // this is the security context of the class
+                                CodeSource codeSource = new CodeSource(codeSourceUrl, certificates);
 
-                ProtectionDomain protectionDomain = manager.getProtectionDomainFactory().assignProtectionDomain(bundleGeneration, codeSource, getPermissions(codeSource));
+                                ProtectionDomain protectionDomain =
+                                        manager.getProtectionDomainFactory()
+                                                .assignProtectionDomain(
+                                                        bundleGeneration,
+                                                        codeSource,
+                                                        getPermissions(codeSource));
 
-                // load the class into the vm
-                Class<?> result = defineClass(className, bytes, 0, bytes.length, protectionDomain);
+                                // load the class into the vm
+                                Class<?> result =
+                                        defineClass(
+                                                className,
+                                                bytes,
+                                                0,
+                                                bytes.length,
+                                                protectionDomain);
 
-                if (isLazyActivation())
-                {
-                    try
-                    {
-                        manager.performActivation(BundleClassLoader.this.getBundleGeneration());
-                    }
-                    catch (BundleException be)
-                    {
-                        manager.fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundleGeneration.getBundleController(), be));
-                    }
-                }
+                                if (isLazyActivation()) {
+                                    try {
+                                        manager.performActivation(
+                                                BundleClassLoader.this.getBundleGeneration());
+                                    } catch (BundleException be) {
+                                        manager.fireFrameworkEvent(
+                                                new FrameworkEvent(
+                                                        FrameworkEvent.ERROR,
+                                                        bundleGeneration.getBundleController(),
+                                                        be));
+                                    }
+                                }
 
-                return result;
-            }, bundleGeneration.getBundleController().getFramework().getAcc());
-        }
-        catch (PrivilegedActionException e)
-        {
+                                return result;
+                            },
+                    bundleGeneration.getBundleController().getFramework().getAcc());
+        } catch (PrivilegedActionException e) {
             throw (ClassNotFoundException) e.getException();
         }
     }
 
-    private void definePackage(String className, URL jarUrl, Manifest manifest)
-    {
+    private void definePackage(String className, URL jarUrl, Manifest manifest) {
         int packageEnd = className.lastIndexOf('.');
-        if (packageEnd < 0)
-        {
+        if (packageEnd < 0) {
             return;
         }
 
@@ -469,73 +448,99 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
 
         Attributes packageAttributes = null;
         Attributes mainAttributes = null;
-        if (manifest != null)
-        {
+        if (manifest != null) {
             packageAttributes = manifest.getAttributes(packagePath);
             mainAttributes = manifest.getMainAttributes();
         }
         Package pkg = getPackage(packageName);
-        if (pkg != null)
-        {
-            if (pkg.isSealed())
-            {
-                if (!pkg.isSealed(jarUrl))
-                {
-                    throw new SecurityException("Package was already sealed with another URL: package=" + packageName + ", url=" + jarUrl);
+        if (pkg != null) {
+            if (pkg.isSealed()) {
+                if (!pkg.isSealed(jarUrl)) {
+                    throw new SecurityException(
+                            "Package was already sealed with another URL: package="
+                                    + packageName
+                                    + ", url="
+                                    + jarUrl);
+                }
+            } else {
+                if (isSealed(packageAttributes, mainAttributes)) {
+                    throw new SecurityException(
+                            "Package was already been loaded and not sealed: package="
+                                    + packageName
+                                    + ", url="
+                                    + jarUrl);
                 }
             }
-            else
-            {
-                if (isSealed(packageAttributes, mainAttributes))
-                {
-                    throw new SecurityException("Package was already been loaded and not sealed: package=" + packageName + ", url=" + jarUrl);
-                }
-            }
-        }
-        else
-        {
-            String specTitle = getAttribute(Attributes.Name.SPECIFICATION_TITLE, packageAttributes, mainAttributes);
-            String specVendor = getAttribute(Attributes.Name.SPECIFICATION_VENDOR, packageAttributes, mainAttributes);
-            String specVersion = getAttribute(Attributes.Name.SPECIFICATION_VERSION, packageAttributes, mainAttributes);
-            String implTitle = getAttribute(Attributes.Name.IMPLEMENTATION_TITLE, packageAttributes, mainAttributes);
-            String implVendor = getAttribute(Attributes.Name.IMPLEMENTATION_VENDOR, packageAttributes, mainAttributes);
-            String implVersion = getAttribute(Attributes.Name.IMPLEMENTATION_VERSION, packageAttributes, mainAttributes);
+        } else {
+            String specTitle =
+                    getAttribute(
+                            Attributes.Name.SPECIFICATION_TITLE, packageAttributes, mainAttributes);
+            String specVendor =
+                    getAttribute(
+                            Attributes.Name.SPECIFICATION_VENDOR,
+                            packageAttributes,
+                            mainAttributes);
+            String specVersion =
+                    getAttribute(
+                            Attributes.Name.SPECIFICATION_VERSION,
+                            packageAttributes,
+                            mainAttributes);
+            String implTitle =
+                    getAttribute(
+                            Attributes.Name.IMPLEMENTATION_TITLE,
+                            packageAttributes,
+                            mainAttributes);
+            String implVendor =
+                    getAttribute(
+                            Attributes.Name.IMPLEMENTATION_VENDOR,
+                            packageAttributes,
+                            mainAttributes);
+            String implVersion =
+                    getAttribute(
+                            Attributes.Name.IMPLEMENTATION_VERSION,
+                            packageAttributes,
+                            mainAttributes);
 
             URL sealBase = null;
-            if (isSealed(packageAttributes, mainAttributes))
-            {
+            if (isSealed(packageAttributes, mainAttributes)) {
                 sealBase = jarUrl;
             }
 
-            definePackage(packageName, specTitle, specVersion, specVendor, implTitle, implVersion, implVendor, sealBase);
+            definePackage(
+                    packageName,
+                    specTitle,
+                    specVersion,
+                    specVendor,
+                    implTitle,
+                    implVersion,
+                    implVendor,
+                    sealBase);
         }
     }
 
     @Override
-    protected PermissionCollection getPermissions(CodeSource codesource)
-    {
-        return new BundlePermissionCollection(codesource.getLocation().toExternalForm(), super.getPermissions(codesource));
+    protected PermissionCollection getPermissions(CodeSource codesource) {
+        return new BundlePermissionCollection(
+                codesource.getLocation().toExternalForm(), super.getPermissions(codesource));
     }
 
-    private String getAttribute(Attributes.Name name, Attributes packageAttributes, Attributes mainAttributes)
-    {
-        if (packageAttributes != null)
-        {
+    private String getAttribute(
+            Attributes.Name name, Attributes packageAttributes, Attributes mainAttributes) {
+        if (packageAttributes != null) {
             String value = packageAttributes.getValue(name);
-            if (value != null)
-            {
+            if (value != null) {
                 return value;
             }
         }
-        if (mainAttributes != null)
-        {
+        if (mainAttributes != null) {
             return mainAttributes.getValue(name);
         }
         return null;
     }
 
-    private boolean isSealed(Attributes packageAttributes, Attributes mainAttributes)
-    {
-        return "true".equalsIgnoreCase(getAttribute(Attributes.Name.SEALED, packageAttributes, mainAttributes));
+    private boolean isSealed(Attributes packageAttributes, Attributes mainAttributes) {
+        return "true"
+                .equalsIgnoreCase(
+                        getAttribute(Attributes.Name.SEALED, packageAttributes, mainAttributes));
     }
 }

@@ -3,44 +3,32 @@
 
 package org.papoose.core;
 
+import org.junit.Assert;
+import org.junit.Test;
+import org.papoose.core.descriptions.ImportDescription;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import org.junit.Assert;
-import org.junit.Test;
-
-import org.papoose.core.descriptions.ImportDescription;
-
-
-/**
- *
- */
-public class ImportDescriptionTest
-{
+/** */
+public class ImportDescriptionTest {
     @Test
-    public void testConstruction()
-    {
+    public void testConstruction() {
         Set<String> packageNames = new HashSet<>();
         Map<String, Object> attributes = new HashMap<>();
 
-        try
-        {
+        try {
             new ImportDescription(null, attributes);
             Assert.fail("Should have caught the null package names list");
-        }
-        catch (AssertionError donothing)
-        {
+        } catch (AssertionError donothing) {
         }
 
-        try
-        {
+        try {
             new ImportDescription(packageNames, null);
             Assert.fail("Should have caught the null attributes map");
-        }
-        catch (AssertionError donothing)
-        {
+        } catch (AssertionError donothing) {
         }
 
         packageNames.add("com.acme.detonator");

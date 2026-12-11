@@ -5,32 +5,23 @@ package org.papoose.core.filter;
 
 import java.util.Dictionary;
 
-
-
-/**
- *
- */
-class Not implements Expr
-{
+/** */
+class Not implements Expr {
     private final Expr expression;
     private transient volatile String string;
 
-    public Not(Expr expression)
-    {
+    public Not(Expr expression) {
         assert expression != null;
 
         this.expression = expression;
     }
 
-    public boolean match(Dictionary<String, Object> dictionary)
-    {
+    public boolean match(Dictionary<String, Object> dictionary) {
         return !expression.match(dictionary);
     }
 
-    public String toString()
-    {
-        if (string == null)
-        {
+    public String toString() {
+        if (string == null) {
             StringBuilder builder = new StringBuilder();
 
             builder.append("(!");

@@ -6,30 +6,21 @@ package org.papoose.core;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-
-/**
- */
-class NonDaemonThread implements Runnable
-{
-    private final static String CLASS_NAME = NonDaemonThread.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
+/** */
+class NonDaemonThread implements Runnable {
+    private static final String CLASS_NAME = NonDaemonThread.class.getName();
+    private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private volatile boolean stop = false;
 
-    public void stop()
-    {
+    public void stop() {
         stop = true;
     }
 
-    public void run()
-    {
-        while (!stop)
-        {
-            try
-            {
+    public void run() {
+        while (!stop) {
+            try {
                 Thread.sleep(10);
-            }
-            catch (InterruptedException e)
-            {
+            } catch (InterruptedException e) {
                 LOGGER.log(Level.FINEST, "Non-daemon thread interrupted", e);
                 stop = true;
                 Thread.currentThread().interrupt();

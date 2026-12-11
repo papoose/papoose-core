@@ -14,16 +14,12 @@ import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceReference;
 
-
-/**
- */
-public class FrameworkTest extends BaseTest
-{
+/** */
+public class FrameworkTest extends BaseTest {
     protected BundleContext context;
 
     @Before
-    public void provision() throws Exception
-    {
+    public void provision() throws Exception {
         framework.start();
         context = framework.getBundleContext();
 
@@ -35,8 +31,7 @@ public class FrameworkTest extends BaseTest
     }
 
     @Test
-    public void testServices() throws Exception
-    {
+    public void testServices() throws Exception {
         Bundle bundleA = findBundle("org.papoose.core.tck.bundles.service-a");
         assertNotNull(bundleA);
 
@@ -53,11 +48,16 @@ public class FrameworkTest extends BaseTest
         test.start();
         assertNotNull(test.getBundleContext());
 
-        ServiceReference sreference = context.getBundle(0).getBundleContext().getServiceReference("com.acme.svc.Service");
-        ServiceReference areference = bundleA.getBundleContext().getServiceReference("com.acme.svc.Service");
-        ServiceReference breference = bundleB.getBundleContext().getServiceReference("com.acme.svc.Service");
-        ServiceReference creference = consumer.getBundleContext().getServiceReference("com.acme.svc.Service");
-        ServiceReference treference = test.getBundleContext().getServiceReference("com.acme.svc.Service");
+        ServiceReference sreference =
+                context.getBundle(0).getBundleContext().getServiceReference("com.acme.svc.Service");
+        ServiceReference areference =
+                bundleA.getBundleContext().getServiceReference("com.acme.svc.Service");
+        ServiceReference breference =
+                bundleB.getBundleContext().getServiceReference("com.acme.svc.Service");
+        ServiceReference creference =
+                consumer.getBundleContext().getServiceReference("com.acme.svc.Service");
+        ServiceReference treference =
+                test.getBundleContext().getServiceReference("com.acme.svc.Service");
 
         assertNotNull(sreference);
         assertNotNull(areference);
@@ -68,11 +68,17 @@ public class FrameworkTest extends BaseTest
         assertEquals(areference, sreference);
         assertEquals(breference, creference);
 
-        ServiceReference[] references = context.getBundle(0).getBundleContext().getAllServiceReferences("com.acme.svc.Service", null);
+        ServiceReference[] references =
+                context.getBundle(0)
+                        .getBundleContext()
+                        .getAllServiceReferences("com.acme.svc.Service", null);
 
         assertEquals(2, references.length);
 
-        references = context.getBundle(0).getBundleContext().getServiceReferences("com.acme.svc.Service", null);
+        references =
+                context.getBundle(0)
+                        .getBundleContext()
+                        .getServiceReferences("com.acme.svc.Service", null);
 
         assertEquals(2, references.length);
 
@@ -96,10 +102,8 @@ public class FrameworkTest extends BaseTest
         assertNotSame(aservice, bservice);
     }
 
-    private Bundle findBundle(String name)
-    {
-        for (Bundle bundle : context.getBundles())
-        {
+    private Bundle findBundle(String name) {
+        for (Bundle bundle : context.getBundles()) {
             if (bundle.getSymbolicName().equals(name)) return bundle;
         }
         return null;

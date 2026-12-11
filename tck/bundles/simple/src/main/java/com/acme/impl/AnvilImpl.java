@@ -5,9 +5,5 @@ package com.acme.impl;
 
 import com.acme.api.AnvilApi;
 
-/**
- *
- */
-public class AnvilImpl implements AnvilApi
-{
-}
+/** */
+public class AnvilImpl implements AnvilApi {}

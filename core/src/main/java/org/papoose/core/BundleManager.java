@@ -3,6 +3,31 @@
 
 package org.papoose.core;
 
+import org.apache.xbean.classloader.ResourceLocation;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleActivator;
+import org.osgi.framework.BundleEvent;
+import org.osgi.framework.BundleException;
+import org.osgi.framework.BundleListener;
+import org.osgi.framework.Constants;
+import org.osgi.framework.FrameworkEvent;
+import org.osgi.framework.FrameworkListener;
+import org.osgi.framework.ServiceEvent;
+import org.osgi.framework.ServicePermission;
+import org.osgi.framework.ServiceReference;
+import org.osgi.framework.SynchronousBundleListener;
+import org.osgi.framework.Version;
+import org.papoose.core.descriptions.ExportDescription;
+import org.papoose.core.descriptions.ImportDescription;
+import org.papoose.core.descriptions.LazyActivationDescription;
+import org.papoose.core.spi.ArchiveStore;
+import org.papoose.core.spi.BundleStore;
+import org.papoose.core.spi.ProtectionDomainFactory;
+import org.papoose.core.spi.Solution;
+import org.papoose.core.spi.Store;
+import org.papoose.core.util.BundleUtils;
+import org.papoose.core.util.SecurityUtils;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -21,61 +46,32 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.apache.xbean.classloader.ResourceLocation;
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleActivator;
-import org.osgi.framework.BundleEvent;
-import org.osgi.framework.BundleException;
-import org.osgi.framework.BundleListener;
-import org.osgi.framework.Constants;
-import org.osgi.framework.FrameworkEvent;
-import org.osgi.framework.FrameworkListener;
-import org.osgi.framework.ServiceEvent;
-import org.osgi.framework.ServicePermission;
-import org.osgi.framework.ServiceReference;
-import org.osgi.framework.SynchronousBundleListener;
-import org.osgi.framework.Version;
-
-import org.papoose.core.descriptions.ExportDescription;
-import org.papoose.core.descriptions.ImportDescription;
-import org.papoose.core.descriptions.LazyActivationDescription;
-import org.papoose.core.spi.ArchiveStore;
-import org.papoose.core.spi.BundleStore;
-import org.papoose.core.spi.ProtectionDomainFactory;
-import org.papoose.core.spi.Solution;
-import org.papoose.core.spi.Store;
-import org.papoose.core.util.BundleUtils;
-import org.papoose.core.util.SecurityUtils;
-
-
 /**
- * Manages the installed bundles of a framework instance. The bundle manager
- * installs, resolves, starts, stops and uninstalls bundles. It also delivers
- * bundle, framework and service events to the listeners of the installed
- * bundles.
+ * Manages the installed bundles of a framework instance. The bundle manager installs, resolves,
+ * starts, stops and uninstalls bundles. It also delivers bundle, framework and service events to
+ * the listeners of the installed bundles.
  */
-public class BundleManager
-{
-    private final static String CLASS_NAME = BundleManager.class.getName();
+public class BundleManager {
+    private static final String CLASS_NAME = BundleManager.class.getName();
     private final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final ReadWriteLock readWriteLock = new ReentrantReadWriteLock();
     private final Map<String, BundleController> locations = new HashMap<>();
     private final Map<NameVersionKey, Generation> nameVersions = new HashMap<>();
-    private final Map<Long, BundleController> installedBundles = Collections.synchronizedMap(new HashMap<>());  // todo: handy but not sure it's consistently maintained
+    private final Map<Long, BundleController> installedBundles =
+            Collections.synchronizedMap(
+                    new HashMap<>()); // todo: handy but not sure it's consistently maintained
     private final Papoose framework;
     private final Store store;
     private volatile ProtectionDomainFactory protectionDomainFactory;
     private final AtomicLong bundleCounter = new AtomicLong(0);
 
-
     /**
      * Creates a bundle manager with a {@link DefaultProtectionDomainFactory}.
      *
      * @param framework the framework instance
-     * @param store     the store of the bundle stores and the archive stores
+     * @param store the store of the bundle stores and the archive stores
      */
-    public BundleManager(Papoose framework, Store store)
-    {
+    public BundleManager(Papoose framework, Store store) {
         this.framework = framework;
         this.store = store;
         this.protectionDomainFactory = new DefaultProtectionDomainFactory();
@@ -86,149 +82,137 @@ public class BundleManager
      *
      * @return the store
      */
-    public Store getStore()
-    {
+    public Store getStore() {
         return store;
     }
 
-    void setProtectionDomainFactory(ProtectionDomainFactory protectionDomainFactory)
-    {
+    void setProtectionDomainFactory(ProtectionDomainFactory protectionDomainFactory) {
         this.protectionDomainFactory = protectionDomainFactory;
     }
 
-    ProtectionDomainFactory getProtectionDomainFactory()
-    {
+    ProtectionDomainFactory getProtectionDomainFactory() {
         return protectionDomainFactory;
     }
 
     /**
-     * Opens an input stream on the code source of a generation of an installed
-     * bundle.
+     * Opens an input stream on the code source of a generation of an installed bundle.
      *
-     * @param bundleId     the id of the bundle
+     * @param bundleId the id of the bundle
      * @param generationId the generation number
      * @return the input stream from the archive store of the generation
-     * @throws IOException if no installed bundle has the id, if the bundle has no
-     *                     generation with the generation id, or if the archive
-     *                     store cannot open the stream. The method also throws
-     *                     this exception if an interrupt stops the wait for the
-     *                     read lock.
+     * @throws IOException if no installed bundle has the id, if the bundle has no generation with
+     *     the generation id, or if the archive store cannot open the stream. The method also throws
+     *     this exception if an interrupt stops the wait for the read lock.
      */
-    public InputStream getInputStreamForCodesource(long bundleId, int generationId) throws IOException
-    {
-        try
-        {
+    public InputStream getInputStreamForCodesource(long bundleId, int generationId)
+            throws IOException {
+        try {
             readLock();
-        }
-        catch (InterruptedException ie)
-        {
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new IOException("Request for stream interrupted", ie);
         }
 
         BundleController bundle;
-        try
-        {
-            if (!installedBundles.containsKey(bundleId)) throw new IOException("Unable to find bundle " + bundleId);
+        try {
+            if (!installedBundles.containsKey(bundleId))
+                throw new IOException("Unable to find bundle " + bundleId);
 
             bundle = installedBundles.get(bundleId);
-        }
-        finally
-        {
+        } finally {
             readUnlock();
         }
 
         Generation generation = (bundle != null ? bundle.getGenerations().get(generationId) : null);
         if (generation != null) return generation.getArchiveStore().getInputStreamForCodeSource();
 
-        throw new IOException("Unable to find archive store generation " + generationId + " for bundle " + bundleId);
+        throw new IOException(
+                "Unable to find archive store generation "
+                        + generationId
+                        + " for bundle "
+                        + bundleId);
     }
 
     /**
      * Opens an input stream on an entry of a generation of an installed bundle.
      *
-     * @param bundleId     the id of the bundle
+     * @param bundleId the id of the bundle
      * @param generationId the generation number
-     * @param path         the path of the entry
+     * @param path the path of the entry
      * @return the input stream from the archive store of the generation
-     * @throws IOException if no installed bundle has the id, if the bundle has no
-     *                     generation with the generation id, or if the archive
-     *                     store cannot open the stream. The method also throws
-     *                     this exception if an interrupt stops the wait for the
-     *                     read lock.
+     * @throws IOException if no installed bundle has the id, if the bundle has no generation with
+     *     the generation id, or if the archive store cannot open the stream. The method also throws
+     *     this exception if an interrupt stops the wait for the read lock.
      */
-    public InputStream getInputStreamForEntry(long bundleId, int generationId, String path) throws IOException
-    {
-        try
-        {
+    public InputStream getInputStreamForEntry(long bundleId, int generationId, String path)
+            throws IOException {
+        try {
             readLock();
-        }
-        catch (InterruptedException ie)
-        {
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new IOException("Request for stream interrupted", ie);
         }
 
         BundleController bundle;
-        try
-        {
-            if (!installedBundles.containsKey(bundleId)) throw new IOException("Unable to find bundle " + bundleId);
+        try {
+            if (!installedBundles.containsKey(bundleId))
+                throw new IOException("Unable to find bundle " + bundleId);
 
             bundle = installedBundles.get(bundleId);
-        }
-        finally
-        {
+        } finally {
             readUnlock();
         }
 
         Generation generation = (bundle != null ? bundle.getGenerations().get(generationId) : null);
         if (generation != null) return generation.getArchiveStore().getInputStreamForEntry(path);
 
-        throw new IOException("Unable to find archive store generation " + generationId + " for bundle " + bundleId);
+        throw new IOException(
+                "Unable to find archive store generation "
+                        + generationId
+                        + " for bundle "
+                        + bundleId);
     }
 
     /**
      * Opens an input stream on a resource of a generation of an installed bundle.
      *
-     * @param bundleId     the id of the bundle
+     * @param bundleId the id of the bundle
      * @param generationId the generation number
-     * @param location     the resource location that the archive store uses
-     * @param path         the path of the resource
+     * @param location the resource location that the archive store uses
+     * @param path the path of the resource
      * @return the input stream from the archive store of the generation
-     * @throws IOException if no installed bundle has the id, if the bundle has no
-     *                     generation with the generation id, or if the archive
-     *                     store cannot open the stream. The method also throws
-     *                     this exception if an interrupt stops the wait for the
-     *                     read lock.
+     * @throws IOException if no installed bundle has the id, if the bundle has no generation with
+     *     the generation id, or if the archive store cannot open the stream. The method also throws
+     *     this exception if an interrupt stops the wait for the read lock.
      */
-    public InputStream getInputStreamForResource(long bundleId, int generationId, int location, String path) throws IOException
-    {
-        try
-        {
+    public InputStream getInputStreamForResource(
+            long bundleId, int generationId, int location, String path) throws IOException {
+        try {
             readLock();
-        }
-        catch (InterruptedException ie)
-        {
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new IOException("Request for stream interrupted", ie);
         }
 
         BundleController bundle;
-        try
-        {
-            if (!installedBundles.containsKey(bundleId)) throw new IOException("Unable to find bundle " + bundleId);
+        try {
+            if (!installedBundles.containsKey(bundleId))
+                throw new IOException("Unable to find bundle " + bundleId);
 
             bundle = installedBundles.get(bundleId);
-        }
-        finally
-        {
+        } finally {
             readUnlock();
         }
 
         Generation generation = (bundle != null ? bundle.getGenerations().get(generationId) : null);
-        if (generation != null) return generation.getArchiveStore().getInputStreamForResource(location, path);
+        if (generation != null)
+            return generation.getArchiveStore().getInputStreamForResource(location, path);
 
-        throw new IOException("Unable to find archive store generation " + generationId + " for bundle " + bundleId);
+        throw new IOException(
+                "Unable to find archive store generation "
+                        + generationId
+                        + " for bundle "
+                        + bundleId);
     }
 
     /**
@@ -237,8 +221,7 @@ public class BundleManager
      * @param bundleId the id of the bundle
      * @return the bundle, or {@code null} if no installed bundle has the id
      */
-    public BundleController getBundle(long bundleId)
-    {
+    public BundleController getBundle(long bundleId) {
         return installedBundles.get(bundleId);
     }
 
@@ -247,54 +230,52 @@ public class BundleManager
      *
      * @return a new array of the installed bundles
      */
-    public BundleController[] getBundles()
-    {
+    public BundleController[] getBundles() {
         Collection<BundleController> bundles = installedBundles.values();
         return bundles.toArray(new BundleController[bundles.size()]);
     }
 
     /**
-     * Installs the system bundle. The system bundle gets the id 0 and the bundle
-     * store that {@link Store#obtainSystemBundleStore()} returns. If the
-     * installation fails, the method removes the bundle store with the id 0.
+     * Installs the system bundle. The system bundle gets the id 0 and the bundle store that {@link
+     * Store#obtainSystemBundleStore()} returns. If the installation fails, the method removes the
+     * bundle store with the id 0.
      *
      * @param version the version of the system bundle
      * @return the system bundle
-     * @throws BundleException if the manager already has a system bundle, if a
-     *                         bundle with the same symbolic name and version
-     *                         exists, or if the installation fails. The method
-     *                         also throws this exception if an interrupt stops
-     *                         the wait for the write lock.
-     * @throws FatalError      if the method cannot remove the bundle store after a
-     *                         failure
+     * @throws BundleException if the manager already has a system bundle, if a bundle with the same
+     *     symbolic name and version exists, or if the installation fails. The method also throws
+     *     this exception if an interrupt stops the wait for the write lock.
+     * @throws FatalError if the method cannot remove the bundle store after a failure
      */
-    public Bundle installSystemBundle(Version version) throws BundleException
-    {
-        try
-        {
+    public Bundle installSystemBundle(Version version) throws BundleException {
+        try {
             writeLock();
-        }
-        catch (InterruptedException ie)
-        {
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Request for stream interrupted", ie);
         }
 
-        try
-        {
-            if (locations.containsKey(Constants.SYSTEM_BUNDLE_LOCATION)) throw new BundleException("System bundle already installed");
+        try {
+            if (locations.containsKey(Constants.SYSTEM_BUNDLE_LOCATION))
+                throw new BundleException("System bundle already installed");
 
             final long systemBundleId = 0;
-            try
-            {
+            try {
                 BundleStore bundleStore = store.obtainSystemBundleStore();
 
-                BundleController systemBundle = new SystemBundleController(framework, bundleStore, version);
+                BundleController systemBundle =
+                        new SystemBundleController(framework, bundleStore, version);
 
                 NameVersionKey key = new NameVersionKey(systemBundle.getSymbolicName(), version);
-                if (nameVersions.containsKey(key)) throw new BundleException("Bundle already registered with name " + key.getSymbolicName() + " and version " + key.getVersion());
+                if (nameVersions.containsKey(key))
+                    throw new BundleException(
+                            "Bundle already registered with name "
+                                    + key.getSymbolicName()
+                                    + " and version "
+                                    + key.getVersion());
 
-                BundleUtils.insertSystemClassLoader(framework, (BundleGeneration) systemBundle.getCurrentGeneration());
+                BundleUtils.insertSystemClassLoader(
+                        framework, (BundleGeneration) systemBundle.getCurrentGeneration());
 
                 nameVersions.put(key, systemBundle.getCurrentGeneration());
                 locations.put(Constants.SYSTEM_BUNDLE_LOCATION, systemBundle);
@@ -305,107 +286,101 @@ public class BundleManager
                 bundleStore.markModified();
 
                 return systemBundle;
-            }
-            catch (BundleException be)
-            {
-                try
-                {
+            } catch (BundleException be) {
+                try {
                     store.removeBundleStore(systemBundleId);
-                }
-                catch (BundleException e)
-                {
-                    throw new FatalError("Unable to remove bundle at location " + Constants.SYSTEM_BUNDLE_LOCATION, e);
+                } catch (BundleException e) {
+                    throw new FatalError(
+                            "Unable to remove bundle at location "
+                                    + Constants.SYSTEM_BUNDLE_LOCATION,
+                            e);
                 }
                 throw be;
-            }
-            catch (RuntimeException e)
-            {
-                try
-                {
+            } catch (RuntimeException e) {
+                try {
                     store.removeBundleStore(systemBundleId);
+                } catch (BundleException be) {
+                    throw new FatalError(
+                            "Unable to remove bundle at location "
+                                    + Constants.SYSTEM_BUNDLE_LOCATION,
+                            be);
                 }
-                catch (BundleException be)
-                {
-                    throw new FatalError("Unable to remove bundle at location " + Constants.SYSTEM_BUNDLE_LOCATION, be);
-                }
-                throw new BundleException("Error occurred while loading location " + Constants.SYSTEM_BUNDLE_LOCATION, e);
+                throw new BundleException(
+                        "Error occurred while loading location " + Constants.SYSTEM_BUNDLE_LOCATION,
+                        e);
             }
-        }
-        finally
-        {
+        } finally {
             writeUnlock();
         }
     }
 
     /**
-     * Installs a bundle from an input stream. If a bundle with the same location
-     * exists, the method returns that bundle and does not read the stream.
-     * Otherwise, the method gives the bundle a new id and sets its state to
-     * {@code INSTALLED}. Then the method fires an {@code INSTALLED} bundle event.
-     * If the installation fails, the method removes the bundle store of the new
-     * id.
+     * Installs a bundle from an input stream. If a bundle with the same location exists, the method
+     * returns that bundle and does not read the stream. Otherwise, the method gives the bundle a
+     * new id and sets its state to {@code INSTALLED}. Then the method fires an {@code INSTALLED}
+     * bundle event. If the installation fails, the method removes the bundle store of the new id.
      *
-     * <p>The caller must have {@link AdminPermission#LIFECYCLE} for the bundle. For
-     * an extension bundle, the caller must also have
-     * {@link AdminPermission#EXTENSIONLIFECYCLE}.
+     * <p>The caller must have {@link AdminPermission#LIFECYCLE} for the bundle. For an extension
+     * bundle, the caller must also have {@link AdminPermission#EXTENSIONLIFECYCLE}.
      *
-     * @param location    the location of the bundle
+     * @param location the location of the bundle
      * @param inputStream the input stream of the bundle archive
      * @return the installed bundle
-     * @throws BundleException   if a bundle with the same symbolic name and
-     *                           version exists, or if the installation fails. The
-     *                           method also throws this exception if an interrupt
-     *                           stops the wait for the write lock.
-     * @throws SecurityException if the caller does not have the necessary
-     *                           {@link AdminPermission}
-     * @throws FatalError        if the method cannot remove the bundle store after
-     *                           a failure
+     * @throws BundleException if a bundle with the same symbolic name and version exists, or if the
+     *     installation fails. The method also throws this exception if an interrupt stops the wait
+     *     for the write lock.
+     * @throws SecurityException if the caller does not have the necessary {@link AdminPermission}
+     * @throws FatalError if the method cannot remove the bundle store after a failure
      */
-    public Bundle installBundle(String location, InputStream inputStream) throws BundleException
-    {
-        try
-        {
+    public Bundle installBundle(String location, InputStream inputStream) throws BundleException {
+        try {
             writeLock();
-        }
-        catch (InterruptedException ie)
-        {
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Request for stream interrupted", ie);
         }
 
         BundleController bundle;
 
-        try
-        {
+        try {
             if (locations.containsKey(location)) return locations.get(location);
 
             long bundleId = bundleCounter.incrementAndGet();
 
-            try
-            {
+            try {
                 BundleStore bundleStore = store.allocateBundleStore(bundleId, location);
 
-                ArchiveStore archiveStore = store.allocateArchiveStore(framework, bundleId, inputStream);
+                ArchiveStore archiveStore =
+                        store.allocateArchiveStore(framework, bundleId, inputStream);
 
-                NameVersionKey key = new NameVersionKey(archiveStore.getBundleSymbolicName(), archiveStore.getBundleVersion());
-                if (nameVersions.containsKey(key))
-                {
-                    throw new BundleException("Bundle already registered with name " + key.getSymbolicName() + " and version " + key.getVersion());
+                NameVersionKey key =
+                        new NameVersionKey(
+                                archiveStore.getBundleSymbolicName(),
+                                archiveStore.getBundleVersion());
+                if (nameVersions.containsKey(key)) {
+                    throw new BundleException(
+                            "Bundle already registered with name "
+                                    + key.getSymbolicName()
+                                    + " and version "
+                                    + key.getVersion());
                 }
 
                 BundleUtils.processNativeCodeDescriptions(framework, archiveStore);
 
-                BundleUtils.confirmRequiredExecutionEnvironment(framework, archiveStore.getBundleRequiredExecutionEnvironment());
+                BundleUtils.confirmRequiredExecutionEnvironment(
+                        framework, archiveStore.getBundleRequiredExecutionEnvironment());
 
                 bundle = new BundleController(framework, bundleStore);
 
-                Generation generation = BundleUtils.allocateGeneration(framework, bundle, archiveStore);
+                Generation generation =
+                        BundleUtils.allocateGeneration(framework, bundle, archiveStore);
 
                 bundle.getGenerations().put(archiveStore.getGeneration(), generation);
                 bundle.setCurrentGeneration(generation);
 
                 SecurityUtils.checkAdminPermission(bundle, AdminPermission.LIFECYCLE);
-                if (generation instanceof ExtensionGeneration) SecurityUtils.checkAdminPermission(bundle, AdminPermission.EXTENSIONLIFECYCLE);
+                if (generation instanceof ExtensionGeneration)
+                    SecurityUtils.checkAdminPermission(bundle, AdminPermission.EXTENSIONLIFECYCLE);
 
                 nameVersions.put(key, generation);
                 locations.put(location, bundle);
@@ -417,46 +392,29 @@ public class BundleManager
 
                 generation.setState(Bundle.INSTALLED);
 
-            }
-            catch (BundleException be)
-            {
-                try
-                {
+            } catch (BundleException be) {
+                try {
                     store.removeBundleStore(bundleId);
-                }
-                catch (BundleException e)
-                {
+                } catch (BundleException e) {
                     throw new FatalError("Unable to remove bundle at location " + location, e);
                 }
                 throw be;
-            }
-            catch (SecurityException se)
-            {
-                try
-                {
+            } catch (SecurityException se) {
+                try {
                     store.removeBundleStore(bundleId);
-                }
-                catch (BundleException be)
-                {
+                } catch (BundleException be) {
                     throw new FatalError("Unable to remove bundle at location " + location, be);
                 }
                 throw se;
-            }
-            catch (RuntimeException e)
-            {
-                try
-                {
+            } catch (RuntimeException e) {
+                try {
                     store.removeBundleStore(bundleId);
-                }
-                catch (BundleException be)
-                {
+                } catch (BundleException be) {
                     throw new FatalError("Unable to remove bundle at location " + location, be);
                 }
                 throw new BundleException("Error occurred while loading location " + location, e);
             }
-        }
-        finally
-        {
+        } finally {
             writeUnlock();
         }
 
@@ -466,33 +424,29 @@ public class BundleManager
     }
 
     /**
-     * Resolves an installed bundle. For each generation in the solutions of the
-     * resolver, the method creates a class loader and sets the state to
-     * {@code RESOLVED}. Then the method fires a {@code RESOLVED} bundle event.
+     * Resolves an installed bundle. For each generation in the solutions of the resolver, the
+     * method creates a class loader and sets the state to {@code RESOLVED}. Then the method fires a
+     * {@code RESOLVED} bundle event.
      *
      * @param target the bundle to resolve
-     * @return {@code true} if the resolution succeeds. {@code false} if the state
-     *         of the bundle is not {@code INSTALLED}, if the resolver finds no
-     *         solution, or if the resolution throws a {@link BundleException}.
+     * @return {@code true} if the resolution succeeds. {@code false} if the state of the bundle is
+     *     not {@code INSTALLED}, if the resolver finds no solution, or if the resolution throws a
+     *     {@link BundleException}.
      */
-    public boolean resolve(Bundle target)
-    {
+    public boolean resolve(Bundle target) {
         if (target.getState() != Bundle.INSTALLED) return false;
 
-        try
-        {
+        try {
             BundleController bundleController = (BundleController) target;
-            Set<Solution> solutions = framework.getResolver().resolve(bundleController.getCurrentGeneration());
+            Set<Solution> solutions =
+                    framework.getResolver().resolve(bundleController.getCurrentGeneration());
 
             if (solutions.isEmpty()) return false;
 
-            for (Solution solution : solutions)
-            {
+            for (Solution solution : solutions) {
                 finishResolution(solution);
             }
-        }
-        catch (BundleException be)
-        {
+        } catch (BundleException be) {
             LOGGER.log(Level.WARNING, "Unable to resolve bundle", be);
             return false;
         }
@@ -500,80 +454,69 @@ public class BundleManager
     }
 
     /**
-     * Resolves a dynamic import of a bundle. The method finishes the resolution of
-     * each other bundle in the solutions of the resolver.
+     * Resolves a dynamic import of a bundle. The method finishes the resolution of each other
+     * bundle in the solutions of the resolver.
      *
-     * @param target            the bundle that imports the package
+     * @param target the bundle that imports the package
      * @param importDescription the import description of the package
-     * @return the wire for the import, or {@code null} if the resolver finds no
-     *         solution or throws a {@link BundleException}
+     * @return the wire for the import, or {@code null} if the resolver finds no solution or throws
+     *     a {@link BundleException}
      */
-    public Wire resolve(Bundle target, ImportDescription importDescription)
-    {
+    public Wire resolve(Bundle target, ImportDescription importDescription) {
         assert target != null;
         assert importDescription != null;
 
         Wire result = null;
 
-        try
-        {
+        try {
             BundleController targetController = (BundleController) target;
-            BundleGeneration targetGeneration = (BundleGeneration) targetController.getCurrentGeneration();
-            Set<Solution> solutions = framework.getResolver().resolve(targetGeneration, importDescription);
+            BundleGeneration targetGeneration =
+                    (BundleGeneration) targetController.getCurrentGeneration();
+            Set<Solution> solutions =
+                    framework.getResolver().resolve(targetGeneration, importDescription);
 
             if (solutions.isEmpty()) return null;
 
-            for (Solution solution : solutions)
-            {
+            for (Solution solution : solutions) {
                 BundleGeneration solutionGeneration = solution.getBundle();
 
-                if (solutionGeneration == targetGeneration)
-                {
+                if (solutionGeneration == targetGeneration) {
                     result = solution.getWires().iterator().next();
-                }
-                else
-                {
+                } else {
                     finishResolution(solution);
                 }
             }
 
             assert result != null;
-        }
-        catch (BundleException be)
-        {
+        } catch (BundleException be) {
             LOGGER.log(Level.FINEST, "Unable to resolve bundle's dynamic import", be);
         }
 
         return result;
     }
 
-    private void finishResolution(Solution solution) throws BundleException
-    {
+    private void finishResolution(Solution solution) throws BundleException {
         BundleGeneration bundleGeneration = solution.getBundle();
         ArchiveStore currentStore = bundleGeneration.getArchiveStore();
         Set<Wire> wires = solution.getWires();
 
-        for (Wire wire : wires)
-        {
+        for (Wire wire : wires) {
             wire.getExportDescription().incrementReferenceCount();
         }
 
         Set<String> exportedPackages = new HashSet<>();
-        for (ExportDescription desc : currentStore.getExportDescriptions())
-        {
+        for (ExportDescription desc : currentStore.getExportDescriptions()) {
             exportedPackages.addAll(desc.getPackageNames());
         }
 
         List<Wire> requiredBundles = new ArrayList<>();
-        for (Solution.RequiredBundleWrapper wrapper : solution.getRequiredBundles())
-        {
+        for (Solution.RequiredBundleWrapper wrapper : solution.getRequiredBundles()) {
             Wire wire = wrapper.getWire();
 
             requiredBundles.add(wire);
             bundleGeneration.getRequiredBundles().add(wire.getBundleGeneration());
 
-            if (wrapper.isReExport())
-            {
+            if (wrapper.isReExport()) {
                 exportedPackages.add(wire.getPackageName());
             }
         }
@@ -581,17 +524,15 @@ public class BundleManager
         Set<ArchiveStore> archiveStores = new HashSet<>();
 
         archiveStores.add(currentStore);
-        for (FragmentGeneration fragment : solution.getFragments()) archiveStores.add(fragment.getArchiveStore());
+        for (FragmentGeneration fragment : solution.getFragments())
+            archiveStores.add(fragment.getArchiveStore());
 
         List<ResourceLocation> resourceLocations = new ArrayList<>();
 
-        for (String element : currentStore.getBundleClassPath())
-        {
+        for (String element : currentStore.getBundleClassPath()) {
             ResourceLocation resourceLocation = currentStore.registerClassPathElement(element);
-            if (resourceLocation == null)
-            {
-                for (FragmentGeneration fragment : solution.getFragments())
-                {
+            if (resourceLocation == null) {
+                for (FragmentGeneration fragment : solution.getFragments()) {
                     resourceLocation = fragment.getArchiveStore().registerClassPathElement(element);
 
                     if (resourceLocation != null) break;
@@ -600,12 +541,10 @@ public class BundleManager
             if (resourceLocation != null) resourceLocations.add(resourceLocation);
         }
 
-        for (FragmentGeneration fragment : solution.getFragments())
-        {
+        for (FragmentGeneration fragment : solution.getFragments()) {
             ArchiveStore archiveStore = fragment.getArchiveStore();
 
-            for (String element : archiveStore.getBundleClassPath())
-            {
+            for (String element : archiveStore.getBundleClassPath()) {
                 ResourceLocation resourceLocation = archiveStore.registerClassPathElement(element);
                 if (resourceLocation != null) resourceLocations.add(resourceLocation);
             }
@@ -614,48 +553,45 @@ public class BundleManager
             bundleGeneration.getFragments().add(fragment);
         }
 
-        BundleClassLoader classLoader = new BundleClassLoader(framework,
-                                                              bundleGeneration,
-                                                              wires,
-                                                              requiredBundles,
-                                                              exportedPackages.toArray(new String[exportedPackages.size()]),
-                                                              currentStore.getDynamicDescriptions(),
-                                                              resourceLocations,
-                                                              archiveStores);
+        BundleClassLoader classLoader =
+                new BundleClassLoader(
+                        framework,
+                        bundleGeneration,
+                        wires,
+                        requiredBundles,
+                        exportedPackages.toArray(new String[exportedPackages.size()]),
+                        currentStore.getDynamicDescriptions(),
+                        resourceLocations,
+                        archiveStores);
 
         bundleGeneration.setClassLoader(classLoader);
 
         bundleGeneration.setState(Bundle.RESOLVED);
 
-        fireBundleEvent(new BundleEvent(BundleEvent.RESOLVED, bundleGeneration.getBundleController()));
+        fireBundleEvent(
+                new BundleEvent(BundleEvent.RESOLVED, bundleGeneration.getBundleController()));
     }
 
     /**
-     * Loads the bundle stores and the archive stores from the store. The method
-     * installs a bundle for each bundle store and fires an {@code INSTALLED}
-     * bundle event for it. The method increases the bundle counter to at least
-     * the highest bundle id that it loads.
+     * Loads the bundle stores and the archive stores from the store. The method installs a bundle
+     * for each bundle store and fires an {@code INSTALLED} bundle event for it. The method
+     * increases the bundle counter to at least the highest bundle id that it loads.
      *
-     * @throws FatalError if the store cannot load the bundle stores, or if the
-     *                    method cannot load a bundle
+     * @throws FatalError if the store cannot load the bundle stores, or if the method cannot load a
+     *     bundle
      */
-    public void loadBundles()
-    {
+    public void loadBundles() {
         List<BundleStore> bundleStores;
-        try
-        {
+        try {
             bundleStores = store.loadBundleStores();
-        }
-        catch (PapooseException pe)
-        {
+        } catch (PapooseException pe) {
             throw new FatalError("Unable to load bundle stores", pe);
         }
 
-        for (BundleStore bundleStore : bundleStores)
-        {
-            try
-            {
-                while (bundleCounter.get() < bundleStore.getBundleId()) bundleCounter.incrementAndGet();
+        for (BundleStore bundleStore : bundleStores) {
+            try {
+                while (bundleCounter.get() < bundleStore.getBundleId())
+                    bundleCounter.incrementAndGet();
 
                 long bundleId = bundleStore.getBundleId();
 
@@ -664,18 +600,28 @@ public class BundleManager
 
                 BundleUtils.processNativeCodeDescriptions(framework, archiveStore);
 
-                BundleUtils.confirmRequiredExecutionEnvironment(framework, archiveStore.getBundleRequiredExecutionEnvironment());
+                BundleUtils.confirmRequiredExecutionEnvironment(
+                        framework, archiveStore.getBundleRequiredExecutionEnvironment());
 
                 BundleController bundle = new BundleController(framework, bundleStore);
 
-                Generation generation = BundleUtils.allocateGeneration(framework, bundle, archiveStore);
+                Generation generation =
+                        BundleUtils.allocateGeneration(framework, bundle, archiveStore);
 
                 bundle.getGenerations().put(archiveStore.getGeneration(), generation);
                 bundle.setCurrentGeneration(generation);
 
-                NameVersionKey key = new NameVersionKey(archiveStore.getBundleSymbolicName(), archiveStore.getBundleVersion());
+                NameVersionKey key =
+                        new NameVersionKey(
+                                archiveStore.getBundleSymbolicName(),
+                                archiveStore.getBundleVersion());
 
-                if (nameVersions.containsKey(key)) throw new BundleException("Bundle already registered with name " + key.getSymbolicName() + " and version " + key.getVersion());
+                if (nameVersions.containsKey(key))
+                    throw new BundleException(
+                            "Bundle already registered with name "
+                                    + key.getSymbolicName()
+                                    + " and version "
+                                    + key.getVersion());
 
                 nameVersions.put(key, generation);
                 locations.put(location, bundle);
@@ -687,104 +633,83 @@ public class BundleManager
                 generation.setState(Bundle.INSTALLED);
 
                 fireBundleEvent(new BundleEvent(BundleEvent.INSTALLED, bundle));
-            }
-            catch (BundleException be)
-            {
+            } catch (BundleException be) {
                 throw new FatalError("Unable to load bundles", be);
             }
         }
     }
 
     /**
-     * Removes all bundles from this bundle manager and sets the bundle counter to
-     * 0. The method does not change the store.
+     * Removes all bundles from this bundle manager and sets the bundle counter to 0. The method
+     * does not change the store.
      */
-    public void unloadBundles()
-    {
-        try
-        {
+    public void unloadBundles() {
+        try {
             writeLock();
-        }
-        catch (InterruptedException ie)
-        {
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
         }
 
-        try
-        {
+        try {
             nameVersions.clear();
             locations.clear();
             installedBundles.clear();
 
             bundleCounter.set(0);
-        }
-        finally
-        {
+        } finally {
             writeUnlock();
         }
     }
 
     /**
-     * Starts a bundle generation. If the generation is {@code ACTIVE}, the method
-     * does nothing. If {@code options} is not {@link Bundle#START_TRANSIENT}, the
-     * method sets the autostart setting of the bundle to
-     * {@link AutostartSetting#ACTIVATION_POLICY} for a lazy activation policy, or
-     * to {@link AutostartSetting#EAGER} for other bundles. The method resolves the
-     * bundle if its state is {@code INSTALLED}.
+     * Starts a bundle generation. If the generation is {@code ACTIVE}, the method does nothing. If
+     * {@code options} is not {@link Bundle#START_TRANSIENT}, the method sets the autostart setting
+     * of the bundle to {@link AutostartSetting#ACTIVATION_POLICY} for a lazy activation policy, or
+     * to {@link AutostartSetting#EAGER} for other bundles. The method resolves the bundle if its
+     * state is {@code INSTALLED}.
      *
-     * <p>For a lazy activation policy, the first call sets the state to
-     * {@code STARTING}, fires a {@code LAZY_ACTIVATION} bundle event and returns.
-     * A later call with {@link Bundle#START_ACTIVATION_POLICY} also returns. In
-     * all other cases, the method calls
-     * {@link #performActivation(BundleGeneration)}.
+     * <p>For a lazy activation policy, the first call sets the state to {@code STARTING}, fires a
+     * {@code LAZY_ACTIVATION} bundle event and returns. A later call with {@link
+     * Bundle#START_ACTIVATION_POLICY} also returns. In all other cases, the method calls {@link
+     * #performActivation(BundleGeneration)}.
      *
      * @param bundleGeneration the bundle generation to start
-     * @param options          the options of {@link Bundle#start(int)}
-     * @throws BundleException if the wait for the write lock of the
-     *                         generation takes more than 10 seconds, if an
-     *                         interrupt stops that wait, if the resolution of
-     *                         the bundle fails, or if the activation fails
+     * @param options the options of {@link Bundle#start(int)}
+     * @throws BundleException if the wait for the write lock of the generation takes more than 10
+     *     seconds, if an interrupt stops that wait, if the resolution of the bundle fails, or if
+     *     the activation fails
      */
-    public void beginStart(BundleGeneration bundleGeneration, int options) throws BundleException
-    {
-        try
-        {
-            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) throw new BundleException("Timeout waiting for bundle to start");
-        }
-        catch (InterruptedException ie)
-        {
+    public void beginStart(BundleGeneration bundleGeneration, int options) throws BundleException {
+        try {
+            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS))
+                throw new BundleException("Timeout waiting for bundle to start");
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Request to start interrupted", ie);
         }
 
-        try
-        {
+        try {
             if (bundleGeneration.getState() == Bundle.ACTIVE) return;
 
             BundleController bundleController = bundleGeneration.getBundleController();
             ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
-            LazyActivationDescription lazyActivationDescription = archiveStore.getLazyActivationDescription();
-            if (options != Bundle.START_TRANSIENT)
-            {
-                if (lazyActivationDescription.isLazyActivation())
-                {
+            LazyActivationDescription lazyActivationDescription =
+                    archiveStore.getLazyActivationDescription();
+            if (options != Bundle.START_TRANSIENT) {
+                if (lazyActivationDescription.isLazyActivation()) {
                     bundleController.setAutostart(AutostartSetting.ACTIVATION_POLICY);
-                }
-                else
-                {
+                } else {
                     bundleController.setAutostart(AutostartSetting.EAGER);
                 }
             }
 
-            if (bundleGeneration.getState() == Bundle.INSTALLED)
-            {
-                if (!resolve(bundleGeneration.getBundleController())) throw new BundleException("Unable to resolve bundle");
+            if (bundleGeneration.getState() == Bundle.INSTALLED) {
+                if (!resolve(bundleGeneration.getBundleController()))
+                    throw new BundleException("Unable to resolve bundle");
             }
 
-            if (lazyActivationDescription.isLazyActivation())
-            {
-                if (bundleGeneration.getState() != Bundle.STARTING)
-                {
+            if (lazyActivationDescription.isLazyActivation()) {
+                if (bundleGeneration.getState() != Bundle.STARTING) {
                     bundleGeneration.setState(Bundle.STARTING);
 
                     fireBundleEvent(new BundleEvent(BundleEvent.LAZY_ACTIVATION, bundleController));
@@ -798,36 +723,30 @@ public class BundleManager
             bundleGeneration.setState(Bundle.STARTING);
 
             performActivation(bundleGeneration);
-        }
-        finally
-        {
+        } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
     }
 
     /**
-     * Activates a bundle generation in the {@code STARTING} state. For a
-     * generation in a different state, the method does nothing. The method fires
-     * a {@code STARTING} bundle event and turns off lazy activation in the class
-     * loader. If the bundle has a bundle activator class, the method creates an
-     * instance and calls its {@code start} method. Then the method sets the state
+     * Activates a bundle generation in the {@code STARTING} state. For a generation in a different
+     * state, the method does nothing. The method fires a {@code STARTING} bundle event and turns
+     * off lazy activation in the class loader. If the bundle has a bundle activator class, the
+     * method creates an instance and calls its {@code start} method. Then the method sets the state
      * to {@code ACTIVE} and fires a {@code STARTED} bundle event.
      *
-     * <p>If the activator fails, the method sets the state to {@code STOPPING} and
-     * then to {@code RESOLVED}. It fires a {@code STOPPING} and a {@code STOPPED}
-     * bundle event.
+     * <p>If the activator fails, the method sets the state to {@code STOPPING} and then to {@code
+     * RESOLVED}. It fires a {@code STOPPING} and a {@code STOPPED} bundle event.
      *
      * @param bundleGeneration the bundle generation to activate
-     * @throws BundleException if the wait for the write lock of the
-     *                         generation takes more than 10 seconds, if an
-     *                         interrupt stops that wait, or if the method
-     *                         cannot load, create or start the bundle activator
+     * @throws BundleException if the wait for the write lock of the generation takes more than 10
+     *     seconds, if an interrupt stops that wait, or if the method cannot load, create or start
+     *     the bundle activator
      */
-    public void performActivation(BundleGeneration bundleGeneration) throws BundleException
-    {
-        try
-        {
-            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) throw new BundleException("Timeout waiting for bundle to start");
+    public void performActivation(BundleGeneration bundleGeneration) throws BundleException {
+        try {
+            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS))
+                throw new BundleException("Timeout waiting for bundle to start");
 
             if (bundleGeneration.getState() != Bundle.STARTING) return;
 
@@ -841,24 +760,28 @@ public class BundleManager
             Throwable throwable;
             String error;
             String bundleActivatorClassName = archiveStore.getBundleActivatorClass();
-            try
-            {
-                if (bundleActivatorClassName != null)
-                {
-                    Class<?> bundleActivatorClass = bundleGeneration.getClassLoader().loadClass(bundleActivatorClassName);
+            try {
+                if (bundleActivatorClassName != null) {
+                    Class<?> bundleActivatorClass =
+                            bundleGeneration.getClassLoader().loadClass(bundleActivatorClassName);
 
-                    if (bundleActivatorClass == null) throw new BundleException("Bundle activator class " + bundleActivatorClassName + " not found");
+                    if (bundleActivatorClass == null)
+                        throw new BundleException(
+                                "Bundle activator class "
+                                        + bundleActivatorClassName
+                                        + " not found");
 
-                    final BundleActivator bundleActivator = (BundleActivator) bundleActivatorClass.newInstance();
+                    final BundleActivator bundleActivator =
+                            (BundleActivator) bundleActivatorClass.newInstance();
 
                     bundleController.setBundleActivator(bundleActivator);
 
-                    SecurityUtils.doPrivilegedExceptionAction(() ->
-                    {
-                        bundleActivator.start(bundleController.getBundleContext());
-                        return null;
-                    },
-                                                              framework.getAcc());
+                    SecurityUtils.doPrivilegedExceptionAction(
+                            () -> {
+                                bundleActivator.start(bundleController.getBundleContext());
+                                return null;
+                            },
+                            framework.getAcc());
                 }
 
                 bundleGeneration.setState(Bundle.ACTIVE);
@@ -866,29 +789,19 @@ public class BundleManager
                 fireBundleEvent(new BundleEvent(BundleEvent.STARTED, bundleController));
 
                 return;
-            }
-            catch (ClassNotFoundException cnfe)
-            {
+            } catch (ClassNotFoundException cnfe) {
                 error = "Unable to load bundle activator class";
                 throwable = cnfe;
-            }
-            catch (InstantiationException ie)
-            {
+            } catch (InstantiationException ie) {
                 error = "Unable to instantiate bundle activator class";
                 throwable = ie;
-            }
-            catch (IllegalAccessException iae)
-            {
+            } catch (IllegalAccessException iae) {
                 error = "Unable to instantiate bundle activator class";
                 throwable = iae;
-            }
-            catch (ClassCastException cce)
-            {
+            } catch (ClassCastException cce) {
                 error = "Bundle activator not an instance of BundleActivator";
                 throwable = cce;
-            }
-            catch (Throwable t)
-            {
+            } catch (Throwable t) {
                 error = "Unable to start bundle activator class";
                 throwable = t;
             }
@@ -902,49 +815,38 @@ public class BundleManager
             fireBundleEvent(new BundleEvent(BundleEvent.STOPPED, bundleController));
 
             throw new BundleException(error + " for " + bundleActivatorClassName, throwable);
-        }
-        catch (InterruptedException ie)
-        {
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Interrupted while waiting to start bundle", ie);
-        }
-        finally
-        {
+        } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
     }
 
     /**
-     * Stops a bundle generation. If {@code options} is not
-     * {@link Bundle#STOP_TRANSIENT}, the method sets the autostart setting of the
-     * bundle to {@link AutostartSetting#STOPPED}. If the generation is not
-     * {@code ACTIVE}, the method does nothing more.
+     * Stops a bundle generation. If {@code options} is not {@link Bundle#STOP_TRANSIENT}, the
+     * method sets the autostart setting of the bundle to {@link AutostartSetting#STOPPED}. If the
+     * generation is not {@code ACTIVE}, the method does nothing more.
      *
-     * <p>For an active generation, the method sets the state to {@code STOPPING}
-     * and fires a {@code STOPPING} bundle event. It calls
-     * {@link #performDeactivation(BundleController)}, unregisters the services of
-     * the bundle and clears the listeners of the bundle. Then it sets the state to
+     * <p>For an active generation, the method sets the state to {@code STOPPING} and fires a {@code
+     * STOPPING} bundle event. It calls {@link #performDeactivation(BundleController)}, unregisters
+     * the services of the bundle and clears the listeners of the bundle. Then it sets the state to
      * {@code RESOLVED} and fires a {@code STOPPED} bundle event.
      *
      * @param bundleGeneration the bundle generation to stop
-     * @param options          the options of {@link Bundle#stop(int)}
-     * @throws BundleException if the wait for the write lock of the
-     *                         generation takes more than 10 seconds, if an
-     *                         interrupt stops that wait, or if the
-     *                         deactivation throws an exception. For a failed
-     *                         deactivation, the method completes the stop before
-     *                         it throws the exception.
+     * @param options the options of {@link Bundle#stop(int)}
+     * @throws BundleException if the wait for the write lock of the generation takes more than 10
+     *     seconds, if an interrupt stops that wait, or if the deactivation throws an exception. For
+     *     a failed deactivation, the method completes the stop before it throws the exception.
      */
-    public void beginStop(BundleGeneration bundleGeneration, int options) throws BundleException
-    {
-        try
-        {
-            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) throw new BundleException("Timeout waiting for bundle to stop");
+    public void beginStop(BundleGeneration bundleGeneration, int options) throws BundleException {
+        try {
+            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS))
+                throw new BundleException("Timeout waiting for bundle to stop");
 
             BundleController bundleController = bundleGeneration.getBundleController();
 
-            if (options != Bundle.STOP_TRANSIENT)
-            {
+            if (options != Bundle.STOP_TRANSIENT) {
                 bundleController.setAutostart(AutostartSetting.STOPPED);
             }
 
@@ -955,12 +857,9 @@ public class BundleManager
             fireBundleEvent(new BundleEvent(BundleEvent.STOPPING, bundleController));
 
             Throwable throwable = null;
-            try
-            {
+            try {
                 performDeactivation(bundleController);
-            }
-            catch (Throwable t)
-            {
+            } catch (Throwable t) {
                 throwable = t;
             }
 
@@ -973,89 +872,74 @@ public class BundleManager
             fireBundleEvent(new BundleEvent(BundleEvent.STOPPED, bundleController));
 
             if (throwable != null) throw new BundleException("Errors stopping bundle", throwable);
-        }
-        catch (InterruptedException ie)
-        {
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Interrupted while waiting to stop bundle", ie);
-        }
-        finally
-        {
+        } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
     }
 
     /**
-     * Calls the {@code stop} method of the bundle activator of a bundle. Then the
-     * method removes the bundle activator from the bundle controller. If the
-     * bundle has no bundle activator, the method does nothing.
+     * Calls the {@code stop} method of the bundle activator of a bundle. Then the method removes
+     * the bundle activator from the bundle controller. If the bundle has no bundle activator, the
+     * method does nothing.
      *
      * @param bundleController the bundle to deactivate
-     * @throws Exception the exception that the {@code stop} method of the bundle
-     *                   activator throws
+     * @throws Exception the exception that the {@code stop} method of the bundle activator throws
      */
-    public void performDeactivation(final BundleController bundleController) throws Exception
-    {
+    public void performDeactivation(final BundleController bundleController) throws Exception {
         final BundleActivator bundleActivator = bundleController.getBundleActivator();
 
-        if (bundleActivator != null)
-        {
-            SecurityUtils.doPrivilegedExceptionAction(() ->
-            {
-                bundleActivator.stop(bundleController.getBundleContext());
-                return null;
-            },
-                                                      framework.getAcc());
+        if (bundleActivator != null) {
+            SecurityUtils.doPrivilegedExceptionAction(
+                    () -> {
+                        bundleActivator.stop(bundleController.getBundleContext());
+                        return null;
+                    },
+                    framework.getAcc());
             bundleController.setBundleActivator(null);
         }
     }
 
     /**
-     * Uninstalls a bundle. If the current generation is {@code ACTIVE}, the method
-     * stops it first. A failure of the stop gives a framework {@code ERROR}
-     * event. The method tells the resolver to remove each generation that has no
-     * export with a reference count above 0.
+     * Uninstalls a bundle. If the current generation is {@code ACTIVE}, the method stops it first.
+     * A failure of the stop gives a framework {@code ERROR} event. The method tells the resolver to
+     * remove each generation that has no export with a reference count above 0.
      *
-     * <p>If no generation has such an export, the method removes the bundle from
-     * this bundle manager and from the store. The method then sets the state to
-     * {@code UNINSTALLED} and fires an {@code UNINSTALLED} bundle event.
+     * <p>If no generation has such an export, the method removes the bundle from this bundle
+     * manager and from the store. The method then sets the state to {@code UNINSTALLED} and fires
+     * an {@code UNINSTALLED} bundle event.
      *
      * @param bundle the bundle to uninstall
-     * @throws BundleException if the wait for the write lock of the current
-     *                         generation takes more than 10 seconds, if an
-     *                         interrupt stops that wait, or if the store cannot
-     *                         remove the bundle store
+     * @throws BundleException if the wait for the write lock of the current generation takes more
+     *     than 10 seconds, if an interrupt stops that wait, or if the store cannot remove the
+     *     bundle store
      */
-    public void uninstall(Bundle bundle) throws BundleException
-    {
+    public void uninstall(Bundle bundle) throws BundleException {
         BundleController bundleController = (BundleController) bundle;
-        BundleGeneration bundleGeneration = (BundleGeneration) bundleController.getCurrentGeneration();
+        BundleGeneration bundleGeneration =
+                (BundleGeneration) bundleController.getCurrentGeneration();
 
-        try
-        {
-            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) throw new BundleException("Timeout waiting for bundle to start");
+        try {
+            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS))
+                throw new BundleException("Timeout waiting for bundle to start");
 
-            if (bundleGeneration.getState() == Bundle.ACTIVE)
-            {
-                try
-                {
+            if (bundleGeneration.getState() == Bundle.ACTIVE) {
+                try {
                     beginStop(bundleGeneration, 0);
-                }
-                catch (Throwable throwable)
-                {
+                } catch (Throwable throwable) {
                     fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
                 }
             }
 
             Set<Generation> unused = new HashSet<>(bundleController.getGenerations().values());
             boolean remove = true;
-            for (Generation generation : bundleController.getGenerations().values())
-            {
+            for (Generation generation : bundleController.getGenerations().values()) {
                 boolean inUse = false;
-                for (ExportDescription description : generation.getArchiveStore().getExportDescriptions())
-                {
-                    if (description.getReferenceCount() > 0)
-                    {
+                for (ExportDescription description :
+                        generation.getArchiveStore().getExportDescriptions()) {
+                    if (description.getReferenceCount() > 0) {
                         inUse = true;
                         unused.remove(generation);
                         break;
@@ -1064,57 +948,43 @@ public class BundleManager
                 if (inUse) remove = false;
             }
 
-            for (Generation generation : unused)
-            {
+            for (Generation generation : unused) {
                 framework.getResolver().removed(generation);
             }
 
-            if (remove)
-            {
+            if (remove) {
                 String location = null;
-                for (Map.Entry<String, BundleController> entry : locations.entrySet())
-                {
-                    if (entry.getValue() == bundleController)
-                    {
+                for (Map.Entry<String, BundleController> entry : locations.entrySet()) {
+                    if (entry.getValue() == bundleController) {
                         location = entry.getKey();
                         break;
                     }
                 }
-                if (location != null)
-                {
+                if (location != null) {
                     locations.remove(location);
-                }
-                else
-                {
+                } else {
                     assert false;
                 }
 
                 // todo: not sure this is correct
                 Set<NameVersionKey> keys = new HashSet<>();
-                for (Generation generation : bundleController.getGenerations().values())
-                {
-                    for (Map.Entry<NameVersionKey, Generation> entry : nameVersions.entrySet())
-                    {
+                for (Generation generation : bundleController.getGenerations().values()) {
+                    for (Map.Entry<NameVersionKey, Generation> entry : nameVersions.entrySet()) {
                         if (entry.getValue() == generation) keys.add(entry.getKey());
                     }
                 }
                 for (NameVersionKey key : keys) nameVersions.remove(key);
 
                 Long bundleId = null;
-                for (Map.Entry<Long, BundleController> entry : installedBundles.entrySet())
-                {
-                    if (entry.getValue() == bundleController)
-                    {
+                for (Map.Entry<Long, BundleController> entry : installedBundles.entrySet()) {
+                    if (entry.getValue() == bundleController) {
                         bundleId = entry.getKey();
                         break;
                     }
                 }
-                if (bundleId != null)
-                {
+                if (bundleId != null) {
                     installedBundles.remove(bundleId);
-                }
-                else
-                {
+                } else {
                     assert false;
                 }
 
@@ -1124,71 +994,63 @@ public class BundleManager
             bundleGeneration.setState(Bundle.UNINSTALLED);
 
             fireBundleEvent(new BundleEvent(BundleEvent.UNINSTALLED, bundleController));
-        }
-        catch (InterruptedException ie)
-        {
+        } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Interrupted while waiting to start bundle", ie);
-        }
-        finally
-        {
+        } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
     }
 
     /**
-     * Delivers a bundle event to the bundle listeners of all installed bundles.
-     * The method calls each synchronous bundle listener in the calling thread.
-     * For an event that is not {@code LAZY_ACTIVATION}, {@code STARTING} or
-     * {@code STOPPING}, the method also calls each bundle listener on the serial
-     * executor of its bundle. If a listener throws, the method fires a framework
-     * {@code ERROR} event.
+     * Delivers a bundle event to the bundle listeners of all installed bundles. The method calls
+     * each synchronous bundle listener in the calling thread. For an event that is not {@code
+     * LAZY_ACTIVATION}, {@code STARTING} or {@code STOPPING}, the method also calls each bundle
+     * listener on the serial executor of its bundle. If a listener throws, the method fires a
+     * framework {@code ERROR} event.
      *
      * @param event the bundle event
      */
-    public void fireBundleEvent(final BundleEvent event)
-    {
+    public void fireBundleEvent(final BundleEvent event) {
         Collection<BundleController> bundles = installedBundles.values();
 
-        for (BundleController bundle : bundles)
-        {
+        for (BundleController bundle : bundles) {
             Set<SynchronousBundleListener> syncBundleListeners = bundle.getSyncBundleListeners();
-            if (syncBundleListeners != null)
-            {
-                for (BundleListener listener : syncBundleListeners)
-                {
-                    try
-                    {
+            if (syncBundleListeners != null) {
+                for (BundleListener listener : syncBundleListeners) {
+                    try {
                         SecurityUtils.bundleChanged(listener, event, framework.getAcc());
-                    }
-                    catch (Throwable throwable)
-                    {
-                        fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
+                    } catch (Throwable throwable) {
+                        fireFrameworkEvent(
+                                new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
                     }
                 }
             }
         }
 
-        if ((event.getType() & (BundleEvent.LAZY_ACTIVATION | BundleEvent.STARTING | BundleEvent.STOPPING)) == 0)
-        {
-            for (final BundleController bundle : bundles)
-            {
+        if ((event.getType()
+                        & (BundleEvent.LAZY_ACTIVATION
+                                | BundleEvent.STARTING
+                                | BundleEvent.STOPPING))
+                == 0) {
+            for (final BundleController bundle : bundles) {
                 Set<BundleListener> bundleListeners = bundle.getBundleListeners();
-                if (bundleListeners != null)
-                {
-                    for (final BundleListener listener : bundleListeners)
-                    {
-                        bundle.getSerialExecutor().execute(() ->
-                        {
-                            try
-                            {
-                                SecurityUtils.bundleChanged(listener, event, framework.getAcc());
-                            }
-                            catch (Throwable throwable)
-                            {
-                                fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
-                            }
-                        });
+                if (bundleListeners != null) {
+                    for (final BundleListener listener : bundleListeners) {
+                        bundle.getSerialExecutor()
+                                .execute(
+                                        () -> {
+                                            try {
+                                                SecurityUtils.bundleChanged(
+                                                        listener, event, framework.getAcc());
+                                            } catch (Throwable throwable) {
+                                                fireFrameworkEvent(
+                                                        new FrameworkEvent(
+                                                                FrameworkEvent.ERROR,
+                                                                bundle,
+                                                                throwable));
+                                            }
+                                        });
                     }
                 }
             }
@@ -1196,210 +1058,177 @@ public class BundleManager
     }
 
     /**
-     * Delivers a framework event to the framework listeners of all installed
-     * bundles. The method calls each listener on the serial executor of its
-     * bundle. If a listener throws and the event is not {@code ERROR}, the method
-     * fires a framework {@code ERROR} event.
+     * Delivers a framework event to the framework listeners of all installed bundles. The method
+     * calls each listener on the serial executor of its bundle. If a listener throws and the event
+     * is not {@code ERROR}, the method fires a framework {@code ERROR} event.
      *
      * @param event the framework event
      */
-    public void fireFrameworkEvent(final FrameworkEvent event)
-    {
-        for (final BundleController bundle : installedBundles.values())
-        {
+    public void fireFrameworkEvent(final FrameworkEvent event) {
+        for (final BundleController bundle : installedBundles.values()) {
             Set<FrameworkListener> frameworkListeners = bundle.getFrameworkListeners();
-            if (frameworkListeners != null)
-            {
-                for (final FrameworkListener listener : frameworkListeners)
-                {
-                    bundle.getSerialExecutor().execute(() ->
-                    {
-                        try
-                        {
-                            SecurityUtils.frameworkEvent(listener, event, framework.getAcc());
-                        }
-                        catch (Throwable throwable)
-                        {
-                            if (event.getType() != FrameworkEvent.ERROR)
-                            {
-                                fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
-                            }
-                        }
-                    });
+            if (frameworkListeners != null) {
+                for (final FrameworkListener listener : frameworkListeners) {
+                    bundle.getSerialExecutor()
+                            .execute(
+                                    () -> {
+                                        try {
+                                            SecurityUtils.frameworkEvent(
+                                                    listener, event, framework.getAcc());
+                                        } catch (Throwable throwable) {
+                                            if (event.getType() != FrameworkEvent.ERROR) {
+                                                fireFrameworkEvent(
+                                                        new FrameworkEvent(
+                                                                FrameworkEvent.ERROR,
+                                                                bundle,
+                                                                throwable));
+                                            }
+                                        }
+                                    });
                 }
             }
         }
     }
 
     /**
-     * Delivers a service event to the service listeners of the installed bundles.
-     * For each class name of the service, the method skips a bundle that does not
-     * have {@link ServicePermission#GET} for that class. The method gives the
-     * event to the listeners for all services of the bundle. The other service
-     * listeners of the bundle get the event only if the service reference is
-     * assignable to the bundle for that class.
+     * Delivers a service event to the service listeners of the installed bundles. For each class
+     * name of the service, the method skips a bundle that does not have {@link
+     * ServicePermission#GET} for that class. The method gives the event to the listeners for all
+     * services of the bundle. The other service listeners of the bundle get the event only if the
+     * service reference is assignable to the bundle for that class.
      *
      * @param event the service event
      */
-    public void fireServiceEvent(ServiceEvent event)
-    {
+    public void fireServiceEvent(ServiceEvent event) {
         ServiceReference reference = event.getServiceReference();
         String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
 
-        for (BundleController bundle : installedBundles.values())
-        {
-            for (String clazz : classes)
-            {
-                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET))) continue;
+        for (BundleController bundle : installedBundles.values()) {
+            for (String clazz : classes) {
+                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET)))
+                    continue;
 
-                if (bundle.getAllServiceListeners() != null) fireServiceEvent(event, bundle.getAllServiceListeners(), bundle);
+                if (bundle.getAllServiceListeners() != null)
+                    fireServiceEvent(event, bundle.getAllServiceListeners(), bundle);
 
-                if (bundle.getServiceListeners() != null)
-                {
-                    if (reference.isAssignableTo(bundle, clazz)) fireServiceEvent(event, bundle.getServiceListeners(), bundle);
+                if (bundle.getServiceListeners() != null) {
+                    if (reference.isAssignableTo(bundle, clazz))
+                        fireServiceEvent(event, bundle.getServiceListeners(), bundle);
                 }
             }
         }
     }
 
-    private void fireServiceEvent(ServiceEvent event, Set<ServiceListenerWithFilter> listeners, BundleController bundle)
-    {
-        for (final ServiceListenerWithFilter listener : listeners)
-        {
-            try
-            {
+    private void fireServiceEvent(
+            ServiceEvent event, Set<ServiceListenerWithFilter> listeners, BundleController bundle) {
+        for (final ServiceListenerWithFilter listener : listeners) {
+            try {
                 SecurityUtils.serviceEvent(listener, event, framework.getAcc());
-            }
-            catch (Throwable throwable)
-            {
+            } catch (Throwable throwable) {
                 fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
             }
         }
-        for (final ServiceListenerWithFilter listener : listeners)
-        {
-            try
-            {
+        for (final ServiceListenerWithFilter listener : listeners) {
+            try {
                 SecurityUtils.serviceEvent(listener, event, framework.getAcc());
-            }
-            catch (Throwable throwable)
-            {
+            } catch (Throwable throwable) {
                 fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
             }
         }
     }
 
     /**
-     * Delivers the modification of a service to the service listeners of the
-     * installed bundles. The method uses the same bundle and permission checks as
-     * {@link #fireServiceEvent(ServiceEvent)}.
+     * Delivers the modification of a service to the service listeners of the installed bundles. The
+     * method uses the same bundle and permission checks as {@link #fireServiceEvent(ServiceEvent)}.
      *
      * @param reference the reference of the modified service
-     * @param old       the service properties before the modification
+     * @param old the service properties before the modification
      */
-    public void fireModifiedServiceEvent(ServiceReference reference, Dictionary<String, Object> old)
-    {
+    public void fireModifiedServiceEvent(
+            ServiceReference reference, Dictionary<String, Object> old) {
         String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
 
-        for (BundleController bundle : installedBundles.values())
-        {
-            for (String clazz : classes)
-            {
-                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET))) continue;
+        for (BundleController bundle : installedBundles.values()) {
+            for (String clazz : classes) {
+                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET)))
+                    continue;
 
-                if (bundle.getAllServiceListeners() != null) fireModifiedServiceEvent(reference, old, bundle.getAllServiceListeners(), bundle);
+                if (bundle.getAllServiceListeners() != null)
+                    fireModifiedServiceEvent(
+                            reference, old, bundle.getAllServiceListeners(), bundle);
 
                 if (!reference.isAssignableTo(bundle, clazz)) continue;
 
-                if (bundle.getServiceListeners() != null) fireModifiedServiceEvent(reference, old, bundle.getServiceListeners(), bundle);
+                if (bundle.getServiceListeners() != null)
+                    fireModifiedServiceEvent(reference, old, bundle.getServiceListeners(), bundle);
             }
         }
     }
 
     /**
-     * Delivers the modification of a service to the given listeners. If a
-     * listener throws, the method fires a framework {@code ERROR} event for the
-     * bundle.
+     * Delivers the modification of a service to the given listeners. If a listener throws, the
+     * method fires a framework {@code ERROR} event for the bundle.
      *
      * @param reference the reference of the modified service
-     * @param old       the service properties before the modification
+     * @param old the service properties before the modification
      * @param listeners the listeners that receive the event
-     * @param bundle    the bundle of the listeners
+     * @param bundle the bundle of the listeners
      */
-    protected void fireModifiedServiceEvent(ServiceReference reference, Dictionary<String, Object> old, Set<ServiceListenerWithFilter> listeners, Bundle bundle)
-    {
-        for (final ServiceListenerWithFilter listener : listeners)
-        {
-            try
-            {
+    protected void fireModifiedServiceEvent(
+            ServiceReference reference,
+            Dictionary<String, Object> old,
+            Set<ServiceListenerWithFilter> listeners,
+            Bundle bundle) {
+        for (final ServiceListenerWithFilter listener : listeners) {
+            try {
                 SecurityUtils.modifiedServiceEvent(listener, reference, old, framework.getAcc());
-            }
-            catch (Throwable throwable)
-            {
+            } catch (Throwable throwable) {
                 fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
             }
         }
-        for (final ServiceListenerWithFilter listener : listeners)
-        {
-            try
-            {
+        for (final ServiceListenerWithFilter listener : listeners) {
+            try {
                 SecurityUtils.modifiedServiceEvent(listener, reference, old, framework.getAcc());
-            }
-            catch (Throwable throwable)
-            {
+            } catch (Throwable throwable) {
                 fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
             }
         }
     }
 
     /**
-     * Takes the read lock of this bundle manager. The method waits until the lock
-     * is free.
+     * Takes the read lock of this bundle manager. The method waits until the lock is free.
      *
      * @throws InterruptedException if an interrupt stops the wait
      */
-    public void readLock() throws InterruptedException
-    {
+    public void readLock() throws InterruptedException {
         readWriteLock.readLock().lockInterruptibly();
     }
 
-    /**
-     * Releases the read lock of this bundle manager.
-     */
-    public void readUnlock()
-    {
+    /** Releases the read lock of this bundle manager. */
+    public void readUnlock() {
         readWriteLock.readLock().unlock();
     }
 
     /**
-     * Takes the write lock of this bundle manager. The method waits until the lock
-     * is free.
+     * Takes the write lock of this bundle manager. The method waits until the lock is free.
      *
      * @throws InterruptedException if an interrupt stops the wait
      */
-    public void writeLock() throws InterruptedException
-    {
+    public void writeLock() throws InterruptedException {
         readWriteLock.writeLock().lockInterruptibly();
     }
 
-    /**
-     * Releases the write lock of this bundle manager.
-     */
-    public void writeUnlock()
-    {
+    /** Releases the write lock of this bundle manager. */
+    public void writeUnlock() {
         readWriteLock.writeLock().unlock();
     }
 
-    /**
-     * Simple class used as a key to make sure that symbolic name/key
-     * combinations are unique
-     */
-    private static class NameVersionKey
-    {
+    /** Simple class used as a key to make sure that symbolic name/key combinations are unique */
+    private static class NameVersionKey {
         private final String symbolicName;
         private final Version version;
 
-        private NameVersionKey(String symbolicName, Version version)
-        {
+        private NameVersionKey(String symbolicName, Version version) {
             assert symbolicName != null && symbolicName.trim().length() != 0;
             assert version != null;
 
@@ -1407,19 +1236,16 @@ public class BundleManager
             this.version = version;
         }
 
-        public String getSymbolicName()
-        {
+        public String getSymbolicName() {
             return symbolicName;
         }
 
-        public Version getVersion()
-        {
+        public Version getVersion() {
             return version;
         }
 
         @Override
-        public boolean equals(Object o)
-        {
+        public boolean equals(Object o) {
             if (this == o) return true;
             if (o == null || getClass() != o.getClass()) return false;
 
@@ -1431,16 +1257,14 @@ public class BundleManager
         }
 
         @Override
-        public int hashCode()
-        {
+        public int hashCode() {
             int result = symbolicName.hashCode();
             result = 31 * result + version.hashCode();
             return result;
         }
 
         @Override
-        public String toString()
-        {
+        public String toString() {
             return "[" + symbolicName + ", " + version + "]";
         }
     }

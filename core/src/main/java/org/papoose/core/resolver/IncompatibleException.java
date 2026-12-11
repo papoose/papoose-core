@@ -3,26 +3,17 @@
 
 package org.papoose.core.resolver;
 
-/**
- * Thrown if the imports and/or exports of a host and its fragments are
- * incompatible.
- */
-public class IncompatibleException extends Exception
-{
-    /**
-     * Creates an exception with no detail message.
-     */
-    public IncompatibleException()
-    {
-    }
+/** Thrown if the imports and/or exports of a host and its fragments are incompatible. */
+public class IncompatibleException extends Exception {
+    /** Creates an exception with no detail message. */
+    public IncompatibleException() {}
 
     /**
      * Creates an exception with a detail message.
      *
      * @param message the detail message
      */
-    public IncompatibleException(String message)
-    {
+    public IncompatibleException(String message) {
         super(message);
     }
 
@@ -32,8 +23,7 @@ public class IncompatibleException extends Exception
      * @param message the detail message
      * @param cause the cause of this exception
      */
-    public IncompatibleException(String message, Throwable cause)
-    {
+    public IncompatibleException(String message, Throwable cause) {
         super(message, cause);
     }
 
@@ -42,8 +32,7 @@ public class IncompatibleException extends Exception
      *
      * @param cause the cause of this exception
      */
-    public IncompatibleException(Throwable cause)
-    {
+    public IncompatibleException(Throwable cause) {
         super(cause);
     }
 }

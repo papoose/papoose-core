@@ -6,30 +6,23 @@ package org.papoose.core;
 import java.net.ContentHandler;
 import java.net.ContentHandlerFactory;
 
-/**
- *
- */
-class ContentHandlerFactoryImpl implements ContentHandlerFactory
-{
+/** */
+class ContentHandlerFactoryImpl implements ContentHandlerFactory {
     private final URLStreamHandlerServiceImpl owner;
 
-    public ContentHandlerFactoryImpl(URLStreamHandlerServiceImpl owner)
-    {
+    public ContentHandlerFactoryImpl(URLStreamHandlerServiceImpl owner) {
         assert owner != null;
 
         this.owner = owner;
     }
 
-    public ContentHandler createContentHandler(String mimetype)
-    {
+    public ContentHandler createContentHandler(String mimetype) {
         ContentHandler handler = null;
-        if (SentinelContentHandler.TEST_CONTENT_TYPE.equals(mimetype))
-        {
+        if (SentinelContentHandler.TEST_CONTENT_TYPE.equals(mimetype)) {
             handler = new SentinelContentHandler();
         }
 
-        if (handler == null)
-        {
+        if (handler == null) {
             String contentHandlerClassName = typeToPackageName(mimetype);
 
             String packagePrefixList = System.getProperty("java.content.handler.pkgs", "");
@@ -40,65 +33,48 @@ class ContentHandlerFactoryImpl implements ContentHandlerFactory
 
             String[] packagePrefixes = packagePrefixList.split("\\|");
 
-            for (String packagePrefix : packagePrefixes)
-            {
+            for (String packagePrefix : packagePrefixes) {
                 packagePrefix = packagePrefix.trim();
 
                 String className = packagePrefix + "." + contentHandlerClassName;
 
-                try
-                {
+                try {
                     Class<?> clazz = null;
 
-                    try
-                    {
+                    try {
                         clazz = Class.forName(className);
-                    }
-                    catch (ClassNotFoundException e)
-                    {
+                    } catch (ClassNotFoundException e) {
                         ClassLoader classLoader = ClassLoader.getSystemClassLoader();
-                        if (classLoader != null)
-                        {
+                        if (classLoader != null) {
                             clazz = classLoader.loadClass(className);
                         }
                     }
 
-                    if (clazz != null)
-                    {
+                    if (clazz != null) {
                         handler = (ContentHandler) clazz.newInstance();
                     }
-                }
-                catch (ReflectiveOperationException | ClassCastException ignore)
-                {
+                } catch (ReflectiveOperationException | ClassCastException ignore) {
                 }
             }
         }
 
-        if (handler == null)
-        {
+        if (handler == null) {
             handler = new ServiceBasedContentHandler(owner, mimetype);
         }
 
         return handler;
     }
 
-    private static String typeToPackageName(String contentType)
-    {
+    private static String typeToPackageName(String contentType) {
         contentType = contentType.toLowerCase();
         int len = contentType.length();
         char name[] = new char[len];
         contentType.getChars(0, len, name, 0);
-        for (int i = 0; i < len; i++)
-        {
+        for (int i = 0; i < len; i++) {
             char c = name[i];
-            if (c == '/')
-            {
+            if (c == '/') {
                 name[i] = '.';
-            }
-            else if (!('A' <= c && c <= 'Z' ||
-                       'a' <= c && c <= 'z' ||
-                       '0' <= c && c <= '9'))
-            {
+            } else if (!('A' <= c && c <= 'Z' || 'a' <= c && c <= 'z' || '0' <= c && c <= '9')) {
                 name[i] = '_';
             }
         }

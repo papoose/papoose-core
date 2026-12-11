@@ -3,6 +3,28 @@
 
 package org.papoose.store.test;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import org.junit.Assert;
+import org.junit.Test;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleException;
+import org.osgi.framework.Constants;
+import org.osgi.framework.Version;
+import org.papoose.core.AutostartSetting;
+import org.papoose.core.Papoose;
+import org.papoose.core.descriptions.ExportDescription;
+import org.papoose.core.descriptions.LazyActivationDescription;
+import org.papoose.core.spi.ArchiveStore;
+import org.papoose.core.spi.BundleStore;
+import org.papoose.core.spi.Store;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -23,42 +45,17 @@ import java.util.Properties;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.jar.Attributes;
 
-import org.junit.Assert;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
-import org.junit.Test;
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleContext;
-import org.osgi.framework.BundleException;
-import org.osgi.framework.Constants;
-import org.osgi.framework.Version;
-
-import org.papoose.core.AutostartSetting;
-import org.papoose.core.Papoose;
-import org.papoose.core.descriptions.ExportDescription;
-import org.papoose.core.descriptions.LazyActivationDescription;
-import org.papoose.core.spi.ArchiveStore;
-import org.papoose.core.spi.BundleStore;
-import org.papoose.core.spi.Store;
-
-
-/**
- */
-public abstract class BaseStoreTest
-{
+/** */
+public abstract class BaseStoreTest {
     protected final ManualClock clock = new ManualClock(Instant.parse("2026-01-01T00:00:00Z"));
 
     protected abstract Store createStore(Clock clock);
 
     @Test
-    public void test() throws Exception
-    {
+    public void test() throws Exception {
         Store fileStore = createStore(clock);
-        Papoose papoose = new Papoose(fileStore, new ScheduledThreadPoolExecutor(10), new Properties());
+        Papoose papoose =
+                new Papoose(fileStore, new ScheduledThreadPoolExecutor(10), new Properties());
 
         papoose.start();
 
@@ -76,7 +73,8 @@ public abstract class BaseStoreTest
         Assert.assertEquals(clock.millis(), bundle.getLastModified());
 
         Dictionary<?, ?> headers = bundle.getHeaders("en");
-        Assert.assertEquals("org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
+        Assert.assertEquals(
+                "org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
 
         headers = bundle.getHeaders("en");
         Assert.assertEquals("bundle_en", headers.get("L10N-Bundle"));
@@ -112,8 +110,7 @@ public abstract class BaseStoreTest
     }
 
     @Test
-    public void testStartAndStop() throws Exception
-    {
+    public void testStartAndStop() throws Exception {
         Store store = createStore(clock);
         store.start();
         store.start();
@@ -125,8 +122,7 @@ public abstract class BaseStoreTest
     }
 
     @Test
-    public void testSystemBundleStore() throws Exception
-    {
+    public void testSystemBundleStore() throws Exception {
         Store store = createStore(clock);
 
         store.start();
@@ -165,8 +161,7 @@ public abstract class BaseStoreTest
     }
 
     @Test
-    public void testSystemDataRoot() throws Exception
-    {
+    public void testSystemDataRoot() throws Exception {
         Store store = createStore(clock);
 
         store.start();
@@ -219,48 +214,35 @@ public abstract class BaseStoreTest
     }
 
     @Test
-    public void testAllocateBundleStore() throws Exception
-    {
+    public void testAllocateBundleStore() throws Exception {
         Store store = createStore(clock);
 
         store.start();
 
-        try
-        {
+        try {
             store.allocateBundleStore(0, "Test");
             fail("Should not be able to allocate system bundle store using this method");
-        }
-        catch (BundleException e)
-        {
+        } catch (BundleException e) {
         }
 
-        try
-        {
+        try {
             store.allocateBundleStore(-1, "Test");
             fail("Should not be able to use invalid bundle id");
-        }
-        catch (BundleException e)
-        {
+        } catch (BundleException e) {
         }
 
-        try
-        {
+        try {
             store.allocateBundleStore(1, null);
             fail("Should not be able to use null location");
-        }
-        catch (BundleException e)
-        {
+        } catch (BundleException e) {
         }
 
         BundleStore bundleStore = store.allocateBundleStore(1, "First Bundle");
 
-        try
-        {
+        try {
             store.allocateBundleStore(1, "Another Try");
             fail("Should not be able to re-allocate bundle");
-        }
-        catch (BundleException e)
-        {
+        } catch (BundleException e) {
         }
 
         assertNotNull(bundleStore);
@@ -280,8 +262,7 @@ public abstract class BaseStoreTest
     }
 
     @Test
-    public void testBundleStorePersistence() throws Exception
-    {
+    public void testBundleStorePersistence() throws Exception {
         Store store = createStore(clock);
 
         store.start();
@@ -333,15 +314,16 @@ public abstract class BaseStoreTest
     }
 
     @Test
-    public void testArchiveStore() throws Exception
-    {
+    public void testArchiveStore() throws Exception {
         Store store = createStore(clock);
 
         Papoose framework = new Papoose(store, new ScheduledThreadPoolExecutor(10));
 
         store.start();
 
-        ArchiveStore archiveStore = store.allocateArchiveStore(framework, 1, new FileInputStream(new File("./target/bundle.jar")));
+        ArchiveStore archiveStore =
+                store.allocateArchiveStore(
+                        framework, 1, new FileInputStream(new File("./target/bundle.jar")));
 
         checkArchiveStore(archiveStore, framework);
 
@@ -349,15 +331,16 @@ public abstract class BaseStoreTest
     }
 
     @Test
-    public void testLoadArchiveStore() throws Exception
-    {
+    public void testLoadArchiveStore() throws Exception {
         Store store = createStore(clock);
 
         Papoose framework = new Papoose(store, new ScheduledThreadPoolExecutor(10));
 
         store.start();
 
-        ArchiveStore archiveStore = store.allocateArchiveStore(framework, 1, new FileInputStream(new File("./target/bundle.jar")));
+        ArchiveStore archiveStore =
+                store.allocateArchiveStore(
+                        framework, 1, new FileInputStream(new File("./target/bundle.jar")));
 
         checkArchiveStore(archiveStore, framework);
 
@@ -371,13 +354,10 @@ public abstract class BaseStoreTest
 
         store.clear();
 
-        try
-        {
+        try {
             store.loadArchiveStore(framework, 1);
             fail("The archive should no longer exist");
-        }
-        catch (BundleException e)
-        {
+        } catch (BundleException e) {
         }
 
         store.stop();
@@ -386,20 +366,17 @@ public abstract class BaseStoreTest
 
         store.start();
 
-        try
-        {
+        try {
             store.loadArchiveStore(framework, 1);
             fail("The archive should no longer exist");
-        }
-        catch (BundleException e)
-        {
+        } catch (BundleException e) {
         }
 
         store.stop();
     }
 
-    protected void checkArchiveStore(ArchiveStore archiveStore, Papoose framework) throws Exception
-    {
+    protected void checkArchiveStore(ArchiveStore archiveStore, Papoose framework)
+            throws Exception {
         assertNotNull(archiveStore);
         assertEquals(1, archiveStore.getBundleId());
         assertEquals(0, archiveStore.getGeneration());
@@ -433,10 +410,13 @@ public abstract class BaseStoreTest
         List<ExportDescription> exportDescriptions = archiveStore.getExportDescriptions();
         assertNotNull(exportDescriptions);
         assertEquals(1, exportDescriptions.size());
-        assertEquals(new ExportDescription(Collections.singleton("com.acme.api"), map), exportDescriptions.get(0));
+        assertEquals(
+                new ExportDescription(Collections.singleton("com.acme.api"), map),
+                exportDescriptions.get(0));
 
         assertNull(archiveStore.getFragmentDescription());
-        assertEquals(new LazyActivationDescription(false), archiveStore.getLazyActivationDescription());
+        assertEquals(
+                new LazyActivationDescription(false), archiveStore.getLazyActivationDescription());
         assertNotNull(archiveStore.getRequireDescriptions());
         assertEquals(0, archiveStore.getRequireDescriptions().size());
         assertFalse(archiveStore.isLazyActivationPolicy());
@@ -444,8 +424,7 @@ public abstract class BaseStoreTest
 
         Enumeration<URL> entries = archiveStore.findEntries("com/acme/pvt", "*.class", false, true);
         int count = 0;
-        while (entries.hasMoreElements())
-        {
+        while (entries.hasMoreElements()) {
             entries.nextElement();
             count++;
         }
@@ -453,8 +432,7 @@ public abstract class BaseStoreTest
 
         entries = archiveStore.findEntries("com", "*.class", false, true);
         count = 0;
-        while (entries.hasMoreElements())
-        {
+        while (entries.hasMoreElements()) {
             entries.nextElement();
             count++;
         }
@@ -462,8 +440,7 @@ public abstract class BaseStoreTest
 
         entries = archiveStore.findEntries("/", "*.class", false, true);
         count = 0;
-        while (entries.hasMoreElements())
-        {
+        while (entries.hasMoreElements()) {
             entries.nextElement();
             count++;
         }
@@ -471,8 +448,7 @@ public abstract class BaseStoreTest
 
         entries = archiveStore.findEntries("com/acme", "*", false, false);
         count = 0;
-        while (entries.hasMoreElements())
-        {
+        while (entries.hasMoreElements()) {
             entries.nextElement();
             count++;
         }
@@ -480,8 +456,7 @@ public abstract class BaseStoreTest
 
         entries = archiveStore.findEntries("", "*", false, true);
         count = 0;
-        while (entries.hasMoreElements())
-        {
+        while (entries.hasMoreElements()) {
             entries.nextElement();
             count++;
         }
@@ -489,8 +464,7 @@ public abstract class BaseStoreTest
 
         entries = archiveStore.findEntries("/", "*", true, true);
         count = 0;
-        while (entries.hasMoreElements())
-        {
+        while (entries.hasMoreElements()) {
             entries.nextElement();
             count++;
         }
@@ -498,50 +472,45 @@ public abstract class BaseStoreTest
 
         entries = archiveStore.findEntries("com/acme", "*", true, true);
         count = 0;
-        while (entries.hasMoreElements())
-        {
+        while (entries.hasMoreElements()) {
             entries.nextElement();
             count++;
         }
         assertEquals(13, count);
 
-        assertTrue(compare(new FileInputStream(new File("./target/bundle.jar")),
-                           archiveStore.getInputStreamForCodeSource()));
+        assertTrue(
+                compare(
+                        new FileInputStream(new File("./target/bundle.jar")),
+                        archiveStore.getInputStreamForCodeSource()));
 
-        assertEquals(22, count(archiveStore.getInputStreamForResource(0, "com/acme/resource/camera.xml")));
-        assertEquals(22, count(archiveStore.getInputStreamForEntry("com/acme/resource/camera.xml")));
+        assertEquals(
+                22,
+                count(archiveStore.getInputStreamForResource(0, "com/acme/resource/camera.xml")));
+        assertEquals(
+                22, count(archiveStore.getInputStreamForEntry("com/acme/resource/camera.xml")));
     }
 
-    protected boolean compare(InputStream first, InputStream second)
-    {
-        try
-        {
+    protected boolean compare(InputStream first, InputStream second) {
+        try {
             int i1, i2;
-            while (true)
-            {
+            while (true) {
                 i1 = first.read();
                 i2 = second.read();
 
                 if (i1 != i2) return false;
                 if (i1 < 0) return true;
             }
-        }
-        catch (IOException e)
-        {
+        } catch (IOException e) {
             return false;
         }
     }
 
-    protected int count(InputStream in)
-    {
+    protected int count(InputStream in) {
         int count = 0;
 
-        try
-        {
+        try {
             while (in.read() >= 0) count++;
-        }
-        catch (IOException ignore)
-        {
+        } catch (IOException ignore) {
         }
 
         return count;

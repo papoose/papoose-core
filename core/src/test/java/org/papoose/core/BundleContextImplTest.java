@@ -3,6 +3,17 @@
 
 package org.papoose.core;
 
+import org.junit.After;
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.Test;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.papoose.core.mock.MockStore;
+import org.papoose.core.mock.MockURLStreamHandlerFactory;
+import org.papoose.core.mock.MockURLStreamHandlerProvider;
+import org.papoose.core.spi.Store;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -14,32 +25,21 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleContext;
-
-import org.papoose.core.mock.MockStore;
-import org.papoose.core.mock.MockURLStreamHandlerFactory;
-import org.papoose.core.mock.MockURLStreamHandlerProvider;
-import org.papoose.core.spi.Store;
-
-/**
- *
- */
-public class BundleContextImplTest
-{
+/** */
+public class BundleContextImplTest {
     private MockURLStreamHandlerProvider provider;
     private Locale savedLocale;
 
     @Test
-    public void test() throws Exception
-    {
+    public void test() throws Exception {
         final long earlyTimestamp = System.currentTimeMillis();
         Store fileStore = new MockStore();
-        Papoose papoose = new Papoose("org.acme.osgi.0", fileStore, new ScheduledThreadPoolExecutor(10), new Properties());
+        Papoose papoose =
+                new Papoose(
+                        "org.acme.osgi.0",
+                        fileStore,
+                        new ScheduledThreadPoolExecutor(10),
+                        new Properties());
 
         papoose.start();
 
@@ -57,7 +57,8 @@ public class BundleContextImplTest
         Assert.assertTrue(earlyTimestamp <= bundle.getLastModified());
 
         Dictionary<?, ?> headers = bundle.getHeaders("en");
-        Assert.assertEquals("org.papoose.test.papoose-test-bundle", headers.get("Bundle-SymbOLicName"));
+        Assert.assertEquals(
+                "org.papoose.test.papoose-test-bundle", headers.get("Bundle-SymbOLicName"));
 
         headers = bundle.getHeaders("en");
         Assert.assertEquals("bundle_en", headers.get("L10N-Bundle"));
@@ -91,54 +92,43 @@ public class BundleContextImplTest
     }
 
     @Before
-    @SuppressWarnings({ "EmptyCatchBlock" })
-    public void setUp() throws Exception
-    {
+    @SuppressWarnings({"EmptyCatchBlock"})
+    public void setUp() throws Exception {
         savedLocale = Locale.getDefault();
         Locale.setDefault(new Locale("en", "US"));
 
-        try
-        {
+        try {
             URL.setURLStreamHandlerFactory(new MockURLStreamHandlerFactory());
-            MockURLStreamHandlerFactory.addProvider(provider = new MockURLStreamHandlerProvider()
-            {
-                public URLConnection openConnection(URL url) throws IOException
-                {
-                    return new URLConnection(url)
-                    {
-                        private final byte[] bytes;
+            MockURLStreamHandlerFactory.addProvider(
+                    provider =
+                            new MockURLStreamHandlerProvider() {
+                                public URLConnection openConnection(URL url) throws IOException {
+                                    return new URLConnection(url) {
+                                        private final byte[] bytes;
 
-                        {
-                            if ("/com/acme/resource/camera.xml".equals(url.getFile()))
-                            {
-                                bytes = "<status>good</status>".getBytes();
-                            }
-                            else
-                            {
-                                bytes = new byte[0];
-                            }
-                        }
+                                        {
+                                            if ("/com/acme/resource/camera.xml"
+                                                    .equals(url.getFile())) {
+                                                bytes = "<status>good</status>".getBytes();
+                                            } else {
+                                                bytes = new byte[0];
+                                            }
+                                        }
 
-                        public void connect() throws IOException
-                        {
-                        }
+                                        public void connect() throws IOException {}
 
-                        public InputStream getInputStream() throws IOException
-                        {
-                            return new ByteArrayInputStream(bytes);
-                        }
-                    };
-                }
-            });
-        }
-        catch (Throwable t)
-        {
+                                        public InputStream getInputStream() throws IOException {
+                                            return new ByteArrayInputStream(bytes);
+                                        }
+                                    };
+                                }
+                            });
+        } catch (Throwable t) {
         }
     }
 
     @After
-    public void tearDown() throws Exception
-    {
+    public void tearDown() throws Exception {
         MockURLStreamHandlerFactory.removeProvider(provider);
         provider = null;
 

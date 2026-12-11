@@ -9,17 +9,12 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.Collection;
 import java.util.Dictionary;
 
-
-/**
- *
- */
-abstract class CompareExpr implements Expr
-{
+/** */
+abstract class CompareExpr implements Expr {
     protected final String attribute;
     protected final String value;
 
-    public CompareExpr(String attribute, String value)
-    {
+    public CompareExpr(String attribute, String value) {
         assert attribute != null;
         assert value != null;
 
@@ -27,47 +22,36 @@ abstract class CompareExpr implements Expr
         this.value = value;
     }
 
-    public final boolean match(Dictionary<String, Object> dictionary)
-    {
-        try
-        {
+    public final boolean match(Dictionary<String, Object> dictionary) {
+        try {
             Object object = dictionary.get(attribute);
 
             if (object == null) return false;
 
             Object test;
-            if (isScalar(object))
-            {
+            if (isScalar(object)) {
                 test = convert(object, value);
-            }
-            else if (object.getClass().isArray())
-            {
+            } else if (object.getClass().isArray()) {
                 int length = Array.getLength(object);
 
-                for (int i = 0; i < length; i++)
-                {
+                for (int i = 0; i < length; i++) {
                     Object element = Array.get(object, i);
-                    if (isScalar(element) && testPair(element, convert(element, value))) return true;
+                    if (isScalar(element) && testPair(element, convert(element, value)))
+                        return true;
                 }
                 return false;
-            }
-            else if (object instanceof Collection)
-            {
-                for (Object element : (Collection) object)
-                {
-                    if (isScalar(element) && testPair(element, convert(element, value))) return true;
+            } else if (object instanceof Collection) {
+                for (Object element : (Collection) object) {
+                    if (isScalar(element) && testPair(element, convert(element, value)))
+                        return true;
                 }
                 return false;
-            }
-            else
-            {
+            } else {
                 return false;
             }
 
             return testPair(object, test);
-        }
-        catch (NumberFormatException doNothing)
-        {
+        } catch (NumberFormatException doNothing) {
             return false;
         }
     }
@@ -76,128 +60,70 @@ abstract class CompareExpr implements Expr
 
     protected abstract Object getFalseObject();
 
-    protected final Object convert(Object object, String value)
-    {
-        if (object instanceof String)
-        {
+    protected final Object convert(Object object, String value) {
+        if (object instanceof String) {
             return value;
-        }
-        else if (object instanceof Integer)
-        {
+        } else if (object instanceof Integer) {
             return Integer.parseInt(value);
-        }
-        else if (object instanceof Long)
-        {
+        } else if (object instanceof Long) {
             return Long.parseLong(value);
-        }
-        else if (object instanceof Float)
-        {
+        } else if (object instanceof Float) {
             return Float.parseFloat(value);
-        }
-        else if (object instanceof Double)
-        {
+        } else if (object instanceof Double) {
             return Double.parseDouble(value);
-        }
-        else if (object instanceof Byte)
-        {
+        } else if (object instanceof Byte) {
             return Byte.parseByte(value);
-        }
-        else if (object instanceof Short)
-        {
+        } else if (object instanceof Short) {
             return Short.parseShort(value);
-        }
-        else if (object instanceof Character && value.length() == 1)
-        {
+        } else if (object instanceof Character && value.length() == 1) {
             return value.charAt(0);
-        }
-        else if (object instanceof Boolean)
-        {
+        } else if (object instanceof Boolean) {
             return Boolean.parseBoolean(value);
-        }
-        else if (object != null)
-        {
-            try
-            {
+        } else if (object != null) {
+            try {
                 Constructor<?> constructor = object.getClass().getConstructor(String.class);
                 return constructor.newInstance(value);
-            }
-            catch (NoSuchMethodException e)
-            {
+            } catch (NoSuchMethodException e) {
+                return getFalseObject();
+            } catch (SecurityException e) {
+                return getFalseObject();
+            } catch (IllegalAccessException e) {
+                return getFalseObject();
+            } catch (InvocationTargetException e) {
+                return getFalseObject();
+            } catch (InstantiationException e) {
                 return getFalseObject();
             }
-            catch (SecurityException e)
-            {
-                return getFalseObject();
-            }
-            catch (IllegalAccessException e)
-            {
-                return getFalseObject();
-            }
-            catch (InvocationTargetException e)
-            {
-                return getFalseObject();
-            }
-            catch (InstantiationException e)
-            {
-                return getFalseObject();
-            }
-        }
-        else
-        {
+        } else {
             return getFalseObject();
         }
     }
 
-    protected static boolean isScalar(Object object)
-    {
-        if (object instanceof String)
-        {
+    protected static boolean isScalar(Object object) {
+        if (object instanceof String) {
             return true;
-        }
-        else if (object instanceof Integer)
-        {
+        } else if (object instanceof Integer) {
             return true;
-        }
-        else if (object instanceof Long)
-        {
+        } else if (object instanceof Long) {
             return true;
-        }
-        else if (object instanceof Float)
-        {
+        } else if (object instanceof Float) {
             return true;
-        }
-        else if (object instanceof Double)
-        {
+        } else if (object instanceof Double) {
             return true;
-        }
-        else if (object instanceof Byte)
-        {
+        } else if (object instanceof Byte) {
             return true;
-        }
-        else if (object instanceof Short)
-        {
+        } else if (object instanceof Short) {
             return true;
-        }
-        else if (object instanceof Character)
-        {
+        } else if (object instanceof Character) {
             return true;
-        }
-        else if (object instanceof Boolean)
-        {
+        } else if (object instanceof Boolean) {
             return true;
-        }
-        else
-        {
-            try
-            {
+        } else {
+            try {
                 return (object != null && object.getClass().getConstructor(String.class) != null);
-            }
-            catch (NoSuchMethodException e)
-            {
+            } catch (NoSuchMethodException e) {
                 return false;
-            }
-            catch (SecurityException e)
-            {
+            } catch (SecurityException e) {
                 return false;
             }
         }

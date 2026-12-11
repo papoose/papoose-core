@@ -3,23 +3,20 @@
 
 package org.papoose.core.resolver;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 import org.papoose.core.BundleGeneration;
 import org.papoose.core.FragmentGeneration;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.spi.ArchiveStore;
 
-/**
- * A candidate bundle for a resolved bundle generation.
- */
-public class Resolved extends Candidate implements CandidateBundle
-{
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** A candidate bundle for a resolved bundle generation. */
+public class Resolved extends Candidate implements CandidateBundle {
     private final List<RequiredBundleWrapper> candidateRequiredBundles = new ArrayList<>();
     private final List<ImportDescriptionWrapper> imports = new ArrayList<>();
     private final Set<ExportDescriptionWrapper> exports = new HashSet<>();
@@ -27,69 +24,55 @@ public class Resolved extends Candidate implements CandidateBundle
     private final Set<CandidateWiring> candidateWirings = new HashSet<>();
 
     /**
-     * Creates a candidate bundle for a resolved bundle generation.
-     * The constructor creates one import wrapper for each package name of
-     * each import description in the archive store.
-     * It creates one export wrapper for each export description in the
-     * archive store.
+     * Creates a candidate bundle for a resolved bundle generation. The constructor creates one
+     * import wrapper for each package name of each import description in the archive store. It
+     * creates one export wrapper for each export description in the archive store.
      *
      * @param bundleGeneration the resolved bundle generation
      */
-    public Resolved(BundleGeneration bundleGeneration)
-    {
+    public Resolved(BundleGeneration bundleGeneration) {
         super(bundleGeneration);
 
         final ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
-        for (ImportDescription description : archiveStore.getImportDescriptions())
-        {
-            for (String packageName : description.getPackageNames())
-            {
+        for (ImportDescription description : archiveStore.getImportDescriptions()) {
+            for (String packageName : description.getPackageNames()) {
                 imports.add(new ImportDescriptionWrapper(packageName, description));
             }
         }
-        for (ExportDescription description : archiveStore.getExportDescriptions())
-        {
+        for (ExportDescription description : archiveStore.getExportDescriptions()) {
             exports.add(new ExportDescriptionWrapper(description, this));
         }
     }
 
-    public BundleGeneration getBundleGeneration()
-    {
+    public BundleGeneration getBundleGeneration() {
         return (BundleGeneration) getGeneration();
     }
 
-    public List<FragmentGeneration> getFragments()
-    {
+    public List<FragmentGeneration> getFragments() {
         return Collections.unmodifiableList(getBundleGeneration().getFragments());
     }
 
-    public List<RequiredBundleWrapper> getCandidateRequiredBundles()
-    {
+    public List<RequiredBundleWrapper> getCandidateRequiredBundles() {
         return Collections.unmodifiableList(candidateRequiredBundles);
     }
 
-    public List<ImportDescriptionWrapper> getImports()
-    {
+    public List<ImportDescriptionWrapper> getImports() {
         return Collections.unmodifiableList(imports);
     }
 
-    public Set<ExportDescriptionWrapper> getExports()
-    {
+    public Set<ExportDescriptionWrapper> getExports() {
         return Collections.unmodifiableSet(exports);
     }
 
-    public boolean addCandidateWiring(CandidateWiring candidateWiring)
-    {
+    public boolean addCandidateWiring(CandidateWiring candidateWiring) {
         return candidateWirings.add(candidateWiring);
     }
 
-    public boolean replaceCandidateWiring(CandidateWiring candidateWiring)
-    {
+    public boolean replaceCandidateWiring(CandidateWiring candidateWiring) {
         return candidateWirings.remove(candidateWiring) && candidateWirings.add(candidateWiring);
     }
 
-    public Set<CandidateWiring> getWirings()
-    {
+    public Set<CandidateWiring> getWirings() {
         Set<CandidateWiring> result = new HashSet<>();
 
         result.addAll(wirings);
@@ -98,8 +81,7 @@ public class Resolved extends Candidate implements CandidateBundle
         return Collections.unmodifiableSet(result);
     }
 
-    public Set<CandidateWiring> getCandidateWirings()
-    {
+    public Set<CandidateWiring> getCandidateWirings() {
         return Collections.unmodifiableSet(candidateWirings);
     }
 
@@ -108,8 +90,7 @@ public class Resolved extends Candidate implements CandidateBundle
      *
      * @param requiredBundleWrapper the candidate required bundle to add
      */
-    public void addCandidateRequiredBundle(RequiredBundleWrapper requiredBundleWrapper)
-    {
+    public void addCandidateRequiredBundle(RequiredBundleWrapper requiredBundleWrapper) {
         // TODO: Implement this method.
     }
 }

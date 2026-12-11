@@ -4,23 +4,21 @@
 package org.papoose.core.util;
 
 /**
- * Simple utility class to allow for convenient access to value
- * styling logic, mainly to support descriptive logging messages.
+ * Simple utility class to allow for convenient access to value styling logic, mainly to support
+ * descriptive logging messages.
  *
- * <p>For more sophisticated needs, use the {@link ValueStyler} abstraction
- * directly. This class simply uses a shared {@link DefaultValueStyler}
- * instance underneath.
+ * <p>For more sophisticated needs, use the {@link ValueStyler} abstraction directly. This class
+ * simply uses a shared {@link DefaultValueStyler} instance underneath.
  *
  * @author Keith Donald
  * @see ValueStyler
  * @see DefaultValueStyler
  */
-public abstract class StylerUtils
-{
+public abstract class StylerUtils {
 
     /**
-     * Default ValueStyler instance used by the <code>style</code> method.
-     * Also available for the {@link ToStringCreator} class in this package.
+     * Default ValueStyler instance used by the <code>style</code> method. Also available for the
+     * {@link ToStringCreator} class in this package.
      */
     static final ValueStyler DEFAULT_VALUE_STYLER = new DefaultValueStyler();
 
@@ -31,9 +29,7 @@ public abstract class StylerUtils
      * @return the styled String
      * @see DefaultValueStyler
      */
-    public static String style(Object value)
-    {
+    public static String style(Object value) {
         return DEFAULT_VALUE_STYLER.style(value);
     }
-
 }

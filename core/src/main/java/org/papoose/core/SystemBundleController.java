@@ -3,25 +3,21 @@
 
 package org.papoose.core;
 
-import java.io.InputStream;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Version;
 import org.papoose.core.spi.BundleStore;
 
+import java.io.InputStream;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-/**
- *
- */
-class SystemBundleController extends BundleController
-{
-    private final static String CLASS_NAME = SystemBundleController.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
+/** */
+class SystemBundleController extends BundleController {
+    private static final String CLASS_NAME = SystemBundleController.class.getName();
+    private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
 
-    SystemBundleController(Papoose framework, BundleStore bundleStore, Version version) throws BundleException
-    {
+    SystemBundleController(Papoose framework, BundleStore bundleStore, Version version)
+            throws BundleException {
         super(framework, bundleStore);
 
         SystemArchiveStore archiveStore = new SystemArchiveStore(framework, version);
@@ -33,20 +29,16 @@ class SystemBundleController extends BundleController
 
         bundleGeneration.setState(RESOLVED);
 
-        if (LOGGER.isLoggable(Level.CONFIG))
-        {
+        if (LOGGER.isLoggable(Level.CONFIG)) {
             LOGGER.config("framework: " + framework);
             LOGGER.config("bundleStore: " + bundleStore);
             LOGGER.config("version: " + version);
         }
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     @Override
-    public int getState()
-    {
+    public int getState() {
         return getFramework().getState();
     }
 
@@ -55,14 +47,10 @@ class SystemBundleController extends BundleController
      *
      * @throws BundleException if there was an error
      */
-    public void start() throws BundleException
-    {
-        try
-        {
+    public void start() throws BundleException {
+        try {
             getFramework().start();
-        }
-        catch (PapooseException pe)
-        {
+        } catch (PapooseException pe) {
             throw new BundleException("Unable to start framework", pe);
         }
     }
@@ -73,30 +61,23 @@ class SystemBundleController extends BundleController
      * @param options options usually used to control startup behavior
      * @throws BundleException if there was an error
      */
-    public void start(int options) throws BundleException
-    {
+    public void start(int options) throws BundleException {
         start();
     }
 
-    public void stop() throws BundleException
-    {
-        try
-        {
+    public void stop() throws BundleException {
+        try {
             getFramework().stop();
-        }
-        catch (PapooseException pe)
-        {
+        } catch (PapooseException pe) {
             throw new BundleException("Unable to stop framework", pe);
         }
     }
 
-    public void stop(final int options) throws BundleException
-    {
+    public void stop(final int options) throws BundleException {
         stop();
     }
 
-    public void uninstall() throws BundleException
-    {
+    public void uninstall() throws BundleException {
         BundleException be = new BundleException("System bundle cannot be uninstalled");
 
         LOGGER.throwing(CLASS_NAME, "uninstall", be);
@@ -104,19 +85,14 @@ class SystemBundleController extends BundleController
         throw be;
     }
 
-    public void update(InputStream inputStream) throws BundleException
-    {
+    public void update(InputStream inputStream) throws BundleException {
         update();
     }
 
-    public void update() throws BundleException
-    {
-        try
-        {
+    public void update() throws BundleException {
+        try {
             getFramework().update();
-        }
-        catch (PapooseException pe)
-        {
+        } catch (PapooseException pe) {
             throw new BundleException("Unable to update framework", pe);
         }
     }

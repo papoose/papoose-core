@@ -3,6 +3,12 @@
 
 package org.papoose.core;
 
+import org.junit.Assert;
+import org.junit.Test;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.FrameworkEvent;
+import org.papoose.core.mock.MockBundle;
+
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -11,138 +17,121 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import org.junit.Assert;
-import org.junit.Test;
-import org.osgi.framework.Bundle;
-import org.osgi.framework.FrameworkEvent;
-
-import org.papoose.core.mock.MockBundle;
-
-
-/**
- *
- */
-public class FutureFrameworkEventTest
-{
-    private final static Bundle MOCK_SYSTEM_BUNDLE = new MockBundle();
+/** */
+public class FutureFrameworkEventTest {
+    private static final Bundle MOCK_SYSTEM_BUNDLE = new MockBundle();
 
     @Test
-    public void testIsDone()
-    {
+    public void testIsDone() {
         FutureFrameworkEvent futureFrameworkEvent = new FutureFrameworkEvent();
 
         Assert.assertFalse(futureFrameworkEvent.isDone());
 
-        futureFrameworkEvent.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.STOPPED, MOCK_SYSTEM_BUNDLE, null));
+        futureFrameworkEvent.setFrameworkEvent(
+                new FrameworkEvent(FrameworkEvent.STOPPED, MOCK_SYSTEM_BUNDLE, null));
 
         Assert.assertTrue(futureFrameworkEvent.isDone());
     }
 
     @Test
-    public void testGet() throws Exception
-    {
+    public void testGet() throws Exception {
         final CountDownLatch countDownLatch = new CountDownLatch(1);
         final FutureFrameworkEvent futureFrameworkEvent = new FutureFrameworkEvent();
 
         Assert.assertFalse(futureFrameworkEvent.isDone());
 
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+        ThreadPoolExecutor pool =
+                new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
-        try
-        {
-            Future<Boolean> result = pool.submit(() ->
-            {
-                futureFrameworkEvent.get();
+        try {
+            Future<Boolean> result =
+                    pool.submit(
+                            () -> {
+                                futureFrameworkEvent.get();
 
-                countDownLatch.countDown();
+                                countDownLatch.countDown();
 
-                return futureFrameworkEvent.isDone();
-            });
+                                return futureFrameworkEvent.isDone();
+                            });
 
             Assert.assertEquals(1, countDownLatch.getCount());
 
-            futureFrameworkEvent.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.STOPPED, MOCK_SYSTEM_BUNDLE, null));
+            futureFrameworkEvent.setFrameworkEvent(
+                    new FrameworkEvent(FrameworkEvent.STOPPED, MOCK_SYSTEM_BUNDLE, null));
 
             Assert.assertTrue(result.get());
             Assert.assertEquals(0, countDownLatch.getCount());
             Assert.assertTrue(futureFrameworkEvent.isDone());
-        }
-        finally
-        {
+        } finally {
             pool.shutdown();
         }
     }
 
     @Test
-    public void testGetWithTimeout() throws Exception
-    {
+    public void testGetWithTimeout() throws Exception {
         final CountDownLatch countDownLatch = new CountDownLatch(1);
         final FutureFrameworkEvent futureFrameworkEvent = new FutureFrameworkEvent();
 
         Assert.assertFalse(futureFrameworkEvent.isDone());
 
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+        ThreadPoolExecutor pool =
+                new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
-        try
-        {
-            Future<Boolean> result = pool.submit(() ->
-            {
-                futureFrameworkEvent.get(60, TimeUnit.SECONDS);
+        try {
+            Future<Boolean> result =
+                    pool.submit(
+                            () -> {
+                                futureFrameworkEvent.get(60, TimeUnit.SECONDS);
 
-                countDownLatch.countDown();
+                                countDownLatch.countDown();
 
-                return futureFrameworkEvent.isDone();
-            });
+                                return futureFrameworkEvent.isDone();
+                            });
 
             Assert.assertEquals(1, countDownLatch.getCount());
 
-            futureFrameworkEvent.setFrameworkEvent(new FrameworkEvent(FrameworkEvent.STOPPED, MOCK_SYSTEM_BUNDLE, null));
+            futureFrameworkEvent.setFrameworkEvent(
+                    new FrameworkEvent(FrameworkEvent.STOPPED, MOCK_SYSTEM_BUNDLE, null));
 
             Assert.assertTrue(result.get());
             Assert.assertEquals(0, countDownLatch.getCount());
             Assert.assertTrue(futureFrameworkEvent.isDone());
-        }
-        finally
-        {
+        } finally {
             pool.shutdown();
         }
     }
 
     @Test
-    public void testTimeout() throws Exception
-    {
+    public void testTimeout() throws Exception {
         final CountDownLatch countDownLatch = new CountDownLatch(1);
         final FutureFrameworkEvent futureFrameworkEvent = new FutureFrameworkEvent();
 
         Assert.assertFalse(futureFrameworkEvent.isDone());
 
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+        ThreadPoolExecutor pool =
+                new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
-        try
-        {
-            Future<Boolean> result = pool.submit(() ->
-            {
-                futureFrameworkEvent.get(1, TimeUnit.SECONDS);
+        try {
+            Future<Boolean> result =
+                    pool.submit(
+                            () -> {
+                                futureFrameworkEvent.get(1, TimeUnit.SECONDS);
 
-                countDownLatch.countDown();
+                                countDownLatch.countDown();
 
-                return futureFrameworkEvent.isDone();
-            });
+                                return futureFrameworkEvent.isDone();
+                            });
 
             Assert.assertEquals(1, countDownLatch.getCount());
 
             result.get();
 
             Assert.fail("Should have timed out");
-        }
-        catch (ExecutionException e)
-        {
+        } catch (ExecutionException e) {
             Assert.assertTrue(e.getCause() instanceof TimeoutException);
             Assert.assertEquals(1, countDownLatch.getCount());
             Assert.assertFalse(futureFrameworkEvent.isDone());
-        }
-        finally
-        {
+        } finally {
             pool.shutdown();
         }
     }

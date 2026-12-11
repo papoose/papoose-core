@@ -3,6 +3,12 @@
 
 package org.papoose.core;
 
+import org.junit.Assert;
+import org.junit.Test;
+import org.osgi.framework.BundleException;
+import org.papoose.core.descriptions.LazyActivationDescription;
+import org.papoose.core.util.Util;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -11,22 +17,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.junit.Assert;
-import org.junit.Test;
-import org.osgi.framework.BundleException;
-
-import org.papoose.core.descriptions.LazyActivationDescription;
-import org.papoose.core.util.Util;
-
-
-/**
- *
- */
-public class UtilTest
-{
+/** */
+public class UtilTest {
     @Test
-    public void testSetter()
-    {
+    public void testSetter() {
         MockPOJO pojo = new MockPOJO();
 
         Assert.assertTrue(Util.callSetter(pojo, "foo", "dogs"));
@@ -37,16 +31,14 @@ public class UtilTest
     }
 
     @Test
-    public void testMatch()
-    {
+    public void testMatch() {
         Assert.assertTrue(Util.match(":=", "foo:=bar", 3));
         Assert.assertFalse(Util.match(":=", "foo:bar", 3));
         Assert.assertFalse(Util.match(":=", "foo:", 3));
     }
 
     @Test
-    public void testSplit()
-    {
+    public void testSplit() {
         String[] tokens = Util.split("foo:=bar", ":=");
 
         Assert.assertTrue(tokens.length == 2);
@@ -61,13 +53,17 @@ public class UtilTest
     }
 
     @Test
-    public void testParseParameters() throws Exception
-    {
+    public void testParseParameters() throws Exception {
         MockPOJO pojo = new MockPOJO();
         Map<String, Object> parameters = new HashMap<>();
         Set<String> paths = new HashSet<>();
 
-        Util.parseParameters("com.acme.dynamite;com.acme.gasoline;foo:=bar;foo=bar", pojo, parameters, true, paths);
+        Util.parseParameters(
+                "com.acme.dynamite;com.acme.gasoline;foo:=bar;foo=bar",
+                pojo,
+                parameters,
+                true,
+                paths);
 
         Assert.assertEquals(pojo.getFoo(), "bar");
         Assert.assertEquals(parameters.size(), 1);
@@ -117,7 +113,11 @@ public class UtilTest
         parameters = new HashMap<>();
         pojo = new MockPOJO();
 
-        Util.parseParameters("foo:=bar;include:=\"Qux*,BarImpl,*Foo,*,*Baf*\";exclude:=QuxImpl", pojo, parameters, true);
+        Util.parseParameters(
+                "foo:=bar;include:=\"Qux*,BarImpl,*Foo,*,*Baf*\";exclude:=QuxImpl",
+                pojo,
+                parameters,
+                true);
 
         Assert.assertEquals("bar", pojo.getFoo());
         Assert.assertEquals(5, pojo.getInclude().size());
@@ -145,31 +145,25 @@ public class UtilTest
         Assert.assertTrue(paths.contains("com.acme."));
         Assert.assertTrue(paths.contains("com."));
 
-        try
-        {
+        try {
             Util.parseParameters("**", pojo, parameters, true, paths);
             Assert.fail("Should have thrown a parse exception");
-        }
-        catch (BundleException ignore)
-        {
+        } catch (BundleException ignore) {
         }
 
-        try
-        {
+        try {
             Util.parseParameters("com.*.*", pojo, parameters, true, paths);
             Assert.fail("Should have thrown a parse exception");
-        }
-        catch (BundleException ignore)
-        {
+        } catch (BundleException ignore) {
         }
     }
 
     @Test
-    public void testParseLazyActivationDescription() throws Exception
-    {
+    public void testParseLazyActivationDescription() throws Exception {
         LazyActivationDescription pojo = new LazyActivationDescription(true);
 
-        Util.parseLazyActivationDescription("include:=\"com.acme.service.base,com.acme.service.help\"", pojo);
+        Util.parseLazyActivationDescription(
+                "include:=\"com.acme.service.base,com.acme.service.help\"", pojo);
 
         Assert.assertEquals(2, pojo.getInclude().size());
         Assert.assertTrue(pojo.getInclude().contains("com.acme.service.base"));
@@ -177,34 +171,30 @@ public class UtilTest
 
         pojo = new LazyActivationDescription(true);
 
-        Util.parseLazyActivationDescription("exclude:=\"com.acme.service.base,com.acme.service.help\"", pojo);
+        Util.parseLazyActivationDescription(
+                "exclude:=\"com.acme.service.base,com.acme.service.help\"", pojo);
 
         Assert.assertEquals(2, pojo.getExclude().size());
         Assert.assertTrue(pojo.getExclude().contains("com.acme.service.base"));
         Assert.assertTrue(pojo.getExclude().contains("com.acme.service.help"));
 
-        try
-        {
-            Util.parseLazyActivationDescription("include:=\"1com.acme.service.base,com.acme.service.help\"", pojo);
+        try {
+            Util.parseLazyActivationDescription(
+                    "include:=\"1com.acme.service.base,com.acme.service.help\"", pojo);
             Assert.fail("1com.acme.service.base is a bad path");
-        }
-        catch (BundleException ignore)
-        {
+        } catch (BundleException ignore) {
         }
 
-        try
-        {
-            Util.parseLazyActivationDescription("exclude:=\"1com.acme.service.base,com.acme.service.help\"", pojo);
+        try {
+            Util.parseLazyActivationDescription(
+                    "exclude:=\"1com.acme.service.base,com.acme.service.help\"", pojo);
             Assert.fail("1com.acme.service.base is a bad path");
-        }
-        catch (BundleException ignore)
-        {
+        } catch (BundleException ignore) {
         }
     }
 
     @Test
-    public void testCombinations()
-    {
+    public void testCombinations() {
         List<String> strings = new ArrayList<>();
 
         strings.add("a");
@@ -215,8 +205,7 @@ public class UtilTest
         strings.add("f");
 
         int count = 0;
-        for (List<String> set : Util.combinations(strings))
-        {
+        for (List<String> set : Util.combinations(strings)) {
             System.err.print("'");
             for (String s : set) System.err.print(s);
             System.err.println("'");
@@ -225,57 +214,47 @@ public class UtilTest
         Assert.assertTrue(count == 64);
 
         count = 0;
-        for (List<String> set : Util.combinations(Collections.<String>emptyList()))
-        {
+        for (List<String> set : Util.combinations(Collections.<String>emptyList())) {
             Assert.assertTrue(set.isEmpty());
             Assert.assertTrue(count++ == 0);
         }
     }
 
-    private static class MockPOJO
-    {
+    private static class MockPOJO {
         private String foo;
         private String howNowBrownCow;
         private List<String[]> include = Collections.emptyList();
         private List<String[]> exclude = Collections.emptyList();
 
-        public String getFoo()
-        {
+        public String getFoo() {
             return foo;
         }
 
-        void setFoo(String foo)
-        {
+        void setFoo(String foo) {
             this.foo = foo;
         }
 
-        public String getHowNowBrownCow()
-        {
+        public String getHowNowBrownCow() {
             return howNowBrownCow;
         }
 
-        void setHowNowBrownCow(String howNowBrownCow)
-        {
+        void setHowNowBrownCow(String howNowBrownCow) {
             this.howNowBrownCow = howNowBrownCow;
         }
 
-        public List<String[]> getInclude()
-        {
+        public List<String[]> getInclude() {
             return include;
         }
 
-        void setInclude(List<String[]> include)
-        {
+        void setInclude(List<String[]> include) {
             this.include = include;
         }
 
-        public List<String[]> getExclude()
-        {
+        public List<String[]> getExclude() {
             return exclude;
         }
 
-        void setExclude(List<String[]> exclude)
-        {
+        void setExclude(List<String[]> exclude) {
             this.exclude = exclude;
         }
     }

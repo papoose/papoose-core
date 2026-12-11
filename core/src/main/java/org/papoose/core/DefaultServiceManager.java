@@ -5,9 +5,5 @@ package org.papoose.core;
 
 import org.papoose.core.spi.ServiceManager;
 
-/**
- *
- */
-class DefaultServiceManager implements ServiceManager
-{
-}
+/** */
+class DefaultServiceManager implements ServiceManager {}

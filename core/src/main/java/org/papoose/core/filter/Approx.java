@@ -3,17 +3,12 @@
 
 package org.papoose.core.filter;
 
-
-/**
- *
- */
-class Approx extends CompareExpr
-{
+/** */
+class Approx extends CompareExpr {
     private final ApproxAlgorithm algorithm;
     private transient volatile String string;
 
-    public Approx(String attribute, String value, ApproxAlgorithm algorithm)
-    {
+    public Approx(String attribute, String value, ApproxAlgorithm algorithm) {
         super(attribute, value);
 
         assert algorithm != null;
@@ -21,20 +16,16 @@ class Approx extends CompareExpr
         this.algorithm = algorithm;
     }
 
-    protected boolean testPair(Object object, Object value)
-    {
+    protected boolean testPair(Object object, Object value) {
         return algorithm.test(object, value);
     }
 
-    protected Object getFalseObject()
-    {
+    protected Object getFalseObject() {
         return null;
     }
 
-    public String toString()
-    {
-        if (string == null)
-        {
+    public String toString() {
+        if (string == null) {
             StringBuilder builder = new StringBuilder();
 
             builder.append('(');

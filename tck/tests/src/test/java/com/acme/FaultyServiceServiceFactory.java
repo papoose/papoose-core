@@ -3,34 +3,28 @@
 
 package com.acme;
 
-import java.util.HashMap;
-import java.util.Map;
-
 import org.osgi.framework.Bundle;
 import org.osgi.framework.ServiceFactory;
 import org.osgi.framework.ServiceRegistration;
 
+import java.util.HashMap;
+import java.util.Map;
 
-/**
- */
-public class FaultyServiceServiceFactory implements ServiceFactory
-{
+/** */
+public class FaultyServiceServiceFactory implements ServiceFactory {
     public final Map<String, Object> data = new HashMap<>();
     public final Map<Bundle, Tuple> tuples = new HashMap<>();
 
-    public Object getService(Bundle bundle, ServiceRegistration registration)
-    {
+    public Object getService(Bundle bundle, ServiceRegistration registration) {
         throw new RuntimeException("I am faulty");
     }
 
-    public void ungetService(Bundle bundle, ServiceRegistration registration, Object service)
-    {
+    public void ungetService(Bundle bundle, ServiceRegistration registration, Object service) {
         data.put("UNGET", service);
 
         boolean test = false;
         Tuple tuple = tuples.remove(bundle);
-        if (tuple != null)
-        {
+        if (tuple != null) {
             test = (tuple.bundle == bundle);
             test = test && (tuple.registration == registration);
             test = test && (tuple.service == service);
@@ -38,14 +32,12 @@ public class FaultyServiceServiceFactory implements ServiceFactory
         data.put("TEST", test);
     }
 
-    private static class Tuple
-    {
+    private static class Tuple {
         Bundle bundle;
         ServiceRegistration registration;
         Object service;
 
-        private Tuple(Bundle bundle, ServiceRegistration registration, Object service)
-        {
+        private Tuple(Bundle bundle, ServiceRegistration registration, Object service) {
             this.bundle = bundle;
             this.registration = registration;
             this.service = service;

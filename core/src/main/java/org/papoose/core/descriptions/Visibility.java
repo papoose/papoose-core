@@ -3,20 +3,11 @@
 
 package org.papoose.core.descriptions;
 
-/**
- * The visibility of the exports of a required bundle.
- *
- *
- */
-public enum Visibility
-{
-    /**
-     * Do not re-export the wired bundle's exports
-     */
+/** The visibility of the exports of a required bundle. */
+public enum Visibility {
+    /** Do not re-export the wired bundle's exports */
     PRIVATE,
 
-    /**
-     * Re-export the wired bundle's exports
-     */
+    /** Re-export the wired bundle's exports */
     REEXPORT
 }

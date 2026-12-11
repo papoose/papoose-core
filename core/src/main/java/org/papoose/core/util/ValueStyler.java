@@ -4,13 +4,11 @@
 package org.papoose.core.util;
 
 /**
- * Strategy that encapsulates value String styling algorithms
- * according to Spring conventions.
+ * Strategy that encapsulates value String styling algorithms according to Spring conventions.
  *
  * @author Keith Donald
  */
-public interface ValueStyler
-{
+public interface ValueStyler {
     /**
      * Style the given value, returning a String representation.
      *

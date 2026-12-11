@@ -3,11 +3,7 @@
 
 package com.acme;
 
-/**
- */
-public class NoInterfaceService
-{
-  public void hello(String message)
-  {
-  }
+/** */
+public class NoInterfaceService {
+    public void hello(String message) {}
 }

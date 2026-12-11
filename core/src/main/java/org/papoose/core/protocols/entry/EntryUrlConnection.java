@@ -3,20 +3,18 @@
 
 package org.papoose.core.protocols.entry;
 
+import org.papoose.core.BundleManager;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLConnection;
 
-import org.papoose.core.BundleManager;
-
-
 /**
- * A URL connection that reads an entry of one generation of a bundle.
- * The path of the URL, without the first character, is the path of the entry.
+ * A URL connection that reads an entry of one generation of a bundle. The path of the URL, without
+ * the first character, is the path of the entry.
  */
-public class EntryUrlConnection extends URLConnection
-{
+public class EntryUrlConnection extends URLConnection {
     private final BundleManager bundleManager;
     private final long bundleId;
     private final int generation;
@@ -30,8 +28,7 @@ public class EntryUrlConnection extends URLConnection
      * @param bundleId the ID of the bundle
      * @param generation the generation of the bundle
      */
-    public EntryUrlConnection(URL url, BundleManager bundleManager, long bundleId, int generation)
-    {
+    public EntryUrlConnection(URL url, BundleManager bundleManager, long bundleId, int generation) {
         super(url);
 
         assert url != null;
@@ -44,23 +41,20 @@ public class EntryUrlConnection extends URLConnection
         this.generation = generation;
     }
 
-    public synchronized void connect() throws IOException
-    {
+    public synchronized void connect() throws IOException {
         if (connected) return;
 
-        inputStream = bundleManager.getInputStreamForEntry(bundleId, generation, url.getPath().substring(1));
+        inputStream =
+                bundleManager.getInputStreamForEntry(
+                        bundleId, generation, url.getPath().substring(1));
 
         connected = true;
     }
 
-    public synchronized InputStream getInputStream() throws IOException
-    {
-        if (connected)
-        {
+    public synchronized InputStream getInputStream() throws IOException {
+        if (connected) {
             return inputStream;
-        }
-        else
-        {
+        } else {
             connect();
             return inputStream;
         }

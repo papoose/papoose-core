@@ -5,14 +5,10 @@ package org.papoose.core;
 
 import org.junit.Test;
 
-/**
- *
- */
-public class AdminPermissionTest
-{
+/** */
+public class AdminPermissionTest {
     @Test
-    public void test() throws Exception
-    {
+    public void test() throws Exception {
         AdminPermission adminPermission = new AdminPermission();
         adminPermission = new AdminPermission();
     }

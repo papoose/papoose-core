@@ -3,23 +3,19 @@
 
 package org.papoose.core.spi;
 
-import java.io.File;
-
 import org.papoose.core.AutostartSetting;
 
+import java.io.File;
 
 /**
- * The stored state of one installed bundle. This state is the bundle
- * identifier, the location, the data directory, the last-modified time and the
- * autostart setting.
+ * The stored state of one installed bundle. This state is the bundle identifier, the location, the
+ * data directory, the last-modified time and the autostart setting.
  *
  * <p>A {@link Store} creates and removes bundle stores.
  */
-public interface BundleStore
-{
+public interface BundleStore {
     /**
-     * Returns the identifier of the bundle. The system bundle has the
-     * identifier 0.
+     * Returns the identifier of the bundle. The system bundle has the identifier 0.
      *
      * @return the bundle identifier
      */
@@ -33,8 +29,8 @@ public interface BundleStore
     String getLocation();
 
     /**
-     * Returns the data directory of the bundle. The bundle context resolves
-     * the names of bundle data files in this directory.
+     * Returns the data directory of the bundle. The bundle context resolves the names of bundle
+     * data files in this directory.
      *
      * @return the data directory
      */
@@ -48,8 +44,8 @@ public interface BundleStore
     long getLastModified();
 
     /**
-     * Sets the last-modified time to the current time. The bundle manager
-     * calls this method after it installs or loads the bundle.
+     * Sets the last-modified time to the current time. The bundle manager calls this method after
+     * it installs or loads the bundle.
      */
     void markModified();
 

@@ -3,29 +3,23 @@
 
 package org.papoose.core.spi;
 
-import java.io.InputStream;
-
 import org.papoose.core.PapooseException;
 
+import java.io.InputStream;
 
 /**
- * Maps a bundle location string to an <code>InputStream</code> which is used
- * to load a bundle.
+ * Maps a bundle location string to an <code>InputStream</code> which is used to load a bundle.
  *
- * <p>A custom location mapper can be designated by passing one in the properties
- * object of the <code>Papoose</code> constructor.  Use the key
- * <code>org.papoose.core.framework.spi.LocationMapper</code>.
+ * <p>A custom location mapper can be designated by passing one in the properties object of the
+ * <code>Papoose</code> constructor. Use the key <code>org.papoose.core.framework.spi.LocationMapper
+ * </code>.
  *
  * @see org.papoose.core.DefaultLocationMapper
  * @see org.papoose.core.Papoose
  */
-public interface LocationMapper
-{
-    /**
-     * The key to use when passing in a custom location mapper to the Papoose
-     * constructor.
-     */
-    public final static String LOCATION_MANAGER = LocationMapper.class.getName();
+public interface LocationMapper {
+    /** The key to use when passing in a custom location mapper to the Papoose constructor. */
+    public static final String LOCATION_MANAGER = LocationMapper.class.getName();
 
     /**
      * Map the bundle location to an input stream.

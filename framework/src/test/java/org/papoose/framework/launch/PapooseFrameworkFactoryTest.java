@@ -3,12 +3,9 @@
 
 package org.papoose.framework.launch;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.Future;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -17,21 +14,19 @@ import org.osgi.framework.Constants;
 import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.launch.Framework;
 import org.osgi.framework.launch.FrameworkFactory;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertSame;
-
 import org.papoose.core.PapooseFrameworkFactory;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
-/**
- *
- */
-public class PapooseFrameworkFactoryTest
-{
+/** */
+public class PapooseFrameworkFactoryTest {
     @Test
-    public void test() throws Exception
-    {
+    public void test() throws Exception {
         Map<String, String> configuration = new HashMap<>();
         configuration.put(Constants.FRAMEWORK_STORAGE, "target/papoose");
 
@@ -51,10 +46,10 @@ public class PapooseFrameworkFactoryTest
         assertEquals(Bundle.STARTING, framework.getState());
         assertEquals(Bundle.STARTING, systemBundle.getState());
 
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+        ThreadPoolExecutor pool =
+                new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
-        try
-        {
+        try {
             Future<FrameworkEvent> result = pool.submit(() -> framework.waitForStop(0));
 
             framework.stop();
@@ -66,19 +61,14 @@ public class PapooseFrameworkFactoryTest
             assertSame(systemBundle, frameworkEvent.getBundle());
 
             framework.waitForStop(0);
-        }
-        finally
-        {
+        } finally {
             pool.shutdown();
         }
 
-        try
-        {
+        try {
             framework.waitForStop(-1);
             Assert.fail("Should never accept negative wait timeouts");
-        }
-        catch (IllegalArgumentException iae)
-        {
+        } catch (IllegalArgumentException iae) {
         }
 
         frameworkEvent = framework.waitForStop(Long.MAX_VALUE);

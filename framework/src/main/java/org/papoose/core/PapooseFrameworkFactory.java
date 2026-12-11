@@ -3,6 +3,13 @@
 
 package org.papoose.core;
 
+import org.osgi.framework.Constants;
+import org.osgi.framework.launch.Framework;
+import org.osgi.framework.launch.FrameworkFactory;
+import org.papoose.core.spi.Store;
+import org.papoose.store.file.FileStore;
+import org.papoose.store.memory.MemoryStore;
+
 import java.io.File;
 import java.util.Collections;
 import java.util.Map;
@@ -15,98 +22,79 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.osgi.framework.Constants;
-import org.osgi.framework.launch.Framework;
-import org.osgi.framework.launch.FrameworkFactory;
-
-import org.papoose.core.spi.Store;
-import org.papoose.store.file.FileStore;
-import org.papoose.store.memory.MemoryStore;
-
-
-/**
- *
- */
-public class PapooseFrameworkFactory implements FrameworkFactory
-{
-    private final static String CLASS_NAME = PapooseFrameworkFactory.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
+/** */
+public class PapooseFrameworkFactory implements FrameworkFactory {
+    private static final String CLASS_NAME = PapooseFrameworkFactory.class.getName();
+    private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
 
     @SuppressWarnings("rawtypes")
-    public Framework newFramework(Map configuration)
-    {
+    public Framework newFramework(Map configuration) {
         if (configuration == null) configuration = Collections.EMPTY_MAP;
 
         Properties properties = new Properties();
 
         //noinspection unchecked
-        for (Map.Entry entry : (Set<Map.Entry>) configuration.entrySet())
-        {
+        for (Map.Entry entry : (Set<Map.Entry>) configuration.entrySet()) {
             Object key = entry.getKey();
             Object value = entry.getValue();
-            if (key instanceof String && value instanceof String)
-            {
+            if (key instanceof String && value instanceof String) {
                 properties.setProperty((String) key, (String) value);
             }
         }
 
-        String storeTypeString = properties.getProperty(PapooseConstants.PAPOOSE_FRAMEWORK_STORE_TYPE, "FILE");
+        String storeTypeString =
+                properties.getProperty(PapooseConstants.PAPOOSE_FRAMEWORK_STORE_TYPE, "FILE");
 
         Store store;
-        if ("MEMORY".equalsIgnoreCase(storeTypeString))
-        {
+        if ("MEMORY".equalsIgnoreCase(storeTypeString)) {
             store = new MemoryStore();
-        }
-        else
-        {
+        } else {
             String storageString = properties.getProperty(Constants.FRAMEWORK_STORAGE, ".");
 
             File file = new File(storageString).getAbsoluteFile();
             store = new FileStore(file);
 
-            if (!"FILE".equals(storeTypeString))
-            {
-                LOGGER.warning("Unable to parse " + PapooseConstants.PAPOOSE_FRAMEWORK_STORE_TYPE + ", using file store");
+            if (!"FILE".equals(storeTypeString)) {
+                LOGGER.warning(
+                        "Unable to parse "
+                                + PapooseConstants.PAPOOSE_FRAMEWORK_STORE_TYPE
+                                + ", using file store");
             }
         }
 
         String storageCleanString = properties.getProperty(Constants.FRAMEWORK_STORAGE_CLEAN, "");
-        if (Constants.FRAMEWORK_STORAGE_CLEAN_ONFIRSTINIT.equalsIgnoreCase(storageCleanString))
-        {
-            try
-            {
+        if (Constants.FRAMEWORK_STORAGE_CLEAN_ONFIRSTINIT.equalsIgnoreCase(storageCleanString)) {
+            try {
                 store.clear();
-            }
-            catch (PapooseException pe)
-            {
+            } catch (PapooseException pe) {
                 LOGGER.log(Level.WARNING, "Unable to clean framework storage", pe);
             }
         }
 
-        String threadPoolSizeString = properties.getProperty(PapooseConstants.PAPOOSE_FRAMEWORK_THREADPOOL_SIZE, "5");
+        String threadPoolSizeString =
+                properties.getProperty(PapooseConstants.PAPOOSE_FRAMEWORK_THREADPOOL_SIZE, "5");
         int threadPoolSize;
 
-        try
-        {
+        try {
             threadPoolSize = Integer.parseInt(threadPoolSizeString);
-        }
-        catch (NumberFormatException e)
-        {
-            LOGGER.warning("Unable to parse " + PapooseConstants.PAPOOSE_FRAMEWORK_THREADPOOL_SIZE + ", using default of 5");
+        } catch (NumberFormatException e) {
+            LOGGER.warning(
+                    "Unable to parse "
+                            + PapooseConstants.PAPOOSE_FRAMEWORK_THREADPOOL_SIZE
+                            + ", using default of 5");
             threadPoolSize = 5;
         }
 
-        ExecutorService executorService = new ThreadPoolExecutor(1, threadPoolSize, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+        ExecutorService executorService =
+                new ThreadPoolExecutor(
+                        1, threadPoolSize, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
         String frameworkName = properties.getProperty(PapooseConstants.PAPOOSE_FRAMEWORK_NAME);
 
         Papoose papoose;
-        if (frameworkName != null)
-        {
+        if (frameworkName != null) {
             papoose = new Papoose(frameworkName, store, executorService, properties);
-        }
-        else
-        {
+        } else {
             papoose = new Papoose(store, executorService, properties);
         }
 

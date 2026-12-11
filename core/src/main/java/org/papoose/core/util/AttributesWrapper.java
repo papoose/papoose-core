@@ -5,24 +5,19 @@ package org.papoose.core.util;
 
 import java.util.jar.Attributes;
 
-/**
- * Needed to override <code>containsKey()</code>
- */
-public class AttributesWrapper extends Attributes
-{
+/** Needed to override <code>containsKey()</code> */
+public class AttributesWrapper extends Attributes {
     /**
      * Creates a wrapper that holds a copy of the given attributes.
      *
      * @param attributes the attributes to copy
      */
-    public AttributesWrapper(Attributes attributes)
-    {
+    public AttributesWrapper(Attributes attributes) {
         super(attributes);
     }
 
     @Override
-    public boolean containsKey(Object name)
-    {
+    public boolean containsKey(Object name) {
         return super.containsKey(new Name((String) name));
     }
 }

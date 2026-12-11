@@ -3,9 +3,5 @@
 
 package com.acme.api;
 
-/**
- *
- */
-public interface AnvilApi
-{
-}
+/** */
+public interface AnvilApi {}

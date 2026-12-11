@@ -3,6 +3,9 @@
 
 package org.papoose.core;
 
+import org.osgi.framework.Bundle;
+import org.osgi.framework.InvalidSyntaxException;
+
 import java.security.AccessController;
 import java.security.BasicPermission;
 import java.security.Permission;
@@ -12,13 +15,9 @@ import java.security.PrivilegedAction;
 import java.util.Dictionary;
 import java.util.Hashtable;
 
-import org.osgi.framework.Bundle;
-import org.osgi.framework.InvalidSyntaxException;
-
 /**
- * Indicates the caller's authority to perform specific privileged
- * administrative operations on or to get sensitive information about a bundle.
- * The actions for this permission are:
+ * Indicates the caller's authority to perform specific privileged administrative operations on or
+ * to get sensitive information about a bundle. The actions for this permission are:
  *
  * <pre>
  *  Action               Methods
@@ -50,99 +49,97 @@ import org.osgi.framework.InvalidSyntaxException;
  *
  * <p>The special action "*" will represent all actions.
  *
- * <p>The name of this permission is a filter expression. The filter gives access
- * to the following parameters:
- * <ul>
- * <li>signer - A Distinguished Name chain used to sign a bundle. Wildcards in
- * a DN are not matched according to the filter string rules, but according to
- * the rules defined for a DN chain.</li>
- * <li>location - The location of a bundle.</li>
- * <li>id - The bundle ID of the designated bundle.</li>
- * <li>name - The symbolic name of a bundle.</li>
- * </ul>
+ * <p>The name of this permission is a filter expression. The filter gives access to the following
+ * parameters:
  *
+ * <ul>
+ *   <li>signer - A Distinguished Name chain used to sign a bundle. Wildcards in a DN are not
+ *       matched according to the filter string rules, but according to the rules defined for a DN
+ *       chain.
+ *   <li>location - The location of a bundle.
+ *   <li>id - The bundle ID of the designated bundle.
+ *   <li>name - The symbolic name of a bundle.
+ * </ul>
  */
-public final class AdminPermission extends BasicPermission
-{
+public final class AdminPermission extends BasicPermission {
     /** The {@code class} action. It covers {@code Bundle.loadClass}. */
-    public final static String CLASS = "class";
-    /**
-     * The {@code execute} action. It covers {@code Bundle.start},
-     * {@code Bundle.stop} and {@code StartLevel.setBundleStartLevel}.
-     */
-    public final static String EXECUTE = "execute";
-    /**
-     * The {@code extensionLifecycle} action. It covers install, update and
-     * uninstall of extension bundles.
-     */
-    public final static String EXTENSIONLIFECYCLE = "extensionLifecycle";
-    /**
-     * The {@code lifecycle} action. It covers
-     * {@code BundleContext.installBundle}, {@code Bundle.update} and
-     * {@code Bundle.uninstall}.
-     */
-    public final static String LIFECYCLE = "lifecycle";
-    /**
-     * The {@code listener} action. It covers the addition and removal of a
-     * {@code SynchronousBundleListener}.
-     */
-    public final static String LISTENER = "listener";
-    /**
-     * The {@code metadata} action. It covers {@code Bundle.getHeaders} and
-     * {@code Bundle.getLocation}.
-     */
-    public final static String METADATA = "metadata";
-    /**
-     * The {@code resolve} action. It covers
-     * {@code PackageAdmin.refreshPackages} and
-     * {@code PackageAdmin.resolveBundles}.
-     */
-    public final static String RESOLVE = "resolve";
-    /**
-     * The {@code resource} action. It covers the resource and entry methods
-     * of {@code Bundle}.
-     */
-    public final static String RESOURCE = "resource";
-    /**
-     * The {@code startlevel} action. It covers {@code StartLevel.setStartLevel}
-     * and {@code StartLevel.setInitialBundleStartLevel}.
-     */
-    public final static String STARTLEVEL = "startlevel";
+    public static final String CLASS = "class";
 
-    private final static int CLASS_BIT = 0x01;
-    private final static int EXECUTE_BIT = 0x02;
-    private final static int EXTENSIONLIFECYCLE_BIT = 0x04;
-    private final static int LIFECYCLE_BIT = 0x08;
-    private final static int LISTENER_BIT = 0x10;
-    private final static int METADATA_BIT = 0x11;
-    private final static int RESOLVE_BIT = 0x12;
-    private final static int RESOURCE_BIT = 0x14;
-    private final static int STARTLEVEL_BIT = 0x18;
-    private final static int ALL_BIT = 0x1F;
+    /**
+     * The {@code execute} action. It covers {@code Bundle.start}, {@code Bundle.stop} and {@code
+     * StartLevel.setBundleStartLevel}.
+     */
+    public static final String EXECUTE = "execute";
+
+    /**
+     * The {@code extensionLifecycle} action. It covers install, update and uninstall of extension
+     * bundles.
+     */
+    public static final String EXTENSIONLIFECYCLE = "extensionLifecycle";
+
+    /**
+     * The {@code lifecycle} action. It covers {@code BundleContext.installBundle}, {@code
+     * Bundle.update} and {@code Bundle.uninstall}.
+     */
+    public static final String LIFECYCLE = "lifecycle";
+
+    /**
+     * The {@code listener} action. It covers the addition and removal of a {@code
+     * SynchronousBundleListener}.
+     */
+    public static final String LISTENER = "listener";
+
+    /**
+     * The {@code metadata} action. It covers {@code Bundle.getHeaders} and {@code
+     * Bundle.getLocation}.
+     */
+    public static final String METADATA = "metadata";
+
+    /**
+     * The {@code resolve} action. It covers {@code PackageAdmin.refreshPackages} and {@code
+     * PackageAdmin.resolveBundles}.
+     */
+    public static final String RESOLVE = "resolve";
+
+    /** The {@code resource} action. It covers the resource and entry methods of {@code Bundle}. */
+    public static final String RESOURCE = "resource";
+
+    /**
+     * The {@code startlevel} action. It covers {@code StartLevel.setStartLevel} and {@code
+     * StartLevel.setInitialBundleStartLevel}.
+     */
+    public static final String STARTLEVEL = "startlevel";
+
+    private static final int CLASS_BIT = 0x01;
+    private static final int EXECUTE_BIT = 0x02;
+    private static final int EXTENSIONLIFECYCLE_BIT = 0x04;
+    private static final int LIFECYCLE_BIT = 0x08;
+    private static final int LISTENER_BIT = 0x10;
+    private static final int METADATA_BIT = 0x11;
+    private static final int RESOLVE_BIT = 0x12;
+    private static final int RESOURCE_BIT = 0x14;
+    private static final int STARTLEVEL_BIT = 0x18;
+    private static final int ALL_BIT = 0x1F;
 
     /** The bit mask of the actions that this permission grants. */
     private final short actions;
 
     /**
-     * The object that this permission matches against. The filter constructor
-     * stores the filter that the name gives. The bundle constructor stores a
-     * dictionary of the bundle's signer, id, location and name.
+     * The object that this permission matches against. The filter constructor stores the filter
+     * that the name gives. The bundle constructor stores a dictionary of the bundle's signer, id,
+     * location and name.
      */
     private final Object target;
 
-    /**
-     * Creates a permission with the filter {@code (id=*)} and all actions.
-     */
-    public AdminPermission()
-    {
+    /** Creates a permission with the filter {@code (id=*)} and all actions. */
+    public AdminPermission() {
         this("(id=*)", "*");
     }
 
     /**
      * Create a new AdminPermission.
      *
-     * <p>This constructor must only be used to create a permission that is going
-     * to be checked.
+     * <p>This constructor must only be used to create a permission that is going to be checked.
      *
      * <p>Examples:
      *
@@ -152,53 +149,43 @@ public final class AdminPermission extends BasicPermission
      * (id&gt;=1)
      * </pre>
      *
-     * <p>When a signer key is used within the filter expression the signer value
-     * must escape the special filter chars ('*', '(', ')').
+     * <p>When a signer key is used within the filter expression the signer value must escape the
+     * special filter chars ('*', '(', ')').
      *
      * <p>Null arguments are equivalent to "*".
      *
-     * @param filter  A filter expression that can use signer, location, id, and
-     *                name keys. A value of &quot;*&quot; or <code>null</code> matches
-     *                all bundle.
-     * @param actions <code>class</code>, <code>execute</code>,
-     *                <code>extensionLifecycle</code>, <code>lifecycle</code>,
-     *                <code>listener</code>, <code>metadata</code>,
-     *                <code>resolve</code>, <code>resource</code>, or
-     *                <code>startlevel</code>. A value of "*" or <code>null</code>
-     *                indicates all actions
+     * @param filter A filter expression that can use signer, location, id, and name keys. A value
+     *     of &quot;*&quot; or <code>null</code> matches all bundle.
+     * @param actions <code>class</code>, <code>execute</code>, <code>extensionLifecycle</code>,
+     *     <code>lifecycle</code>, <code>listener</code>, <code>metadata</code>, <code>resolve
+     *     </code>, <code>resource</code>, or <code>startlevel</code>. A value of "*" or <code>null
+     *     </code> indicates all actions
      */
-    public AdminPermission(String filter, String actions)
-    {
+    public AdminPermission(String filter, String actions) {
         super(filter == null ? "(id=*)" : ("*".equals(filter) ? "(id=*)" : filter));
 
         this.actions = convertActions(actions);
 
         Object temp;
-        try
-        {
+        try {
             temp = FrameworkUtil.createFilter(getName());
-        }
-        catch (InvalidSyntaxException e)
-        {
+        } catch (InvalidSyntaxException e) {
             temp = DefaultFilter.FALSE;
         }
         this.target = temp;
     }
 
     /**
-     * Creates a new <code>AdminPermission</code> object to be used by the
-     * code that must check a <code>Permission</code> object.
+     * Creates a new <code>AdminPermission</code> object to be used by the code that must check a
+     * <code>Permission</code> object.
      *
-     * @param bundle  A bundle
-     * @param actions <code>class</code>, <code>execute</code>,
-     *                <code>extensionLifecycle</code>, <code>lifecycle</code>,
-     *                <code>listener</code>, <code>metadata</code>,
-     *                <code>resolve</code>, <code>resource</code>,
-     *                <code>startlevel</code>
+     * @param bundle A bundle
+     * @param actions <code>class</code>, <code>execute</code>, <code>extensionLifecycle</code>,
+     *     <code>lifecycle</code>, <code>listener</code>, <code>metadata</code>, <code>resolve
+     *     </code>, <code>resource</code>, <code>startlevel</code>
      * @since 1.3
      */
-    public AdminPermission(Bundle bundle, String actions)
-    {
+    public AdminPermission(Bundle bundle, String actions) {
         super("(id=" + bundle.getBundleId() + ")");
 
         this.actions = convertActions(actions);
@@ -207,16 +194,14 @@ public final class AdminPermission extends BasicPermission
         this.target = dictionary;
 
         final BundleController bundleController = (BundleController) bundle;
-        if (System.getSecurityManager() != null)
-        {
-            AccessController.doPrivileged((PrivilegedAction<Void>) () ->
-            {
-                dictionary.put("signer", obtainSigner(bundleController));
-                return null;
-            });
-        }
-        else
-        {
+        if (System.getSecurityManager() != null) {
+            AccessController.doPrivileged(
+                    (PrivilegedAction<Void>)
+                            () -> {
+                                dictionary.put("signer", obtainSigner(bundleController));
+                                return null;
+                            });
+        } else {
             dictionary.put("signer", obtainSigner(bundleController));
         }
         dictionary.put("id", bundle.getBundleId());
@@ -224,13 +209,11 @@ public final class AdminPermission extends BasicPermission
         dictionary.put("name", bundle.getSymbolicName());
     }
 
-    private static Object obtainSigner(BundleController bundleController)
-    {
-        return new Object();  // TODO: Implement this method.
+    private static Object obtainSigner(BundleController bundleController) {
+        return new Object(); // TODO: Implement this method.
     }
 
-    private static short convertActions(String actions)
-    {
+    private static short convertActions(String actions) {
         if (actions == null) return ALL_BIT;
         if ("*".equals(actions)) return ALL_BIT;
 
@@ -238,44 +221,27 @@ public final class AdminPermission extends BasicPermission
 
         String tokens[] = actions.split(",");
 
-        for (String token : tokens)
-        {
+        for (String token : tokens) {
             token = token.trim();
 
-            if (CLASS.equals(token))
-            {
+            if (CLASS.equals(token)) {
                 result |= CLASS_BIT;
-            }
-            else if (EXECUTE.equals(token))
-            {
+            } else if (EXECUTE.equals(token)) {
                 result |= EXECUTE_BIT;
-            }
-            else if (EXTENSIONLIFECYCLE.equals(token))
-            {
+            } else if (EXTENSIONLIFECYCLE.equals(token)) {
                 result |= EXTENSIONLIFECYCLE_BIT;
             }
-            if (LIFECYCLE.equals(token))
-            {
+            if (LIFECYCLE.equals(token)) {
                 result |= LIFECYCLE_BIT;
-            }
-            else if (LISTENER.equals(token))
-            {
+            } else if (LISTENER.equals(token)) {
                 result |= LISTENER_BIT;
-            }
-            else if (METADATA.equals(token))
-            {
+            } else if (METADATA.equals(token)) {
                 result |= METADATA_BIT;
-            }
-            else if (RESOLVE.equals(token))
-            {
+            } else if (RESOLVE.equals(token)) {
                 result |= RESOLVE_BIT;
-            }
-            else if (RESOURCE.equals(token))
-            {
+            } else if (RESOURCE.equals(token)) {
                 result |= RESOURCE_BIT;
-            }
-            else if (STARTLEVEL.equals(token))
-            {
+            } else if (STARTLEVEL.equals(token)) {
                 result |= STARTLEVEL_BIT;
             }
         }
@@ -287,12 +253,11 @@ public final class AdminPermission extends BasicPermission
      * Determines the equality of two <code>AdminPermission</code> objects.
      *
      * @param obj The object being compared for equality with this object.
-     * @return <code>true</code> if <code>obj</code> is equivalent to this
-     *         <code>AdminPermission</code>; <code>false</code> otherwise.
+     * @return <code>true</code> if <code>obj</code> is equivalent to this <code>AdminPermission
+     *     </code>; <code>false</code> otherwise.
      */
     @Override
-    public boolean equals(Object obj)
-    {
+    public boolean equals(Object obj) {
         if (obj == this) return true;
 
         if (!(obj instanceof AdminPermission)) return false;
@@ -308,72 +273,58 @@ public final class AdminPermission extends BasicPermission
      * @return Hash code value for this object.
      */
     @Override
-    public int hashCode()
-    {
+    public int hashCode() {
         int result = (int) actions;
         result = 31 * result + target.hashCode();
         return result;
     }
 
     /**
-     * Returns the canonical string representation of the
-     * <code>AdminPermission</code> actions.
+     * Returns the canonical string representation of the <code>AdminPermission</code> actions.
      *
-     * <p>Always returns present <code>AdminPermission</code> actions in the
-     * following order: <code>class</code>, <code>execute</code>,
-     * <code>extensionLifecycle</code>, <code>lifecycle</code>,
-     * <code>listener</code>, <code>metadata</code>, <code>resolve</code>,
-     * <code>resource</code>, <code>startlevel</code>.
+     * <p>Always returns present <code>AdminPermission</code> actions in the following order: <code>
+     * class</code>, <code>execute</code>, <code>extensionLifecycle</code>, <code>lifecycle</code>,
+     * <code>listener</code>, <code>metadata</code>, <code>resolve</code>, <code>resource</code>,
+     * <code>startlevel</code>.
      *
-     * @return Canonical string representation of the
-     *         <code>AdminPermission</code> actions.
+     * @return Canonical string representation of the <code>AdminPermission</code> actions.
      */
     @Override
-    public String getActions()
-    {
+    public String getActions() {
         StringBuilder builder = new StringBuilder();
 
-        if ((CLASS_BIT & actions) > 0)
-        {
+        if ((CLASS_BIT & actions) > 0) {
             builder.append(CLASS);
         }
-        if ((EXECUTE_BIT & actions) > 0)
-        {
+        if ((EXECUTE_BIT & actions) > 0) {
             if (builder.length() > 0) builder.append(",");
             builder.append(EXECUTE);
         }
-        if ((EXTENSIONLIFECYCLE_BIT & actions) > 0)
-        {
+        if ((EXTENSIONLIFECYCLE_BIT & actions) > 0) {
             if (builder.length() > 0) builder.append(",");
             builder.append(EXTENSIONLIFECYCLE);
         }
-        if ((LIFECYCLE_BIT & actions) > 0)
-        {
+        if ((LIFECYCLE_BIT & actions) > 0) {
             if (builder.length() > 0) builder.append(",");
             builder.append(LIFECYCLE);
         }
-        if ((LISTENER_BIT & actions) > 0)
-        {
+        if ((LISTENER_BIT & actions) > 0) {
             if (builder.length() > 0) builder.append(",");
             builder.append(LISTENER);
         }
-        if ((METADATA_BIT & actions) > 0)
-        {
+        if ((METADATA_BIT & actions) > 0) {
             if (builder.length() > 0) builder.append(",");
             builder.append(METADATA);
         }
-        if ((RESOLVE_BIT & actions) > 0)
-        {
+        if ((RESOLVE_BIT & actions) > 0) {
             if (builder.length() > 0) builder.append(",");
             builder.append(RESOLVE);
         }
-        if ((RESOURCE_BIT & actions) > 0)
-        {
+        if ((RESOURCE_BIT & actions) > 0) {
             if (builder.length() > 0) builder.append(",");
             builder.append(RESOURCE);
         }
-        if ((STARTLEVEL_BIT & actions) > 0)
-        {
+        if ((STARTLEVEL_BIT & actions) > 0) {
             if (builder.length() > 0) builder.append(",");
             builder.append(STARTLEVEL);
         }
@@ -382,35 +333,31 @@ public final class AdminPermission extends BasicPermission
     }
 
     /**
-     * Determines if the specified permission is implied by this object. This
-     * method throws an exception if the specified permission was not
-     * constructed with a bundle.
+     * Determines if the specified permission is implied by this object. This method throws an
+     * exception if the specified permission was not constructed with a bundle.
      *
-     * <p>This method returns <code>true</code> if the specified permission is an
-     * AdminPermission AND
+     * <p>This method returns <code>true</code> if the specified permission is an AdminPermission
+     * AND
+     *
      * <ul>
-     * <li>this object's filter matches the specified permission's bundle ID,
-     * bundle symbolic name, bundle location and bundle signer distinguished
-     * name chain OR</li>
-     * <li>this object's filter is "*"</li>
+     *   <li>this object's filter matches the specified permission's bundle ID, bundle symbolic
+     *       name, bundle location and bundle signer distinguished name chain OR
+     *   <li>this object's filter is "*"
      * </ul>
-     * AND this object's actions include all of the specified permission's
-     * actions.
      *
-     * <p>Special case: if the specified permission was constructed with "*"
-     * filter, then this method returns <code>true</code> if this object's
-     * filter is "*" and this object's actions include all of the specified
-     * permission's actions
+     * AND this object's actions include all of the specified permission's actions.
+     *
+     * <p>Special case: if the specified permission was constructed with "*" filter, then this
+     * method returns <code>true</code> if this object's filter is "*" and this object's actions
+     * include all of the specified permission's actions
      *
      * @param p The permission to interrogate.
-     * @return <code>true</code> if the specified permission is implied by
-     *         this object; <code>false</code> otherwise.
-     * @throws RuntimeException if specified permission was not constructed with
-     *                          a bundle or "*"
+     * @return <code>true</code> if the specified permission is implied by this object; <code>false
+     *     </code> otherwise.
+     * @throws RuntimeException if specified permission was not constructed with a bundle or "*"
      */
     @Override
-    public boolean implies(Permission p)
-    {
+    public boolean implies(Permission p) {
         if (!(p instanceof AdminPermission)) return false;
 
         AdminPermission that = (AdminPermission) p;
@@ -418,14 +365,13 @@ public final class AdminPermission extends BasicPermission
     }
 
     /**
-     * Returns a new <code>PermissionCollection</code> object suitable for
-     * storing <code>AdminPermission</code>s.
+     * Returns a new <code>PermissionCollection</code> object suitable for storing <code>
+     * AdminPermission</code>s.
      *
      * @return A new <code>PermissionCollection</code> object.
      */
     @Override
-    public PermissionCollection newPermissionCollection()
-    {
+    public PermissionCollection newPermissionCollection() {
         return new Permissions();
     }
 }

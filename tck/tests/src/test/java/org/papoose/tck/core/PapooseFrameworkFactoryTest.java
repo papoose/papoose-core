@@ -3,17 +3,13 @@
 
 package org.papoose.tck.core;
 
-import java.util.Dictionary;
-import java.util.Enumeration;
-import java.util.HashMap;
-import java.util.Map;
-
-import org.junit.Assert;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+
+import org.junit.Assert;
 import org.junit.Test;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
@@ -21,18 +17,17 @@ import org.osgi.framework.BundleException;
 import org.osgi.framework.Constants;
 import org.osgi.framework.launch.Framework;
 import org.osgi.framework.launch.FrameworkFactory;
-
 import org.papoose.core.PapooseFrameworkFactory;
 
+import java.util.Dictionary;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.Map;
 
-/**
- *
- */
-public class PapooseFrameworkFactoryTest
-{
+/** */
+public class PapooseFrameworkFactoryTest {
     @Test
-    public void test() throws Exception
-    {
+    public void test() throws Exception {
         Map<String, String> configuration = new HashMap<>();
         configuration.put(Constants.FRAMEWORK_STORAGE, "target/papoose");
 
@@ -50,13 +45,10 @@ public class PapooseFrameworkFactoryTest
 
         assertTrue(testBundleId > 0);
 
-        try
-        {
+        try {
             framework.uninstall();
             fail("Should have thrown an exception");
-        }
-        catch (BundleException e)
-        {
+        } catch (BundleException e) {
         }
 
         framework.stop();
@@ -79,7 +71,8 @@ public class PapooseFrameworkFactoryTest
         testBundle.uninstall();
 
         Dictionary<?, ?> headers = testBundle.getHeaders("en");
-        Assert.assertEquals("org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
+        Assert.assertEquals(
+                "org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
 
         headers = testBundle.getHeaders("en");
         Assert.assertEquals("bundle_en", headers.get("L10N-Bundle"));
@@ -108,20 +101,16 @@ public class PapooseFrameworkFactoryTest
         headers = testBundle.getHeaders("en");
 
         Enumeration<?> enumeration = headers.keys();
-        while (enumeration.hasMoreElements())
-        {
+        while (enumeration.hasMoreElements()) {
             Object key = enumeration.nextElement();
             assertTrue(key instanceof String);
             assertTrue(headers.get(key) instanceof String);
         }
 
-        try
-        {
+        try {
             testBundle.start();
             fail("Cannot start an uninstalled bundle");
-        }
-        catch (IllegalStateException e)
-        {
+        } catch (IllegalStateException e) {
         }
 
         testBundle = context.getBundle(testBundleId);

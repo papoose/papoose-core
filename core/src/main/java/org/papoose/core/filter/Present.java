@@ -5,32 +5,24 @@ package org.papoose.core.filter;
 
 import java.util.Dictionary;
 
-
-/**
- *
- */
-class Present implements Expr
-{
+/** */
+class Present implements Expr {
     private transient volatile String string;
 
     private final String attribute;
 
-    public Present(String attribute)
-    {
+    public Present(String attribute) {
         assert attribute != null;
 
         this.attribute = attribute;
     }
 
-    public boolean match(Dictionary<String, Object> dictionary)
-    {
+    public boolean match(Dictionary<String, Object> dictionary) {
         return dictionary.get(attribute) != null;
     }
 
-    public String toString()
-    {
-        if (string == null)
-        {
+    public String toString() {
+        if (string == null) {
             StringBuilder builder = new StringBuilder();
 
             builder.append('(');

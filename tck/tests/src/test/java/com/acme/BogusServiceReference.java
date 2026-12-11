@@ -6,38 +6,29 @@ package com.acme;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.ServiceReference;
 
-
-/**
- */
-public class BogusServiceReference implements ServiceReference
-{
-    public Object getProperty(String key)
-    {
+/** */
+public class BogusServiceReference implements ServiceReference {
+    public Object getProperty(String key) {
         throw new UnsupportedOperationException();
     }
 
-    public String[] getPropertyKeys()
-    {
+    public String[] getPropertyKeys() {
         throw new UnsupportedOperationException();
     }
 
-    public Bundle getBundle()
-    {
+    public Bundle getBundle() {
         throw new UnsupportedOperationException();
     }
 
-    public Bundle[] getUsingBundles()
-    {
+    public Bundle[] getUsingBundles() {
         throw new UnsupportedOperationException();
     }
 
-    public boolean isAssignableTo(Bundle bundle, String className)
-    {
+    public boolean isAssignableTo(Bundle bundle, String className) {
         throw new UnsupportedOperationException();
     }
 
-    public int compareTo(Object reference)
-    {
+    public int compareTo(Object reference) {
         throw new UnsupportedOperationException();
     }
 }

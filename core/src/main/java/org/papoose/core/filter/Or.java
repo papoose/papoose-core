@@ -5,37 +5,27 @@ package org.papoose.core.filter;
 
 import java.util.Dictionary;
 
-
-
-/**
- *
- */
-class Or implements Expr
-{
+/** */
+class Or implements Expr {
     private final Expr[] expressions;
     private transient volatile String string;
 
-    public Or(Expr[] expressions)
-    {
+    public Or(Expr[] expressions) {
         assert expressions != null;
         assert expressions.length != 0;
 
         this.expressions = expressions;
     }
 
-    public boolean match(Dictionary<String, Object> dictionary)
-    {
-        for (Expr expr : expressions)
-        {
+    public boolean match(Dictionary<String, Object> dictionary) {
+        for (Expr expr : expressions) {
             if (expr.match(dictionary)) return true;
         }
         return false;
     }
 
-    public String toString()
-    {
-        if (string == null)
-        {
+    public String toString() {
+        if (string == null) {
             StringBuilder builder = new StringBuilder();
 
             builder.append("(|");

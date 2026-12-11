@@ -3,8 +3,5 @@
 
 package com.acme;
 
-/**
- */
-public class BService extends AService
-{
-}
+/** */
+public class BService extends AService {}

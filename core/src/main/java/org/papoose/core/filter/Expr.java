@@ -5,12 +5,8 @@ package org.papoose.core.filter;
 
 import java.util.Dictionary;
 
-
-/**
- * A filter expression that the framework matches against a dictionary of properties.
- */
-public interface Expr
-{
+/** A filter expression that the framework matches against a dictionary of properties. */
+public interface Expr {
     /**
      * Returns whether the dictionary matches this expression.
      *

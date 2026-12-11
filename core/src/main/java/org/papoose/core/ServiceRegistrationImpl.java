@@ -3,42 +3,38 @@
 
 package org.papoose.core;
 
-import java.lang.ref.WeakReference;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Dictionary;
-import java.util.Enumeration;
-import java.util.List;
-import java.util.Hashtable;
-
 import org.osgi.framework.Bundle;
 import org.osgi.framework.Constants;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
 
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Dictionary;
+import java.util.Enumeration;
+import java.util.Hashtable;
+import java.util.List;
 
 /**
- * The framework implementation of {@link ServiceRegistration}. It holds the
- * service properties, the service ID, and a weak reference to the service
- * registry.
+ * The framework implementation of {@link ServiceRegistration}. It holds the service properties, the
+ * service ID, and a weak reference to the service registry.
  */
-public final class ServiceRegistrationImpl implements ServiceRegistration
-{
+public final class ServiceRegistrationImpl implements ServiceRegistration {
     private final Dictionary<String, Object> properties;
     private final long serviceId;
     private final WeakReference<ServiceRegistry> serviceRegistry;
 
     /**
-     * Creates a service registration. The constructor reads the service ID from
-     * the {@code service.id} property.
+     * Creates a service registration. The constructor reads the service ID from the {@code
+     * service.id} property.
      *
-     * @param properties      the service properties. They must contain a
-     *                        {@code Long} service ID and an {@code Integer}
-     *                        service ranking.
+     * @param properties the service properties. They must contain a {@code Long} service ID and an
+     *     {@code Integer} service ranking.
      * @param serviceRegistry the service registry for this registration
      */
-    public ServiceRegistrationImpl(Dictionary<String, Object> properties, ServiceRegistry serviceRegistry)
-    {
+    public ServiceRegistrationImpl(
+            Dictionary<String, Object> properties, ServiceRegistry serviceRegistry) {
         assert properties != null;
         assert properties.get(Constants.SERVICE_RANKING) instanceof Integer;
         assert serviceRegistry != null;
@@ -48,103 +44,79 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
         this.serviceRegistry = new WeakReference<>(serviceRegistry);
     }
 
-    /**
-     * {@inheritDoc}
-     */
-    public ServiceReference getReference()
-    {
+    /** {@inheritDoc} */
+    public ServiceReference getReference() {
         return new ServiceReferenceImpl();
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
-    public void setProperties(Dictionary properties)
-    {
+    public void setProperties(Dictionary properties) {
         ServiceRegistry pinnedRegistry = serviceRegistry.get();
-        if (pinnedRegistry == null) throw new IllegalStateException("Papoose framework already removed");
+        if (pinnedRegistry == null)
+            throw new IllegalStateException("Papoose framework already removed");
 
         pinnedRegistry.lock(serviceId);
 
-        try
-        {
+        try {
             pinnedRegistry.validate(serviceId);
 
             Dictionary<String, Object> old = new Hashtable<>();
 
             Enumeration<String> enumeration = this.properties.keys();
-            while (enumeration.hasMoreElements())
-            {
+            while (enumeration.hasMoreElements()) {
                 String key = enumeration.nextElement();
                 old.put(key, this.properties.get(key));
             }
 
             enumeration = this.properties.keys();
-            while (enumeration.hasMoreElements())
-            {
+            while (enumeration.hasMoreElements()) {
                 String key = enumeration.nextElement();
-                if (!Constants.OBJECTCLASS.equals(key) && !Constants.SERVICE_ID.equals(key))
-                {
+                if (!Constants.OBJECTCLASS.equals(key) && !Constants.SERVICE_ID.equals(key)) {
                     this.properties.remove(key);
                 }
             }
 
             //noinspection unchecked
             enumeration = properties.keys();
-            while (enumeration.hasMoreElements())
-            {
+            while (enumeration.hasMoreElements()) {
                 String key = enumeration.nextElement();
-                if (!Constants.OBJECTCLASS.equals(key) && !Constants.SERVICE_ID.equals(key))
-                {
+                if (!Constants.OBJECTCLASS.equals(key) && !Constants.SERVICE_ID.equals(key)) {
                     this.properties.put(key, properties.get(key));
                 }
             }
-            if (this.properties.get(Constants.SERVICE_RANKING) == null) this.properties.put(Constants.SERVICE_RANKING, 0);
+            if (this.properties.get(Constants.SERVICE_RANKING) == null)
+                this.properties.put(Constants.SERVICE_RANKING, 0);
 
             pinnedRegistry.setProperties(serviceId, old);
-        }
-        finally
-        {
+        } finally {
             pinnedRegistry.unlock(serviceId);
         }
     }
 
-    /**
-     * {@inheritDoc}
-     */
-    public void unregister()
-    {
+    /** {@inheritDoc} */
+    public void unregister() {
         ServiceRegistry pinnedRegistry = serviceRegistry.get();
-        if (pinnedRegistry == null) throw new IllegalStateException("Papoose framework already removed");
+        if (pinnedRegistry == null)
+            throw new IllegalStateException("Papoose framework already removed");
 
         pinnedRegistry.unregister(serviceId);
     }
 
     @Override
-    public String toString()
-    {
+    public String toString() {
         return Arrays.toString((Object[]) properties.get(Constants.OBJECTCLASS)) + "/" + serviceId;
     }
 
-    /**
-     * The {@link ServiceReference} of the service of this registration.
-     */
-    public final class ServiceReferenceImpl implements ServiceReference
-    {
-        /**
-         * {@inheritDoc}
-         */
-        public Object getProperty(String key)
-        {
+    /** The {@link ServiceReference} of the service of this registration. */
+    public final class ServiceReferenceImpl implements ServiceReference {
+        /** {@inheritDoc} */
+        public Object getProperty(String key) {
             return properties.get(key);
         }
 
-        /**
-         * {@inheritDoc}
-         */
-        public String[] getPropertyKeys()
-        {
+        /** {@inheritDoc} */
+        public String[] getPropertyKeys() {
             List<String> keys = new ArrayList<>();
             Enumeration<String> enumeration = properties.keys();
 
@@ -153,56 +125,46 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
             return keys.toArray(new String[keys.size()]);
         }
 
-        /**
-         * {@inheritDoc}
-         */
-        public Bundle getBundle()
-        {
+        /** {@inheritDoc} */
+        public Bundle getBundle() {
             ServiceRegistry pinnedRegistry = serviceRegistry.get();
-            if (pinnedRegistry == null) throw new IllegalStateException("Papoose framework already removed");
+            if (pinnedRegistry == null)
+                throw new IllegalStateException("Papoose framework already removed");
 
             return pinnedRegistry.getBundle(serviceId);
         }
 
-        /**
-         * {@inheritDoc}
-         */
-        public Bundle[] getUsingBundles()
-        {
+        /** {@inheritDoc} */
+        public Bundle[] getUsingBundles() {
             ServiceRegistry pinnedRegistry = serviceRegistry.get();
-            if (pinnedRegistry == null) throw new IllegalStateException("Papoose framework already removed");
+            if (pinnedRegistry == null)
+                throw new IllegalStateException("Papoose framework already removed");
 
             return pinnedRegistry.getUsingBundles(serviceId);
         }
 
-        /**
-         * {@inheritDoc}
-         */
-        public boolean isAssignableTo(Bundle bundle, String className)
-        {
+        /** {@inheritDoc} */
+        public boolean isAssignableTo(Bundle bundle, String className) {
             ServiceRegistry pinnedRegistry = serviceRegistry.get();
-            if (pinnedRegistry == null) throw new IllegalStateException("Papoose framework already removed");
+            if (pinnedRegistry == null)
+                throw new IllegalStateException("Papoose framework already removed");
 
             return pinnedRegistry.isAssignableTo(serviceId, bundle, className);
         }
 
-        Dictionary<String, Object> getProperties()
-        {
+        Dictionary<String, Object> getProperties() {
             return properties;
         }
 
-        long getServiceId()
-        {
+        long getServiceId() {
             return serviceId;
         }
 
-        private WeakReference<ServiceRegistry> getServiceRegistry()
-        {
+        private WeakReference<ServiceRegistry> getServiceRegistry() {
             return serviceRegistry;
         }
 
-        public int compareTo(Object o)
-        {
+        public int compareTo(Object o) {
             ServiceReferenceImpl their = (ServiceReferenceImpl) o;
 
             if (serviceId == their.getServiceId()) return 0;
@@ -216,10 +178,9 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
             return -(Long.valueOf(serviceId).compareTo(their.getServiceId()));
         }
 
-        @SuppressWarnings({ "RedundantIfStatement" })
+        @SuppressWarnings({"RedundantIfStatement"})
         @Override
-        public boolean equals(Object o)
-        {
+        public boolean equals(Object o) {
             if (this == o) return true;
             if (!(o instanceof ServiceReferenceImpl)) return false;
 
@@ -236,8 +197,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
         }
 
         @Override
-        public int hashCode()
-        {
+        public int hashCode() {
             ServiceRegistry registry = serviceRegistry.get();
             int result = registry != null ? registry.hashCode() : 0;
             result = 31 * result + Long.valueOf(serviceId).hashCode();
@@ -245,9 +205,10 @@ public final class ServiceRegistrationImpl implements ServiceRegistration
         }
 
         @Override
-        public String toString()
-        {
-            return Arrays.toString((Object[]) properties.get(Constants.OBJECTCLASS)) + "/" + serviceId;
+        public String toString() {
+            return Arrays.toString((Object[]) properties.get(Constants.OBJECTCLASS))
+                    + "/"
+                    + serviceId;
         }
     }
 }

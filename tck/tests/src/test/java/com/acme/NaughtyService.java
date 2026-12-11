@@ -3,8 +3,5 @@
 
 package com.acme;
 
-/**
- */
-public class NaughtyService
-{
-}
+/** */
+public class NaughtyService {}

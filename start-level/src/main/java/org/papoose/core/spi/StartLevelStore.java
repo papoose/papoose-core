@@ -4,15 +4,10 @@
 package org.papoose.core.spi;
 
 import org.osgi.framework.Bundle;
-
 import org.papoose.core.Papoose;
 
-/**
- * A store for the start level of each bundle and for the initial bundle
- * start level.
- */
-public interface StartLevelStore
-{
+/** A store for the start level of each bundle and for the initial bundle start level. */
+public interface StartLevelStore {
     /**
      * Starts the store for a framework.
      *
@@ -20,9 +15,7 @@ public interface StartLevelStore
      */
     void start(Papoose framework);
 
-    /**
-     * Stops the store.
-     */
+    /** Stops the store. */
     void stop();
 
     /**
@@ -36,7 +29,7 @@ public interface StartLevelStore
     /**
      * Sets the start level of a bundle.
      *
-     * @param bundle           the bundle
+     * @param bundle the bundle
      * @param bundleStartLevel the new start level of the bundle
      */
     void setBundleStartLevel(Bundle bundle, int bundleStartLevel);

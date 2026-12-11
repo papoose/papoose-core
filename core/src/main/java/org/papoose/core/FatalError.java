@@ -3,25 +3,17 @@
 
 package org.papoose.core;
 
-/**
- * An error that reports a fatal failure in the framework.
- */
-public class FatalError extends Error
-{
-    /**
-     * Creates a fatal error with no message and no cause.
-     */
-    public FatalError()
-    {
-    }
+/** An error that reports a fatal failure in the framework. */
+public class FatalError extends Error {
+    /** Creates a fatal error with no message and no cause. */
+    public FatalError() {}
 
     /**
      * Creates a fatal error with the given message.
      *
      * @param message the detail message
      */
-    public FatalError(String message)
-    {
+    public FatalError(String message) {
         super(message);
     }
 
@@ -31,8 +23,7 @@ public class FatalError extends Error
      * @param message the detail message
      * @param cause the cause of the error
      */
-    public FatalError(String message, Throwable cause)
-    {
+    public FatalError(String message, Throwable cause) {
         super(message, cause);
     }
 
@@ -41,8 +32,7 @@ public class FatalError extends Error
      *
      * @param cause the cause of the error
      */
-    public FatalError(Throwable cause)
-    {
+    public FatalError(Throwable cause) {
         super(cause);
     }
 }

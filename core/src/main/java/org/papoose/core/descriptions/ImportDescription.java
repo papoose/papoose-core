@@ -3,38 +3,34 @@
 
 package org.papoose.core.descriptions;
 
+import org.osgi.framework.Version;
+import org.papoose.core.VersionRange;
+
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 
-import org.osgi.framework.Version;
-
-import org.papoose.core.VersionRange;
-
-
-/**
- * One entry of the {@code Import-Package} header of a bundle.
- */
-public class ImportDescription
-{
+/** One entry of the {@code Import-Package} header of a bundle. */
+public class ImportDescription {
     /**
-     * The default version range. This range starts at version 0.0.0, includes version 0.0.0, and has no end version.
+     * The default version range. This range starts at version 0.0.0, includes version 0.0.0, and
+     * has no end version.
      */
-    public final static VersionRange DEFAULT_VERSION_RANGE = new VersionRange(new Version(0, 0, 0), null, true, false);
+    public static final VersionRange DEFAULT_VERSION_RANGE =
+            new VersionRange(new Version(0, 0, 0), null, true, false);
+
     private final Set<String> packageNames;
     private final Map<String, Object> parameters;
     private Resolution resolution = Resolution.MANDATORY;
 
     /**
-     * Creates a description of one package import entry.
-     * The description keeps unmodifiable views of the set and the map.
-     * The resolution starts as {@link Resolution#MANDATORY}.
+     * Creates a description of one package import entry. The description keeps unmodifiable views
+     * of the set and the map. The resolution starts as {@link Resolution#MANDATORY}.
      *
      * @param packageNames the names of the imported packages
      * @param parameters the parameters of the entry
      */
-    public ImportDescription(Set<String> packageNames, Map<String, Object> parameters)
-    {
+    public ImportDescription(Set<String> packageNames, Map<String, Object> parameters) {
         assert packageNames != null;
         assert parameters != null;
 
@@ -47,8 +43,7 @@ public class ImportDescription
      *
      * @return an unmodifiable set of package names
      */
-    public Set<String> getPackageNames()
-    {
+    public Set<String> getPackageNames() {
         return packageNames;
     }
 
@@ -57,31 +52,26 @@ public class ImportDescription
      *
      * @return an unmodifiable map of parameter names to values
      */
-    public Map<String, Object> getParameters()
-    {
+    public Map<String, Object> getParameters() {
         return parameters;
     }
-
 
     /**
      * Returns the resolution of this import.
      *
      * @return the resolution of this import
      */
-    public Resolution getResolution()
-    {
+    public Resolution getResolution() {
         return resolution;
     }
 
-    void setResolution(Resolution resolution)
-    {
+    void setResolution(Resolution resolution) {
         this.resolution = resolution;
     }
 
     @Override
-    @SuppressWarnings({ "SimplifiableIfStatement" })
-    public boolean equals(Object o)
-    {
+    @SuppressWarnings({"SimplifiableIfStatement"})
+    public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof ImportDescription)) return false;
 
@@ -93,29 +83,24 @@ public class ImportDescription
     }
 
     @Override
-    public int hashCode()
-    {
+    public int hashCode() {
         int result = packageNames.hashCode();
         result = 31 * result + parameters.hashCode();
         result = 31 * result + resolution.hashCode();
         return result;
     }
 
-    public String toString()
-    {
+    public String toString() {
         StringBuilder builder = new StringBuilder();
 
-        for (String pkg : packageNames)
-        {
+        for (String pkg : packageNames) {
             if (builder.length() > 0) builder.append(";");
             builder.append(pkg);
         }
         builder.append(";resolution:=");
         builder.append(resolution);
-        if (!parameters.isEmpty())
-        {
-            for (Map.Entry<String,Object> entry : parameters.entrySet())
-            {
+        if (!parameters.isEmpty()) {
+            for (Map.Entry<String, Object> entry : parameters.entrySet()) {
                 builder.append(";");
                 builder.append(entry.getKey());
                 builder.append("=");

@@ -5,14 +5,10 @@ package org.papoose.core;
 
 import org.osgi.framework.Filter;
 import org.osgi.framework.InvalidSyntaxException;
-
 import org.papoose.core.filter.Parser;
 
-/**
- * Static methods that create filters with a shared filter parser.
- */
-public class FrameworkUtil
-{
+/** Static methods that create filters with a shared filter parser. */
+public class FrameworkUtil {
     private static Parser parser = new Parser();
 
     /**
@@ -20,8 +16,7 @@ public class FrameworkUtil
      *
      * @return the filter parser
      */
-    public static Parser getParser()
-    {
+    public static Parser getParser() {
         return parser;
     }
 
@@ -30,8 +25,7 @@ public class FrameworkUtil
      *
      * @param parser the filter parser
      */
-    public static void setParser(Parser parser)
-    {
+    public static void setParser(Parser parser) {
         FrameworkUtil.parser = parser;
     }
 
@@ -42,8 +36,7 @@ public class FrameworkUtil
      * @return a {@link DefaultFilter} for the parsed filter expression
      * @throws InvalidSyntaxException if the parser cannot parse the filter string
      */
-    public static Filter createFilter(String filter) throws InvalidSyntaxException
-    {
+    public static Filter createFilter(String filter) throws InvalidSyntaxException {
         return new DefaultFilter(parser.parse(filter));
     }
 

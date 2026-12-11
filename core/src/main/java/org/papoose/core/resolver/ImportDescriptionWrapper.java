@@ -3,17 +3,16 @@
 
 package org.papoose.core.resolver;
 
-import java.util.Map;
-
 import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.descriptions.Resolution;
 
+import java.util.Map;
+
 /**
- * A wrapper that holds one package name of an import description.
- * Two wrappers are equal when their package names are equal.
+ * A wrapper that holds one package name of an import description. Two wrappers are equal when their
+ * package names are equal.
  */
-public class ImportDescriptionWrapper
-{
+public class ImportDescriptionWrapper {
     private final String packageName;
     private final ImportDescription importDescription;
 
@@ -23,8 +22,7 @@ public class ImportDescriptionWrapper
      * @param packageName the name of the imported package
      * @param importDescription the import description that names the package
      */
-    public ImportDescriptionWrapper(String packageName, ImportDescription importDescription)
-    {
+    public ImportDescriptionWrapper(String packageName, ImportDescription importDescription) {
         assert packageName != null;
         assert importDescription != null;
 
@@ -37,8 +35,7 @@ public class ImportDescriptionWrapper
      *
      * @return the name of the imported package
      */
-    public String getPackageName()
-    {
+    public String getPackageName() {
         return packageName;
     }
 
@@ -47,8 +44,7 @@ public class ImportDescriptionWrapper
      *
      * @return the parameters of the wrapped import description
      */
-    public Map<String, Object> getParameters()
-    {
+    public Map<String, Object> getParameters() {
         return importDescription.getParameters();
     }
 
@@ -57,30 +53,26 @@ public class ImportDescriptionWrapper
      *
      * @return the wrapped import description
      */
-    public ImportDescription getImportDescription()
-    {
+    public ImportDescription getImportDescription() {
         return importDescription;
     }
 
-    public String toString()
-    {
+    public String toString() {
         return packageName;
     }
 
     /**
      * Returns whether the resolution of the import description is mandatory.
      *
-     * @return {@code true} if the resolution is {@link Resolution#MANDATORY},
-     *         {@code false} otherwise
+     * @return {@code true} if the resolution is {@link Resolution#MANDATORY}, {@code false}
+     *     otherwise
      */
-    public boolean isMandatory()
-    {
+    public boolean isMandatory() {
         return importDescription.getResolution() == Resolution.MANDATORY;
     }
 
     @Override
-    public boolean equals(Object o)
-    {
+    public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof ImportDescriptionWrapper)) return false;
 
@@ -90,8 +82,7 @@ public class ImportDescriptionWrapper
     }
 
     @Override
-    public int hashCode()
-    {
+    public int hashCode() {
         return packageName.hashCode();
     }
 }

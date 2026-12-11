@@ -3,6 +3,12 @@
 
 package org.papoose.core;
 
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleException;
+import org.papoose.core.descriptions.NativeCodeDescription;
+import org.papoose.core.spi.ArchiveStore;
+import org.papoose.core.util.Util;
+
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Enumeration;
@@ -11,21 +17,11 @@ import java.util.SortedSet;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleException;
-
-import org.papoose.core.descriptions.NativeCodeDescription;
-import org.papoose.core.spi.ArchiveStore;
-import org.papoose.core.util.Util;
-
-
 /**
- * A generation of a bundle that is not a fragment or an extension. It holds the
- * class loader, the attached fragments and the required bundles of the
- * generation.
+ * A generation of a bundle that is not a fragment or an extension. It holds the class loader, the
+ * attached fragments and the required bundles of the generation.
  */
-public class BundleGeneration extends Generation
-{
+public class BundleGeneration extends Generation {
     private BundleClassLoader classLoader;
     private final List<FragmentGeneration> fragments = new ArrayList<>();
     private final List<BundleGeneration> requiredBundles = new ArrayList<>();
@@ -35,33 +31,28 @@ public class BundleGeneration extends Generation
      * Creates a bundle generation.
      *
      * @param bundleController the bundle controller of the bundle
-     * @param archiveStore     the archive store of this generation
+     * @param archiveStore the archive store of this generation
      */
-    public BundleGeneration(BundleController bundleController, ArchiveStore archiveStore)
-    {
+    public BundleGeneration(BundleController bundleController, ArchiveStore archiveStore) {
         super(bundleController, archiveStore);
     }
 
     /**
-     * Tells if the state of this generation is {@code INSTALLED} or
-     * {@code UNINSTALLED}.
+     * Tells if the state of this generation is {@code INSTALLED} or {@code UNINSTALLED}.
      *
-     * @return {@code true} if the state is {@code INSTALLED} or
-     *         {@code UNINSTALLED}
+     * @return {@code true} if the state is {@code INSTALLED} or {@code UNINSTALLED}
      */
-    public boolean isResolved()
-    {
+    public boolean isResolved() {
         return (getState() & (Bundle.UNINSTALLED | Bundle.INSTALLED)) != 0;
     }
 
     /**
      * Returns the class loader of this generation.
      *
-     * @return the class loader, or {@code null} before a call to
-     *         {@link #setClassLoader(BundleClassLoader)}
+     * @return the class loader, or {@code null} before a call to {@link
+     *     #setClassLoader(BundleClassLoader)}
      */
-    public BundleClassLoader getClassLoader()
-    {
+    public BundleClassLoader getClassLoader() {
         return classLoader;
     }
 
@@ -70,36 +61,30 @@ public class BundleGeneration extends Generation
      *
      * @param classLoader the class loader
      */
-    public void setClassLoader(BundleClassLoader classLoader)
-    {
+    public void setClassLoader(BundleClassLoader classLoader) {
         this.classLoader = classLoader;
     }
 
     /**
-     * Returns the fragments of this generation. The caller can change the
-     * returned list.
+     * Returns the fragments of this generation. The caller can change the returned list.
      *
      * @return the fragment generations
      */
-    public List<FragmentGeneration> getFragments()
-    {
+    public List<FragmentGeneration> getFragments() {
         return fragments;
     }
 
     /**
-     * Returns the required bundles of this generation. The caller can change
-     * the returned list.
+     * Returns the required bundles of this generation. The caller can change the returned list.
      *
      * @return the required bundle generations
      */
-    public List<BundleGeneration> getRequiredBundles()
-    {
+    public List<BundleGeneration> getRequiredBundles() {
         return requiredBundles;
     }
 
-    public URL getResource(String name)
-    {
-        return null;  // TODO: Implement this method.
+    public URL getResource(String name) {
+        return null; // TODO: Implement this method.
     }
 
     /**
@@ -107,34 +92,36 @@ public class BundleGeneration extends Generation
      *
      * @return the lock
      */
-    public ReadWriteLock getLock()
-    {
+    public ReadWriteLock getLock() {
         return lock;
     }
 
-    public Enumeration<URL> getResources(String name)
-    {
-        return null;  // TODO: Implement this method.
+    public Enumeration<URL> getResources(String name) {
+        return null; // TODO: Implement this method.
     }
 
-    public Class<?> loadClass(String name)
-    {
-        return null;  // TODO: Implement this method.
+    public Class<?> loadClass(String name) {
+        return null; // TODO: Implement this method.
     }
 
-    public boolean hasPermission(Object object)
-    {
-        return true;  // TODO: Implement this method.
+    public boolean hasPermission(Object object) {
+        return true; // TODO: Implement this method.
     }
 
-    public void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException
-    {
+    public void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions)
+            throws BundleException {
         // TODO: Implement this method.
     }
 
     @Override
-    public String toString()
-    {
-        return "[" + getBundleId() + "]:" + Util.bundleStateToString(getState()) + " " + getSymbolicName() + " - " + getVersion();
+    public String toString() {
+        return "["
+                + getBundleId()
+                + "]:"
+                + Util.bundleStateToString(getState())
+                + " "
+                + getSymbolicName()
+                + " - "
+                + getVersion();
     }
 }

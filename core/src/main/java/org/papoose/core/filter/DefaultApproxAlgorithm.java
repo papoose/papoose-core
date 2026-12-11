@@ -3,101 +3,93 @@
 
 package org.papoose.core.filter;
 
-
-/**
- * The Apache Felix project seemed to have a nice default implementation.
- */
-public class DefaultApproxAlgorithm implements ApproxAlgorithm
-{
+/** The Apache Felix project seemed to have a nice default implementation. */
+public class DefaultApproxAlgorithm implements ApproxAlgorithm {
     /**
-     * The maximum difference, in percent, between two values that this algorithm accepts as approximate.
+     * The maximum difference, in percent, between two values that this algorithm accepts as
+     * approximate.
      */
     public static final int APPROX_CRITERIA = 10;
 
     /**
-     * Test if two objects are approximate. The two objects that are passed must
-     * have the same type.
+     * Test if two objects are approximate. The two objects that are passed must have the same type.
      *
      * <p>Approximate for numerical values involves a difference of less than APPROX_CRITERIA
-     * Approximate for string values is calculated by using the Levenshtein distance
-     * between strings and is case insensitive. Lesser than APPROX_CRITERIA of
-     * difference is considered as approximate.
+     * Approximate for string values is calculated by using the Levenshtein distance between strings
+     * and is case insensitive. Lesser than APPROX_CRITERIA of difference is considered as
+     * approximate.
      *
-     * <p>Supported types only include the following subclasses of Number:
-     * - Byte
-     * - Double
-     * - Float
-     * - Int
-     * - Long
-     * - Short
-     * - BigInteger
-     * - BigDecimal
-     * As subclasses of Number must provide methods to convert the represented numeric value
-     * to byte, double, float, int, long, and short. (see API)
+     * <p>Supported types only include the following subclasses of Number: - Byte - Double - Float -
+     * Int - Long - Short - BigInteger - BigDecimal As subclasses of Number must provide methods to
+     * convert the represented numeric value to byte, double, float, int, long, and short. (see API)
      *
      * @param obj1 first object to be tested
      * @param obj2 second object to be tested
      * @return true if they are approximate
      */
-    public boolean test(Object obj1, Object obj2)
-    {
-        if (obj1 instanceof Byte)
-        {
+    public boolean test(Object obj1, Object obj2) {
+        if (obj1 instanceof Byte) {
             byte value1 = (Byte) obj1;
             byte value2 = (Byte) obj2;
             return (value2 >= (value1 - ((Math.abs(value1) * (byte) APPROX_CRITERIA) / (byte) 100))
-                    && value2 <= (value1 + ((Math.abs(value1) * (byte) APPROX_CRITERIA) / (byte) 100)));
-        }
-        else if (obj1 instanceof Character)
-        {
+                    && value2
+                            <= (value1
+                                    + ((Math.abs(value1) * (byte) APPROX_CRITERIA) / (byte) 100)));
+        } else if (obj1 instanceof Character) {
             char value1 = (Character) obj1;
             char value2 = (Character) obj2;
             return (value2 >= (value1 - ((Math.abs(value1) * (char) APPROX_CRITERIA) / (char) 100))
-                    && value2 <= (value1 + ((Math.abs(value1) * (char) APPROX_CRITERIA) / (char) 100)));
-        }
-        else if (obj1 instanceof Double)
-        {
+                    && value2
+                            <= (value1
+                                    + ((Math.abs(value1) * (char) APPROX_CRITERIA) / (char) 100)));
+        } else if (obj1 instanceof Double) {
             double value1 = (Double) obj1;
             double value2 = (Double) obj2;
-            return (value2 >= (value1 - ((Math.abs(value1) * (double) APPROX_CRITERIA) / (double) 100))
-                    && value2 <= (value1 + ((Math.abs(value1) * (double) APPROX_CRITERIA) / (double) 100)));
-        }
-        else if (obj1 instanceof Float)
-        {
+            return (value2
+                            >= (value1
+                                    - ((Math.abs(value1) * (double) APPROX_CRITERIA)
+                                            / (double) 100))
+                    && value2
+                            <= (value1
+                                    + ((Math.abs(value1) * (double) APPROX_CRITERIA)
+                                            / (double) 100)));
+        } else if (obj1 instanceof Float) {
             float value1 = (Float) obj1;
             float value2 = (Float) obj2;
-            return (value2 >= (value1 - ((Math.abs(value1) * (float) APPROX_CRITERIA) / (float) 100))
-                    && value2 <= (value1 + ((Math.abs(value1) * (float) APPROX_CRITERIA) / (float) 100)));
-        }
-        else if (obj1 instanceof Integer)
-        {
+            return (value2
+                            >= (value1
+                                    - ((Math.abs(value1) * (float) APPROX_CRITERIA) / (float) 100))
+                    && value2
+                            <= (value1
+                                    + ((Math.abs(value1) * (float) APPROX_CRITERIA)
+                                            / (float) 100)));
+        } else if (obj1 instanceof Integer) {
             int value1 = (Integer) obj1;
             int value2 = (Integer) obj2;
             return (value2 >= (value1 - ((Math.abs(value1) * APPROX_CRITERIA) / 100))
                     && value2 <= (value1 + ((Math.abs(value1) * APPROX_CRITERIA) / 100)));
-        }
-        else if (obj1 instanceof Long)
-        {
+        } else if (obj1 instanceof Long) {
             long value1 = (Long) obj1;
             long value2 = (Long) obj2;
             return (value2 >= (value1 - ((Math.abs(value1) * (long) APPROX_CRITERIA) / (long) 100))
-                    && value2 <= (value1 + ((Math.abs(value1) * (long) APPROX_CRITERIA) / (long) 100)));
-        }
-        else if (obj1 instanceof Short)
-        {
+                    && value2
+                            <= (value1
+                                    + ((Math.abs(value1) * (long) APPROX_CRITERIA) / (long) 100)));
+        } else if (obj1 instanceof Short) {
             short value1 = (Short) obj1;
             short value2 = (Short) obj2;
-            return (value2 >= (value1 - ((Math.abs(value1) * (short) APPROX_CRITERIA) / (short) 100))
-                    && value2 <= (value1 + ((Math.abs(value1) * (short) APPROX_CRITERIA) / (short) 100)));
-        }
-        else if (obj1 instanceof String)
-        {
+            return (value2
+                            >= (value1
+                                    - ((Math.abs(value1) * (short) APPROX_CRITERIA) / (short) 100))
+                    && value2
+                            <= (value1
+                                    + ((Math.abs(value1) * (short) APPROX_CRITERIA)
+                                            / (short) 100)));
+        } else if (obj1 instanceof String) {
             int distance = LD(obj1.toString().toLowerCase(), obj2.toString().toLowerCase());
             int size = ((String) obj1).length();
             return (distance <= ((size * APPROX_CRITERIA) / 100));
-        }
-        else
-        {
+        } else {
             return false;
         }
     }
@@ -105,18 +97,16 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm
     /**
      * Compute the Levenshtein distance
      *
-     * <p>Levenshtein distance (LD) is a measure of the similarity between two
-     * strings, which we will refer to as the source string (s) and the target
-     * string (t). The distance is the number of deletions, insertions, or
-     * substitutions required to transform s into t.
+     * <p>Levenshtein distance (LD) is a measure of the similarity between two strings, which we
+     * will refer to as the source string (s) and the target string (t). The distance is the number
+     * of deletions, insertions, or substitutions required to transform s into t.
      *
      * @param s the source string
      * @param t the target string
      * @return the Levenshtein distance between s and t
      * @see <a href="http://www.merriampark.com/ld.htm">http://www.merriampark.com/ld.htm</a>
      */
-    public static int LD(String s, String t)
-    {
+    public static int LD(String s, String t) {
         int d[][]; // matrix
         int n; // length of s
         int m; // length of t
@@ -143,24 +133,19 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm
 
         // Step 3
 
-        for (i = 1; i <= n; i++)
-        {
+        for (i = 1; i <= n; i++) {
             s_i = s.charAt(i - 1);
 
             // Step 4
 
-            for (j = 1; j <= m; j++)
-            {
+            for (j = 1; j <= m; j++) {
                 t_j = t.charAt(j - 1);
 
                 // Step 5
 
-                if (s_i == t_j)
-                {
+                if (s_i == t_j) {
                     cost = 0;
-                }
-                else
-                {
+                } else {
                     cost = 1;
                 }
 
@@ -175,12 +160,10 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm
         return d[n][m];
     }
 
-    private static int Minimum(int a, int b, int c)
-    {
+    private static int Minimum(int a, int b, int c) {
         int mi = a;
         if (b < mi) mi = b;
         if (c < mi) mi = c;
         return mi;
     }
-
 }

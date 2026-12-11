@@ -3,16 +3,9 @@
 
 package org.papoose.core.util;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
 import org.osgi.framework.Bundle;
 import org.osgi.framework.Constants;
 import org.osgi.framework.Version;
-
 import org.papoose.core.BundleGeneration;
 import org.papoose.core.FragmentGeneration;
 import org.papoose.core.Generation;
@@ -30,40 +23,35 @@ import org.papoose.core.resolver.Resolved;
 import org.papoose.core.resolver.UnBound;
 import org.papoose.core.resolver.UnResolved;
 
-/**
- * Static methods that the resolver uses to collect candidate bundles, fragments, and exports.
- */
-public class ResolverUtils
-{
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Static methods that the resolver uses to collect candidate bundles, fragments, and exports. */
+public class ResolverUtils {
     /**
-     * Returns a set of resolved and unresolved bundles.  If a fragment is
-     * resolved to its host it is not included in this set.  Extensions are
-     * also not included in this set.
+     * Returns a set of resolved and unresolved bundles. If a fragment is resolved to its host it is
+     * not included in this set. Extensions are also not included in this set.
      *
      * @param bundles the original, full, set of bundles
      * @return the "cleaned" set of bundles
      */
-    public static Set<Candidate> collectCanonicalSet(Set<Generation> bundles)
-    {
+    public static Set<Candidate> collectCanonicalSet(Set<Generation> bundles) {
         Set<Candidate> result = new HashSet<>();
 
-        for (Generation generation : bundles)
-        {
-            if (generation instanceof BundleGeneration)
-            {
+        for (Generation generation : bundles) {
+            if (generation instanceof BundleGeneration) {
                 BundleGeneration bundleGeneration = (BundleGeneration) generation;
 
-                if (generation.getState() != Bundle.INSTALLED)
-                {
+                if (generation.getState() != Bundle.INSTALLED) {
                     result.add(new Resolved(bundleGeneration));
-                }
-                else
-                {
+                } else {
                     result.add(new UnBound(generation));
                 }
-            }
-            else if (generation instanceof FragmentGeneration && generation.getState() == Bundle.INSTALLED)
-            {
+            } else if (generation instanceof FragmentGeneration
+                    && generation.getState() == Bundle.INSTALLED) {
                 result.add(new UnBound(generation));
             }
         }
@@ -72,38 +60,36 @@ public class ResolverUtils
     }
 
     /**
-     * Returns the fragments in the canonical set that can attach to a host.
-     * A fragment can attach if it is in the {@link Bundle#INSTALLED} state, its fragment description names the
-     * symbolic name of the host, and the version range of its fragment description includes the version of the host.
+     * Returns the fragments in the canonical set that can attach to a host. A fragment can attach
+     * if it is in the {@link Bundle#INSTALLED} state, its fragment description names the symbolic
+     * name of the host, and the version range of its fragment description includes the version of
+     * the host.
      *
-     * @param host         the host bundle generation
+     * @param host the host bundle generation
      * @param canonicalSet the canonical set of candidates
      * @return the fragments that can attach to the host
      */
-    public static List<FragmentGeneration> collectAvailableFragments(BundleGeneration host, Set<Candidate> canonicalSet)
-    {
+    public static List<FragmentGeneration> collectAvailableFragments(
+            BundleGeneration host, Set<Candidate> canonicalSet) {
         List<FragmentGeneration> result = new ArrayList<>();
 
         String hostSymbolName = host.getSymbolicName();
         Version hostVersion = host.getVersion();
 
-        for (Candidate candidate : canonicalSet)
-        {
+        for (Candidate candidate : canonicalSet) {
             Generation generation;
 
-            if (candidate instanceof UnResolved)
-            {
+            if (candidate instanceof UnResolved) {
                 generation = ((UnResolved) candidate).getToBeResolved();
 
-                if (generation instanceof FragmentGeneration)
-                {
+                if (generation instanceof FragmentGeneration) {
                     FragmentGeneration fragmentGeneration = (FragmentGeneration) generation;
-                    FragmentDescription description = fragmentGeneration.getArchiveStore().getFragmentDescription();
+                    FragmentDescription description =
+                            fragmentGeneration.getArchiveStore().getFragmentDescription();
 
                     if (fragmentGeneration.getState() == Bundle.INSTALLED
-                        && description.getSymbolName().equals(hostSymbolName)
-                        && description.getVersionRange().includes(hostVersion))
-                    {
+                            && description.getSymbolName().equals(hostSymbolName)
+                            && description.getVersionRange().includes(hostVersion)) {
                         result.add(fragmentGeneration);
                     }
                 }
@@ -119,73 +105,58 @@ public class ResolverUtils
      * @param fragmentBundle the fragment generation
      * @return the candidates that can host the fragment, or {@code null}
      */
-    public static List<Candidate> collectAvailableHosts(FragmentGeneration fragmentBundle)
-    {
-        return null;  //todo: consider this autogenerated code
+    public static List<Candidate> collectAvailableHosts(FragmentGeneration fragmentBundle) {
+        return null; // todo: consider this autogenerated code
     }
 
     /**
      * Returns the used candidate bundles of the check point that match a require description.
      *
-     * <p>A bundle matches if its symbolic name equals the symbolic name of the require description. If the require
-     * description has a {@code bundle-version} attribute, the version range of that attribute must also include the
-     * version of the bundle.
+     * <p>A bundle matches if its symbolic name equals the symbolic name of the require description.
+     * If the require description has a {@code bundle-version} attribute, the version range of that
+     * attribute must also include the version of the bundle.
      *
      * @param requireDescription the require description to match
-     * @param checkPoint         the check point of the resolver
+     * @param checkPoint the check point of the resolver
      * @return the used candidate bundles that match the require description
      */
-    public static List<CandidateBundle> collectEligibleBundlesFromUsed(RequireDescription requireDescription, CheckPoint checkPoint)
-    {
+    public static List<CandidateBundle> collectEligibleBundlesFromUsed(
+            RequireDescription requireDescription, CheckPoint checkPoint) {
         List<CandidateBundle> result = new ArrayList<>();
         Map<String, Object> prameters = requireDescription.getParameters();
 
-        for (CandidateBundle candidate : checkPoint.getUsed())
-        {
-            if (candidate instanceof Resolved)
-            {
+        for (CandidateBundle candidate : checkPoint.getUsed()) {
+            if (candidate instanceof Resolved) {
                 Resolved resolvedHost = (Resolved) candidate;
                 BundleGeneration bundleGeneration = resolvedHost.getBundleGeneration();
 
-                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName()))
-                {
-                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE))
-                    {
-                        VersionRange range = (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
+                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName())) {
+                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
+                        VersionRange range =
+                                (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
 
-                        if (range.includes(bundleGeneration.getVersion()))
-                        {
+                        if (range.includes(bundleGeneration.getVersion())) {
                             result.add(candidate);
                         }
-                    }
-                    else
-                    {
+                    } else {
                         result.add(candidate);
                     }
                 }
-            }
-            else if (candidate instanceof UnBound)
-            {
+            } else if (candidate instanceof UnBound) {
                 assert false;
-            }
-            else
-            {
+            } else {
                 BoundHost bound = (BoundHost) candidate;
                 BundleGeneration bundleGeneration = bound.getBundleGeneration();
 
-                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName()))
-                {
-                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE))
-                    {
-                        VersionRange range = (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
+                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName())) {
+                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
+                        VersionRange range =
+                                (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
 
-                        if (range.includes(bundleGeneration.getVersion()))
-                        {
+                        if (range.includes(bundleGeneration.getVersion())) {
                             result.add(candidate);
                         }
-                    }
-                    else
-                    {
+                    } else {
                         result.add(candidate);
                     }
                 }
@@ -198,67 +169,53 @@ public class ResolverUtils
     /**
      * Returns the unused candidates of the check point that match a require description.
      *
-     * <p>A bundle matches if its symbolic name equals the symbolic name of the require description. If the require
-     * description has a {@code bundle-version} attribute, the version range of that attribute must also include the
-     * version of the bundle.
+     * <p>A bundle matches if its symbolic name equals the symbolic name of the require description.
+     * If the require description has a {@code bundle-version} attribute, the version range of that
+     * attribute must also include the version of the bundle.
      *
      * @param requireDescription the require description to match
-     * @param checkPoint         the check point of the resolver
+     * @param checkPoint the check point of the resolver
      * @return the unused candidates that match the require description
      */
-    public static List<Candidate> collectEligibleBundlesFromUnused(RequireDescription requireDescription, CheckPoint checkPoint)
-    {
+    public static List<Candidate> collectEligibleBundlesFromUnused(
+            RequireDescription requireDescription, CheckPoint checkPoint) {
         List<Candidate> result = new ArrayList<>();
         Map<String, Object> prameters = requireDescription.getParameters();
 
-        for (Candidate candidate : checkPoint.getUnused())
-        {
-            if (candidate instanceof Resolved)
-            {
+        for (Candidate candidate : checkPoint.getUnused()) {
+            if (candidate instanceof Resolved) {
                 Resolved resolvedHost = (Resolved) candidate;
                 BundleGeneration bundleGeneration = resolvedHost.getBundleGeneration();
 
-                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName()))
-                {
-                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE))
-                    {
-                        VersionRange range = (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
+                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName())) {
+                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
+                        VersionRange range =
+                                (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
 
-                        if (range.includes(bundleGeneration.getVersion()))
-                        {
+                        if (range.includes(bundleGeneration.getVersion())) {
                             result.add(candidate);
                         }
-                    }
-                    else
-                    {
+                    } else {
                         result.add(candidate);
                     }
                 }
-            }
-            else if (candidate instanceof UnBound)
-            {
+            } else if (candidate instanceof UnBound) {
                 UnBound unBound = (UnBound) candidate;
                 Generation bundleGeneration = unBound.getToBeResolved();
 
-                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName()))
-                {
-                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE))
-                    {
-                        VersionRange range = (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
+                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName())) {
+                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
+                        VersionRange range =
+                                (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
 
-                        if (range.includes(bundleGeneration.getVersion()))
-                        {
+                        if (range.includes(bundleGeneration.getVersion())) {
                             result.add(candidate);
                         }
-                    }
-                    else
-                    {
+                    } else {
                         result.add(candidate);
                     }
                 }
-            }
-            else
-            {
+            } else {
                 assert false;
             }
         }
@@ -267,29 +224,26 @@ public class ResolverUtils
     }
 
     /**
-     * Returns the exports of the used candidate bundles that export the package of an import.
-     * This method ignores the bundle that the check point is resolving.
+     * Returns the exports of the used candidate bundles that export the package of an import. This
+     * method ignores the bundle that the check point is resolving.
      *
      * @param targetImport the import to match
-     * @param checkPoint   the check point of the resolver
+     * @param checkPoint the check point of the resolver
      * @return the exports that contain the package of the import
      */
-    public static List<ExportDescriptionWrapper> collectEligibleExportsFromUsed(ImportDescriptionWrapper targetImport, CheckPoint checkPoint)
-    {
+    public static List<ExportDescriptionWrapper> collectEligibleExportsFromUsed(
+            ImportDescriptionWrapper targetImport, CheckPoint checkPoint) {
         BoundHost resolving = checkPoint.getResolving();
         String importPackage = targetImport.getPackageName();
         List<ExportDescriptionWrapper> results = new ArrayList<>();
 
-        for (CandidateBundle candidateBundle : checkPoint.getUsed())
-        {
-            if (!candidateBundle.equals(resolving))
-            {
-                for (ExportDescriptionWrapper exportDescriptionWrapper : candidateBundle.getExports())
-                {
-                    for (String exportPackage : exportDescriptionWrapper.getExportDescription().getPackageNames())
-                    {
-                        if (importPackage.equals(exportPackage))
-                        {
+        for (CandidateBundle candidateBundle : checkPoint.getUsed()) {
+            if (!candidateBundle.equals(resolving)) {
+                for (ExportDescriptionWrapper exportDescriptionWrapper :
+                        candidateBundle.getExports()) {
+                    for (String exportPackage :
+                            exportDescriptionWrapper.getExportDescription().getPackageNames()) {
+                        if (importPackage.equals(exportPackage)) {
                             results.add(exportDescriptionWrapper);
                             break;
                         }
@@ -301,48 +255,40 @@ public class ResolverUtils
     }
 
     /**
-     * Returns the exports of the unused candidates that export the package of an import.
-     * Each returned wrapper holds the export description and the candidate that declares it.
+     * Returns the exports of the unused candidates that export the package of an import. Each
+     * returned wrapper holds the export description and the candidate that declares it.
      *
      * @param targetImport the import to match
-     * @param checkPoint   the check point of the resolver
+     * @param checkPoint the check point of the resolver
      * @return the exports that contain the package of the import
      */
-    public static List<ExportDescriptionWrapper> collectEligibleExportsFromUnused(ImportDescriptionWrapper targetImport, CheckPoint checkPoint)
-    {
+    public static List<ExportDescriptionWrapper> collectEligibleExportsFromUnused(
+            ImportDescriptionWrapper targetImport, CheckPoint checkPoint) {
         String importPackage = targetImport.getPackageName();
         List<ExportDescriptionWrapper> results = new ArrayList<>();
 
-        for (Candidate candidate : checkPoint.getUnused())
-        {
-            if (candidate instanceof Resolved)
-            {
+        for (Candidate candidate : checkPoint.getUnused()) {
+            if (candidate instanceof Resolved) {
                 Resolved resolved = (Resolved) candidate;
                 Generation generation = resolved.getBundleGeneration();
 
-                for (ExportDescription exportDescription : generation.getArchiveStore().getExportDescriptions())
-                {
-                    for (String exportPackage : exportDescription.getPackageNames())
-                    {
-                        if (importPackage.equals(exportPackage))
-                        {
+                for (ExportDescription exportDescription :
+                        generation.getArchiveStore().getExportDescriptions()) {
+                    for (String exportPackage : exportDescription.getPackageNames()) {
+                        if (importPackage.equals(exportPackage)) {
                             results.add(new ExportDescriptionWrapper(exportDescription, candidate));
                             break;
                         }
                     }
                 }
-            }
-            else
-            {
+            } else {
                 UnBound unBound = (UnBound) candidate;
                 Generation generation = unBound.getToBeResolved();
 
-                for (ExportDescription exportDescription : generation.getArchiveStore().getExportDescriptions())
-                {
-                    for (String exportPackage : exportDescription.getPackageNames())
-                    {
-                        if (importPackage.equals(exportPackage))
-                        {
+                for (ExportDescription exportDescription :
+                        generation.getArchiveStore().getExportDescriptions()) {
+                    for (String exportPackage : exportDescription.getPackageNames()) {
+                        if (importPackage.equals(exportPackage)) {
                             results.add(new ExportDescriptionWrapper(exportDescription, candidate));
                             break;
                         }
@@ -355,28 +301,26 @@ public class ResolverUtils
     }
 
     /**
-     * Returns the exports of the unresolved bundles of the check point that export the package of an import.
-     * Each returned wrapper holds the export description and the unresolved bundle that declares it.
+     * Returns the exports of the unresolved bundles of the check point that export the package of
+     * an import. Each returned wrapper holds the export description and the unresolved bundle that
+     * declares it.
      *
      * @param targetImport the import to match
-     * @param checkPoint   the check point of the resolver
+     * @param checkPoint the check point of the resolver
      * @return the exports that contain the package of the import
      */
-    public static List<ExportDescriptionWrapper> collectEligibleExportsFromUnresolved(ImportDescriptionWrapper targetImport, CheckPoint checkPoint)
-    {
+    public static List<ExportDescriptionWrapper> collectEligibleExportsFromUnresolved(
+            ImportDescriptionWrapper targetImport, CheckPoint checkPoint) {
         String importPackage = targetImport.getPackageName();
         List<ExportDescriptionWrapper> results = new ArrayList<>();
 
-        for (UnBound unBound : checkPoint.getUnResolved())
-        {
+        for (UnBound unBound : checkPoint.getUnResolved()) {
             Generation generation = unBound.getToBeResolved();
 
-            for (ExportDescription exportDescription : generation.getArchiveStore().getExportDescriptions())
-            {
-                for (String exportPackage : exportDescription.getPackageNames())
-                {
-                    if (importPackage.equals(exportPackage))
-                    {
+            for (ExportDescription exportDescription :
+                    generation.getArchiveStore().getExportDescriptions()) {
+                for (String exportPackage : exportDescription.getPackageNames()) {
+                    if (importPackage.equals(exportPackage)) {
                         results.add(new ExportDescriptionWrapper(exportDescription, unBound));
                         break;
                     }
@@ -387,5 +331,5 @@ public class ResolverUtils
         return results;
     }
 
-    private ResolverUtils() { }
+    private ResolverUtils() {}
 }

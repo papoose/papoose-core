@@ -3,6 +3,19 @@
 
 package org.papoose.core;
 
+import org.osgi.framework.Bundle;
+import org.osgi.framework.Constants;
+import org.osgi.framework.FrameworkEvent;
+import org.osgi.framework.InvalidSyntaxException;
+import org.osgi.framework.ServiceEvent;
+import org.osgi.framework.ServiceFactory;
+import org.osgi.framework.ServicePermission;
+import org.osgi.framework.ServiceReference;
+import org.osgi.framework.ServiceRegistration;
+import org.papoose.core.filter.Expr;
+import org.papoose.core.util.ClassUtils;
+import org.papoose.core.util.SecurityUtils;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Dictionary;
@@ -17,94 +30,61 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.logging.Logger;
 
-import org.osgi.framework.Bundle;
-import org.osgi.framework.Constants;
-import org.osgi.framework.FrameworkEvent;
-import org.osgi.framework.InvalidSyntaxException;
-import org.osgi.framework.ServiceEvent;
-import org.osgi.framework.ServiceFactory;
-import org.osgi.framework.ServicePermission;
-import org.osgi.framework.ServiceReference;
-import org.osgi.framework.ServiceRegistration;
-
-import org.papoose.core.filter.Expr;
-import org.papoose.core.util.ClassUtils;
-import org.papoose.core.util.SecurityUtils;
-
-
-/**
- *
- */
-class ServiceRegistry
-{
-    private final static String CLASS_NAME = ServiceRegistry.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
+/** */
+class ServiceRegistry {
+    private static final String CLASS_NAME = ServiceRegistry.class.getName();
+    private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final Object lock = new Object();
     private final Map<Long, ServiceEntry> serviceEntries = new HashMap<>();
     private final ThreadLocal<ServiceEntry> removing = new ThreadLocal<>();
     private final Papoose framework;
     private long lastServiceId;
 
-    ServiceRegistry(Papoose framework)
-    {
+    ServiceRegistry(Papoose framework) {
         assert framework != null;
 
         this.framework = framework;
     }
 
-    public void start()
-    {
+    public void start() {
         lastServiceId = 0;
     }
 
-    public void stop()
-    {
-    }
+    public void stop() {}
 
-    public void validate(long serviceId)
-    {
-        synchronized (lock)
-        {
-            if (!serviceEntries.containsKey(serviceId)) throw new IllegalStateException("Service removed");
+    public void validate(long serviceId) {
+        synchronized (lock) {
+            if (!serviceEntries.containsKey(serviceId))
+                throw new IllegalStateException("Service removed");
         }
     }
 
-    public Bundle getBundle(long serviceId)
-    {
-        synchronized (lock)
-        {
+    public Bundle getBundle(long serviceId) {
+        synchronized (lock) {
             ServiceEntry entry = serviceEntries.get(serviceId);
 
-            if (entry != null)
-            {
+            if (entry != null) {
                 return entry.getBundle();
-            }
-            else
-            {
+            } else {
                 return null;
             }
         }
     }
 
-    public Bundle[] getUsingBundles(long serviceId)
-    {
-        synchronized (lock)
-        {
-            Map<BundleController, BundleServiceReference> map = serviceEntries.get(serviceId).getUsingBundles();
+    public Bundle[] getUsingBundles(long serviceId) {
+        synchronized (lock) {
+            Map<BundleController, BundleServiceReference> map =
+                    serviceEntries.get(serviceId).getUsingBundles();
 
-            if (map.isEmpty())
-            {
+            if (map.isEmpty()) {
                 return null;
-            }
-            else
-            {
+            } else {
                 return map.keySet().toArray(new Bundle[map.keySet().size()]);
             }
         }
     }
 
-    public boolean isAssignableTo(long serviceId, Bundle thatBundle, String className)
-    {
+    public boolean isAssignableTo(long serviceId, Bundle thatBundle, String className) {
         if (!(thatBundle instanceof BundleController)) return false;
 
         BundleController requestingBundleController = (BundleController) thatBundle;
@@ -115,30 +95,29 @@ class ServiceRegistry
 
         if (packageName.startsWith("java.")) return true;
 
-        for (String delegate : framework.getBootDelegates())
-        {
-            if ((delegate.endsWith(".") && packageName.regionMatches(0, delegate, 0, delegate.length() - 1)) || packageName.equals(delegate))
-            {
+        for (String delegate : framework.getBootDelegates()) {
+            if ((delegate.endsWith(".")
+                            && packageName.regionMatches(0, delegate, 0, delegate.length() - 1))
+                    || packageName.equals(delegate)) {
                 return true;
             }
         }
 
-        synchronized (lock)
-        {
+        synchronized (lock) {
             ServiceEntry serviceEntry = serviceEntries.get(serviceId);
             if (serviceEntry == null) serviceEntry = removing.get();
             BundleController registeringBundleController = serviceEntry.getBundle();
 
             if (registeringBundleController == requestingBundleController) return true;
 
-            BundleClassLoader requestingClassLoader = obtainSource(requestingBundleController, packageName);
+            BundleClassLoader requestingClassLoader =
+                    obtainSource(requestingBundleController, packageName);
 
-            BundleClassLoader registeringClassLoader = obtainSource(registeringBundleController, packageName);
+            BundleClassLoader registeringClassLoader =
+                    obtainSource(registeringBundleController, packageName);
 
-            if (requestingClassLoader == null && registeringClassLoader == null)
-            {
-                try
-                {
+            if (requestingClassLoader == null && registeringClassLoader == null) {
+                try {
                     BundleClassLoader reqbcl = obtainClassLoader(requestingBundleController);
                     if (reqbcl == null) return true;
                     Class<?> reqc = reqbcl.delegateLoadClass(className);
@@ -148,88 +127,60 @@ class ServiceRegistry
                     Class<?> regc = regbcl.delegateLoadClass(className);
 
                     return reqc == regc;
-                }
-                catch (ClassNotFoundException e)
-                {
+                } catch (ClassNotFoundException e) {
                     return true;
                 }
-            }
-            else if (requestingClassLoader == null)
-            {
-                if (obtainClassLoader(requestingBundleController) == registeringClassLoader)
-                {
+            } else if (requestingClassLoader == null) {
+                if (obtainClassLoader(requestingBundleController) == registeringClassLoader) {
                     return true;
-                }
-                else
-                {
-                    try
-                    {
+                } else {
+                    try {
                         BundleClassLoader reqbcl = obtainClassLoader(requestingBundleController);
                         Class<?> reqc = reqbcl.delegateLoadClass(className);
-                        try
-                        {
-                            BundleClassLoader regbcl = obtainClassLoader(registeringBundleController);
+                        try {
+                            BundleClassLoader regbcl =
+                                    obtainClassLoader(registeringBundleController);
                             Class<?> regc = regbcl.delegateLoadClass(className);
 
                             return reqc == regc;
-                        }
-                        catch (ClassNotFoundException e)
-                        {
+                        } catch (ClassNotFoundException e) {
                             return false;
                         }
-                    }
-                    catch (ClassNotFoundException e)
-                    {
+                    } catch (ClassNotFoundException e) {
                         return true;
                     }
                 }
-            }
-            else if (registeringClassLoader == null)
-            {
-                if (requestingClassLoader == obtainClassLoader(registeringBundleController))
-                {
+            } else if (registeringClassLoader == null) {
+                if (requestingClassLoader == obtainClassLoader(registeringBundleController)) {
                     return true;
-                }
-                else
-                {
-                    try
-                    {
+                } else {
+                    try {
                         BundleClassLoader regbcl = obtainClassLoader(registeringBundleController);
                         Class<?> regc = regbcl.delegateLoadClass(className);
-                        try
-                        {
+                        try {
                             Class<?> reqc = requestingClassLoader.delegateLoadClass(className);
 
                             return reqc == regc;
-                        }
-                        catch (ClassNotFoundException e)
-                        {
+                        } catch (ClassNotFoundException e) {
                             return false;
                         }
-                    }
-                    catch (ClassNotFoundException e)
-                    {
+                    } catch (ClassNotFoundException e) {
                         return true;
                     }
                 }
-            }
-            else
-            {
+            } else {
                 return requestingClassLoader == registeringClassLoader;
             }
         }
     }
 
-    private static BundleClassLoader obtainSource(BundleController bundle, String packageName)
-    {
+    private static BundleClassLoader obtainSource(BundleController bundle, String packageName) {
         BundleClassLoader bundleClassLoader = obtainClassLoader(bundle);
 
         if (bundleClassLoader == null) return null;
 
-        for (Wire wire : bundleClassLoader.getWires())
-        {
-            for (String exportPackage : wire.getExportDescription().getPackageNames())
-            {
+        for (Wire wire : bundleClassLoader.getWires()) {
+            for (String exportPackage : wire.getExportDescription().getPackageNames()) {
                 if (exportPackage.equals(packageName)) return wire.getBundleClassLoader();
             }
         }
@@ -237,35 +188,32 @@ class ServiceRegistry
         return null;
     }
 
-    private static BundleClassLoader obtainClassLoader(BundleController bundle)
-    {
-        if (bundle.getState() == Bundle.INSTALLED) bundle.getFramework().getBundleManager().resolve(bundle);
+    private static BundleClassLoader obtainClassLoader(BundleController bundle) {
+        if (bundle.getState() == Bundle.INSTALLED)
+            bundle.getFramework().getBundleManager().resolve(bundle);
 
         Generation generation = bundle.getCurrentGeneration();
         BundleGeneration bundleGeneration;
 
-        if (generation instanceof BundleGeneration)
-        {
+        if (generation instanceof BundleGeneration) {
             bundleGeneration = (BundleGeneration) generation;
-        }
-        else if (generation instanceof FragmentGeneration)
-        {
+        } else if (generation instanceof FragmentGeneration) {
             FragmentGeneration fragmentGeneration = (FragmentGeneration) generation;
             bundleGeneration = fragmentGeneration.getHost();
-        }
-        else
-        {
+        } else {
             return null;
         }
 
         return bundleGeneration.getClassLoader();
     }
 
-    @SuppressWarnings({ "unchecked" })
-    public ServiceRegistration registerService(BundleController bundleController, String[] clazzes, Object service, Dictionary<String, ?> properties)
-    {
-        for (String clazz : clazzes)
-        {
+    @SuppressWarnings({"unchecked"})
+    public ServiceRegistration registerService(
+            BundleController bundleController,
+            String[] clazzes,
+            Object service,
+            Dictionary<String, ?> properties) {
+        for (String clazz : clazzes) {
             SecurityUtils.checkServicePermission(clazz, ServicePermission.REGISTER);
         }
 
@@ -273,19 +221,16 @@ class ServiceRegistry
 
         ServiceRegistrationImpl serviceRegistration;
 
-        synchronized (lock)
-        {
+        synchronized (lock) {
             long serviceId = ++lastServiceId;
 
             String[] c = new String[clazzes.length];
             System.arraycopy(clazzes, 0, c, 0, c.length);
 
             Dictionary<String, Object> p = new Hashtable<>();
-            if (properties != null)
-            {
+            if (properties != null) {
                 Enumeration<String> enumeration = properties.keys();
-                while (enumeration.hasMoreElements())
-                {
+                while (enumeration.hasMoreElements()) {
                     String key = enumeration.nextElement();
                     p.put(key, properties.get(key));
                 }
@@ -293,54 +238,56 @@ class ServiceRegistry
             p.put(Constants.OBJECTCLASS, c);
             p.put(Constants.SERVICE_ID, serviceId);
 
-            if (p.get(Constants.SERVICE_RANKING) == null)
-            {
+            if (p.get(Constants.SERVICE_RANKING) == null) {
                 p.put(Constants.SERVICE_RANKING, 0);
-            }
-            else
-            {
-                try
-                {
-                    p.put(Constants.SERVICE_RANKING, Integer.valueOf(p.get(Constants.SERVICE_RANKING).toString()));
-                }
-                catch (NumberFormatException e)
-                {
-                    LOGGER.warning("Bad value for service.ranking " + p.get(Constants.SERVICE_RANKING));
+            } else {
+                try {
+                    p.put(
+                            Constants.SERVICE_RANKING,
+                            Integer.valueOf(p.get(Constants.SERVICE_RANKING).toString()));
+                } catch (NumberFormatException e) {
+                    LOGGER.warning(
+                            "Bad value for service.ranking " + p.get(Constants.SERVICE_RANKING));
                     p.put(Constants.SERVICE_RANKING, 0);
                 }
             }
 
             serviceRegistration = new ServiceRegistrationImpl(p, this);
 
-            serviceEntries.put(serviceId, new ServiceEntry(serviceRegistration, bundleController, service));
+            serviceEntries.put(
+                    serviceId, new ServiceEntry(serviceRegistration, bundleController, service));
         }
 
-        framework.getBundleManager().fireServiceEvent(new ServiceEvent(ServiceEvent.REGISTERED, serviceRegistration.getReference()));
+        framework
+                .getBundleManager()
+                .fireServiceEvent(
+                        new ServiceEvent(
+                                ServiceEvent.REGISTERED, serviceRegistration.getReference()));
 
         return serviceRegistration;
     }
 
-    public ServiceReference[] getServiceReferences(BundleController bundleController, String clazz, String filterString) throws InvalidSyntaxException
-    {
-        synchronized (lock)
-        {
-            DefaultFilter filter = (filterString == null ? null : new DefaultFilter(framework.getParser().parse(filterString)));
+    public ServiceReference[] getServiceReferences(
+            BundleController bundleController, String clazz, String filterString)
+            throws InvalidSyntaxException {
+        synchronized (lock) {
+            DefaultFilter filter =
+                    (filterString == null
+                            ? null
+                            : new DefaultFilter(framework.getParser().parse(filterString)));
             List<ServiceReference> result = new ArrayList<>();
 
-            for (ServiceEntry entry : serviceEntries.values())
-            {
+            for (ServiceEntry entry : serviceEntries.values()) {
                 ServiceRegistrationImpl registration = entry.getRegistration();
-                ServiceRegistrationImpl.ServiceReferenceImpl reference = (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
+                ServiceRegistrationImpl.ServiceReferenceImpl reference =
+                        (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
                 Dictionary<String, Object> p = reference.getProperties();
 
                 boolean found = true;
-                if (clazz != null)
-                {
+                if (clazz != null) {
                     found = false;
-                    for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS))
-                    {
-                        if (objectClass.equals(clazz))
-                        {
+                    for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
+                        if (objectClass.equals(clazz)) {
                             found = true;
                             break;
                         }
@@ -349,14 +296,10 @@ class ServiceRegistry
                 if (!found) continue;
 
                 boolean secure = true;
-                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS))
-                {
-                    try
-                    {
+                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
+                    try {
                         SecurityUtils.checkServicePermission(objectClass, ServicePermission.GET);
-                    }
-                    catch (SecurityException e)
-                    {
+                    } catch (SecurityException e) {
                         secure = false;
                         break;
                     }
@@ -364,10 +307,8 @@ class ServiceRegistry
                 if (!secure) continue;
 
                 boolean assignable = true;
-                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS))
-                {
-                    if (!reference.isAssignableTo(bundleController, objectClass))
-                    {
+                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
+                    if (!reference.isAssignableTo(bundleController, objectClass)) {
                         assignable = false;
                         break;
                     }
@@ -383,27 +324,23 @@ class ServiceRegistry
         }
     }
 
-    public ServiceReference[] getAllServiceReferences(String clazz, String filter) throws InvalidSyntaxException
-    {
-        synchronized (lock)
-        {
+    public ServiceReference[] getAllServiceReferences(String clazz, String filter)
+            throws InvalidSyntaxException {
+        synchronized (lock) {
             Expr expr = (filter == null ? null : framework.getParser().parse(filter));
             List<ServiceReference> result = new ArrayList<>();
 
-            for (ServiceEntry entry : serviceEntries.values())
-            {
+            for (ServiceEntry entry : serviceEntries.values()) {
                 ServiceRegistrationImpl registration = entry.getRegistration();
-                ServiceRegistrationImpl.ServiceReferenceImpl reference = (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
+                ServiceRegistrationImpl.ServiceReferenceImpl reference =
+                        (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
                 Dictionary<String, Object> p = reference.getProperties();
 
                 boolean found = true;
-                if (clazz != null)
-                {
+                if (clazz != null) {
                     found = false;
-                    for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS))
-                    {
-                        if (objectClass.equals(clazz))
-                        {
+                    for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
+                        if (objectClass.equals(clazz)) {
                             found = true;
                             break;
                         }
@@ -412,14 +349,10 @@ class ServiceRegistry
                 if (!found) continue;
 
                 boolean secure = true;
-                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS))
-                {
-                    try
-                    {
+                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
+                    try {
                         SecurityUtils.checkServicePermission(objectClass, ServicePermission.GET);
-                    }
-                    catch (SecurityException e)
-                    {
+                    } catch (SecurityException e) {
                         secure = false;
                         break;
                     }
@@ -435,65 +368,56 @@ class ServiceRegistry
         }
     }
 
-    private static ServiceReference[] sortedReferences(List<ServiceReference> references)
-    {
+    private static ServiceReference[] sortedReferences(List<ServiceReference> references) {
         if (references.isEmpty()) return null;
 
         if (references.size() == 1) return references.toArray(new ServiceReference[1]);
 
-        SortedSet<ServiceReference> sorted = new TreeSet<>((o1, o2) ->
-        {
-            Integer ranking1 = (Integer) o1.getProperty(Constants.SERVICE_RANKING);
-            Integer ranking2 = (Integer) o2.getProperty(Constants.SERVICE_RANKING);
+        SortedSet<ServiceReference> sorted =
+                new TreeSet<>(
+                        (o1, o2) -> {
+                            Integer ranking1 = (Integer) o1.getProperty(Constants.SERVICE_RANKING);
+                            Integer ranking2 = (Integer) o2.getProperty(Constants.SERVICE_RANKING);
 
-            int result = -ranking1.compareTo(ranking2);
+                            int result = -ranking1.compareTo(ranking2);
 
-            if (result != 0) return result;
+                            if (result != 0) return result;
 
-            Long id1 = (Long) o1.getProperty(Constants.SERVICE_ID);
-            Long id2 = (Long) o2.getProperty(Constants.SERVICE_ID);
+                            Long id1 = (Long) o1.getProperty(Constants.SERVICE_ID);
+                            Long id2 = (Long) o2.getProperty(Constants.SERVICE_ID);
 
-            return id1.compareTo(id2);
-        });
+                            return id1.compareTo(id2);
+                        });
         sorted.addAll(references);
 
         return sorted.toArray(new ServiceReference[sorted.size()]);
     }
 
-    public ServiceReference getServiceReference(BundleController bundleController, String clazz)
-    {
-        synchronized (lock)
-        {
-            try
-            {
+    public ServiceReference getServiceReference(BundleController bundleController, String clazz) {
+        synchronized (lock) {
+            try {
                 ServiceReference[] references = getServiceReferences(bundleController, clazz, null);
 
                 if (references == null) return null;
 
                 return references[0];
-            }
-            catch (InvalidSyntaxException neverHappens)
-            {
+            } catch (InvalidSyntaxException neverHappens) {
                 return null;
             }
         }
     }
 
-    public Object getService(BundleController bundleController, ServiceReference sr)
-    {
+    public Object getService(BundleController bundleController, ServiceReference sr) {
         if (!(sr instanceof ServiceRegistrationImpl.ServiceReferenceImpl)) return null;
 
-        ServiceRegistrationImpl.ServiceReferenceImpl serviceReference = (ServiceRegistrationImpl.ServiceReferenceImpl) sr;
+        ServiceRegistrationImpl.ServiceReferenceImpl serviceReference =
+                (ServiceRegistrationImpl.ServiceReferenceImpl) sr;
         SecurityException se = null;
-        for (String objectClass : (String[]) serviceReference.getProperty(Constants.OBJECTCLASS))
-        {
-            try
-            {
+        for (String objectClass : (String[]) serviceReference.getProperty(Constants.OBJECTCLASS)) {
+            try {
                 SecurityUtils.checkServicePermission(objectClass, ServicePermission.GET);
                 break;
-            }
-            catch (SecurityException e)
-            {
+            } catch (SecurityException e) {
                 se = e;
             }
         }
@@ -501,39 +425,38 @@ class ServiceRegistry
 
         ServiceEntry entry;
         BundleServiceReference reference;
-        synchronized (lock)
-        {
+        synchronized (lock) {
             //noinspection SuspiciousMethodCalls
             entry = serviceEntries.get(serviceReference.getServiceId());
 
             if (entry == null) return null;
 
             reference = entry.getUsingBundles().get(bundleController);
-            if (reference == null) entry.getUsingBundles().put(bundleController, reference = new BundleServiceReference());
+            if (reference == null)
+                entry.getUsingBundles()
+                        .put(bundleController, reference = new BundleServiceReference());
 
             reference.increment();
         }
 
         //noinspection SynchronizationOnLocalVariableOrMethodParameter
-        synchronized (reference)
-        {
+        synchronized (reference) {
             Object service = entry.getService();
-            if (service instanceof ServiceFactory)
-            {
+            if (service instanceof ServiceFactory) {
                 if (reference.getCount() > 1) return reference.getService();
 
-                try
-                {
+                try {
                     ServiceFactory factory = (ServiceFactory) service;
                     service = factory.getService(bundleController, entry.getRegistration());
 
                     checkClasses(service, (String[]) sr.getProperty(Constants.OBJECTCLASS));
 
                     reference.setService(service);
-                }
-                catch (Throwable t)
-                {
-                    framework.getBundleManager().fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundleController, t));
+                } catch (Throwable t) {
+                    framework
+                            .getBundleManager()
+                            .fireFrameworkEvent(
+                                    new FrameworkEvent(FrameworkEvent.ERROR, bundleController, t));
                     service = null;
                 }
             }
@@ -541,12 +464,12 @@ class ServiceRegistry
         }
     }
 
-    public boolean ungetService(BundleController bundleController, ServiceReference serviceReference)
-    {
-        synchronized (lock)
-        {
-            @SuppressWarnings({ "SuspiciousMethodCalls" })
-            ServiceEntry entry = serviceEntries.get(serviceReference.getProperty(Constants.SERVICE_ID));
+    public boolean ungetService(
+            BundleController bundleController, ServiceReference serviceReference) {
+        synchronized (lock) {
+            @SuppressWarnings({"SuspiciousMethodCalls"})
+            ServiceEntry entry =
+                    serviceEntries.get(serviceReference.getProperty(Constants.SERVICE_ID));
 
             if (entry == null) return false;
 
@@ -556,11 +479,9 @@ class ServiceRegistry
 
             reference.decrement();
 
-            if (reference.getCount() == 0)
-            {
+            if (reference.getCount() == 0) {
                 Object service = reference.getService();
-                if (service != null)
-                {
+                if (service != null) {
                     ServiceFactory factory = (ServiceFactory) entry.getService();
                     factory.ungetService(bundleController, entry.getRegistration(), service);
                 }
@@ -571,19 +492,15 @@ class ServiceRegistry
         }
     }
 
-    public void ungetService(BundleController bundleController)
-    {
-        synchronized (lock)
-        {
-            for (ServiceEntry entry : serviceEntries.values())
-            {
+    public void ungetService(BundleController bundleController) {
+        synchronized (lock) {
+            for (ServiceEntry entry : serviceEntries.values()) {
                 BundleServiceReference reference = entry.getUsingBundles().get(bundleController);
 
                 if (reference == null) continue;
 
                 Object service = reference.getService();
-                if (service != null)
-                {
+                if (service != null) {
                     ServiceFactory factory = (ServiceFactory) entry.getService();
                     factory.ungetService(bundleController, entry.getRegistration(), service);
                 }
@@ -593,11 +510,9 @@ class ServiceRegistry
         }
     }
 
-    public void setProperties(long serviceId, Dictionary<String, Object> old)
-    {
+    public void setProperties(long serviceId, Dictionary<String, Object> old) {
         ServiceEntry entry;
-        synchronized (lock)
-        {
+        synchronized (lock) {
             entry = serviceEntries.get(serviceId);
 
             if (entry == null) return;
@@ -605,104 +520,91 @@ class ServiceRegistry
 
         ServiceRegistrationImpl serviceRegistration = entry.getRegistration();
 
-        framework.getBundleManager().fireModifiedServiceEvent(serviceRegistration.getReference(), old);
+        framework
+                .getBundleManager()
+                .fireModifiedServiceEvent(serviceRegistration.getReference(), old);
     }
 
-    public void unregister(long serviceId)
-    {
+    public void unregister(long serviceId) {
         ServiceEntry oldEntry;
         ServiceEntry entry;
 
-        synchronized (lock)
-        {
+        synchronized (lock) {
             oldEntry = removing.get();
             removing.set(entry = serviceEntries.get(serviceId));
 
-            if (entry == null) throw new IllegalStateException("Service has already be unregistered");
+            if (entry == null)
+                throw new IllegalStateException("Service has already be unregistered");
 
             serviceEntries.remove(serviceId);
         }
 
-        try
-        {
+        try {
             Map<BundleController, BundleServiceReference> bundles = entry.getUsingBundles();
             ServiceRegistrationImpl serviceRegistration = entry.getRegistration();
-            framework.getBundleManager().fireServiceEvent(new ServiceEvent(ServiceEvent.UNREGISTERING, serviceRegistration.getReference()));
+            framework
+                    .getBundleManager()
+                    .fireServiceEvent(
+                            new ServiceEvent(
+                                    ServiceEvent.UNREGISTERING,
+                                    serviceRegistration.getReference()));
 
-            for (BundleController bundle : bundles.keySet())
-            {
+            for (BundleController bundle : bundles.keySet()) {
                 BundleServiceReference bsr = bundles.get(bundle);
                 Object service = bsr.getService();
-                if (service != null)
-                {
+                if (service != null) {
                     ServiceFactory factory = (ServiceFactory) entry.getService();
                     factory.ungetService(bundle, entry.getRegistration(), service);
                 }
             }
-        }
-        finally
-        {
+        } finally {
             removing.set(oldEntry);
         }
     }
 
-
-    public void unregister(BundleController bundleController)
-    {
+    public void unregister(BundleController bundleController) {
         Set<ServiceEntry> entries = new HashSet<>();
 
-        synchronized (lock)
-        {
-            for (ServiceEntry entry : serviceEntries.values())
-            {
-                if (entry.getBundle() == bundleController)
-                {
+        synchronized (lock) {
+            for (ServiceEntry entry : serviceEntries.values()) {
+                if (entry.getBundle() == bundleController) {
                     entries.add(entry);
                 }
             }
 
-            for (ServiceEntry entry : entries)
-            {
-                unregister((Long) entry.getRegistration().getReference().getProperty(Constants.SERVICE_ID));
+            for (ServiceEntry entry : entries) {
+                unregister(
+                        (Long)
+                                entry.getRegistration()
+                                        .getReference()
+                                        .getProperty(Constants.SERVICE_ID));
             }
         }
     }
 
-    public void lock(long serviceId)
-    {
-        synchronized (lock)
-        {
+    public void lock(long serviceId) {
+        synchronized (lock) {
             // TODO: Implement this method.
         }
     }
 
-    public void unlock(long serviceId)
-    {
-        synchronized (lock)
-        {
+    public void unlock(long serviceId) {
+        synchronized (lock) {
             // TODO: Implement this method.
         }
     }
 
-    public static void checkClasses(Object service, String[] clazzes)
-    {
+    public static void checkClasses(Object service, String[] clazzes) {
         Set<Class<?>> classes = ClassUtils.getAllInterfacesAsSet(service);
-        if (!classes.contains(ServiceFactory.class))
-        {
-            for (String clazz : clazzes)
-            {
+        if (!classes.contains(ServiceFactory.class)) {
+            for (String clazz : clazzes) {
                 boolean found = false;
 
-                if (clazz.equals(service.getClass().getName()))
-                {
+                if (clazz.equals(service.getClass().getName())) {
                     found = true;
-                }
-                else
-                {
-                    for (Class<?> cls : classes)
-                    {
-                        if (clazz.equals(cls.getName()))
-                        {
+                } else {
+                    for (Class<?> cls : classes) {
+                        if (clazz.equals(cls.getName())) {
                             found = true;
                             break;
                         }
@@ -714,15 +616,14 @@ class ServiceRegistry
         }
     }
 
-    private static class ServiceEntry
-    {
+    private static class ServiceEntry {
         private final ServiceRegistrationImpl registration;
         private final BundleController bundle;
         private final Object service;
         private final Map<BundleController, BundleServiceReference> usingBundles = new HashMap<>();
 
-        private ServiceEntry(ServiceRegistrationImpl registration, BundleController bundle, Object service)
-        {
+        private ServiceEntry(
+                ServiceRegistrationImpl registration, BundleController bundle, Object service) {
             assert registration != null;
             assert bundle != null;
             assert service != null;
@@ -732,60 +633,50 @@ class ServiceRegistry
             this.service = service;
         }
 
-        public ServiceRegistrationImpl getRegistration()
-        {
+        public ServiceRegistrationImpl getRegistration() {
             return registration;
         }
 
-        public BundleController getBundle()
-        {
+        public BundleController getBundle() {
             return bundle;
         }
 
-        public Object getService()
-        {
+        public Object getService() {
             return service;
         }
 
-        public Map<BundleController, BundleServiceReference> getUsingBundles()
-        {
+        public Map<BundleController, BundleServiceReference> getUsingBundles() {
             return usingBundles;
         }
 
         @Override
-        public String toString()
-        {
-            return Arrays.toString((String[]) registration.getReference().getProperty(Constants.OBJECTCLASS));
+        public String toString() {
+            return Arrays.toString(
+                    (String[]) registration.getReference().getProperty(Constants.OBJECTCLASS));
         }
     }
 
-    private static class BundleServiceReference
-    {
+    private static class BundleServiceReference {
         private int count;
         private Object service;
 
-        public void increment()
-        {
+        public void increment() {
             count++;
         }
 
-        public void decrement()
-        {
+        public void decrement() {
             count--;
         }
 
-        public int getCount()
-        {
+        public int getCount() {
             return count;
         }
 
-        public Object getService()
-        {
+        public Object getService() {
             return service;
         }
 
-        public void setService(Object service)
-        {
+        public void setService(Object service) {
             this.service = service;
         }
     }

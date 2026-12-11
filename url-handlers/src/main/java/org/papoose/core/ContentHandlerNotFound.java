@@ -8,22 +8,16 @@ import java.io.InputStream;
 import java.net.ContentHandler;
 import java.net.URLConnection;
 
+/** */
+class ContentHandlerNotFound extends ContentHandler {
+    private static final InputStream EMPTY_STREAM =
+            new InputStream() {
+                public int read() throws IOException {
+                    return -1;
+                }
+            };
 
-/**
- *
- */
-class ContentHandlerNotFound extends ContentHandler
-{
-    private static final InputStream EMPTY_STREAM = new InputStream()
-    {
-        public int read() throws IOException
-        {
-            return -1;
-        }
-    };
-
-    public Object getContent(URLConnection urlc) throws IOException
-    {
+    public Object getContent(URLConnection urlc) throws IOException {
         return EMPTY_STREAM;
     }
 }

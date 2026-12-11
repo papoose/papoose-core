@@ -3,6 +3,15 @@
 
 package org.papoose.store.memory;
 
+import org.junit.After;
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.Test;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.papoose.core.Papoose;
+import org.papoose.core.spi.Store;
+
 import java.io.File;
 import java.time.Clock;
 import java.time.Instant;
@@ -12,29 +21,20 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleContext;
-
-import org.papoose.core.Papoose;
-import org.papoose.core.spi.Store;
-
-/**
- *
- */
-public class MemoryStoreTest
-{
+/** */
+public class MemoryStoreTest {
     private Locale savedLocale;
 
     @Test
-    public void test() throws Exception
-    {
+    public void test() throws Exception {
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         Store memoryStore = new MemoryStore(clock);
-        Papoose papoose = new Papoose("org.acme.osgi.0", memoryStore, new ScheduledThreadPoolExecutor(10), new Properties());
+        Papoose papoose =
+                new Papoose(
+                        "org.acme.osgi.0",
+                        memoryStore,
+                        new ScheduledThreadPoolExecutor(10),
+                        new Properties());
 
         papoose.start();
 
@@ -52,7 +52,8 @@ public class MemoryStoreTest
         Assert.assertEquals(clock.millis(), bundle.getLastModified());
 
         Dictionary<?, ?> headers = bundle.getHeaders("en");
-        Assert.assertEquals("org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
+        Assert.assertEquals(
+                "org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
 
         headers = bundle.getHeaders("en");
         Assert.assertEquals("bundle_en", headers.get("L10N-Bundle"));
@@ -88,16 +89,14 @@ public class MemoryStoreTest
     }
 
     @Before
-    @SuppressWarnings({ "EmptyCatchBlock" })
-    public void setUp() throws Exception
-    {
+    @SuppressWarnings({"EmptyCatchBlock"})
+    public void setUp() throws Exception {
         savedLocale = Locale.getDefault();
         Locale.setDefault(new Locale("en", "US"));
     }
 
     @After
-    public void tearDown() throws Exception
-    {
+    public void tearDown() throws Exception {
         Locale.setDefault(savedLocale);
         savedLocale = null;
     }

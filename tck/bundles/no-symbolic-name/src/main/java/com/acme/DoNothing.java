@@ -3,8 +3,5 @@
 
 package com.acme;
 
-/**
- */
-public class DoNothing
-{
-}
+/** */
+public class DoNothing {}

@@ -3,46 +3,35 @@
 
 package org.papoose.core.filter;
 
+/** */
+class Equal extends CompareExpr {
+    private static final Object FALSE =
+            new Object() {
+                public boolean equals(Object obj) {
+                    return false;
+                }
 
-/**
- *
- */
-class Equal extends CompareExpr
-{
-    private final static Object FALSE = new Object()
-    {
-        public boolean equals(Object obj)
-        {
-            return false;
-        }
-
-        public int hashCode()
-        {
-            return System.identityHashCode(this);
-        }
-    };
+                public int hashCode() {
+                    return System.identityHashCode(this);
+                }
+            };
 
     private transient volatile String string;
 
-    public Equal(String attribute, String value)
-    {
+    public Equal(String attribute, String value) {
         super(attribute, value);
     }
 
-    protected boolean testPair(Object object, Object value)
-    {
+    protected boolean testPair(Object object, Object value) {
         return value.equals(object);
     }
 
-    protected Object getFalseObject()
-    {
+    protected Object getFalseObject() {
         return FALSE;
     }
 
-    public String toString()
-    {
-        if (string == null)
-        {
+    public String toString() {
+        if (string == null) {
             StringBuilder builder = new StringBuilder();
 
             builder.append('(');

@@ -3,11 +3,7 @@
 
 package com.acme;
 
-/**
- */
-public class AService implements Service
-{
-    public void hello(String message)
-    {
-    }
+/** */
+public class AService implements Service {
+    public void hello(String message) {}
 }

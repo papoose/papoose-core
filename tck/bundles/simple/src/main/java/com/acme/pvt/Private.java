@@ -3,9 +3,5 @@
 
 package com.acme.pvt;
 
-/**
- *
- */
-public class Private
-{
-}
+/** */
+public class Private {}

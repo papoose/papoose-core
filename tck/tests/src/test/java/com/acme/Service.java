@@ -3,9 +3,7 @@
 
 package com.acme;
 
-/**
- */
-public interface Service
-{
+/** */
+public interface Service {
     void hello(String message);
 }

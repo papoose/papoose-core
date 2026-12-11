@@ -6,17 +6,14 @@ package org.papoose.core.resolver;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.util.ToStringCreator;
 
-/**
- *
- */
-class CandidateWiring
-{
+/** */
+class CandidateWiring {
     private final String packageName;
     private final ExportDescription exportDescription;
     private final Candidate candidate;
 
-    public CandidateWiring(String packageName, ExportDescription exportDescription, Candidate candidate)
-    {
+    public CandidateWiring(
+            String packageName, ExportDescription exportDescription, Candidate candidate) {
         assert packageName != null;
         assert exportDescription != null;
         assert candidate != null;
@@ -26,8 +23,7 @@ class CandidateWiring
         this.candidate = candidate;
     }
 
-    public CandidateWiring(CandidateWiring that, Candidate candidate)
-    {
+    public CandidateWiring(CandidateWiring that, Candidate candidate) {
         assert candidate != null;
 
         this.packageName = that.packageName;
@@ -35,24 +31,20 @@ class CandidateWiring
         this.candidate = candidate;
     }
 
-    public String getPackageName()
-    {
+    public String getPackageName() {
         return packageName;
     }
 
-    public ExportDescription getExportDescription()
-    {
+    public ExportDescription getExportDescription() {
         return exportDescription;
     }
 
-    public Candidate getCandidate()
-    {
+    public Candidate getCandidate() {
         return candidate;
     }
 
     @Override
-    public boolean equals(Object o)
-    {
+    public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
 
@@ -62,14 +54,12 @@ class CandidateWiring
     }
 
     @Override
-    public int hashCode()
-    {
+    public int hashCode() {
         return packageName.hashCode();
     }
 
     @Override
-    public String toString()
-    {
+    public String toString() {
         ToStringCreator creator = new ToStringCreator(this);
 
         creator.append("packageName", packageName);

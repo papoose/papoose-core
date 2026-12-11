@@ -3,6 +3,14 @@
 
 package org.papoose.core.util;
 
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleException;
+import org.papoose.core.FatalError;
+import org.papoose.core.Papoose;
+import org.papoose.core.descriptions.Extension;
+import org.papoose.core.descriptions.Resolution;
+import org.papoose.core.descriptions.Visibility;
+
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
@@ -24,36 +32,23 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleException;
-
-import org.papoose.core.FatalError;
-import org.papoose.core.Papoose;
-import org.papoose.core.descriptions.Extension;
-import org.papoose.core.descriptions.Resolution;
-import org.papoose.core.descriptions.Visibility;
-
-
 /**
- * Static methods that the framework uses to parse manifest headers, call methods by reflection, and work with streams,
- * names, and combinations.
+ * Static methods that the framework uses to parse manifest headers, call methods by reflection, and
+ * work with streams, names, and combinations.
  */
-public final class Util
-{
-    private final static String CLASS_NAME = Util.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
+public final class Util {
+    private static final String CLASS_NAME = Util.class.getName();
+    private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
 
     /**
-     * Returns the name of a bundle state, for example {@code "ACTIVE"}. For a value that is not a bundle state, this method
-     * returns {@code "UNKNOWN"}.
+     * Returns the name of a bundle state, for example {@code "ACTIVE"}. For a value that is not a
+     * bundle state, this method returns {@code "UNKNOWN"}.
      *
      * @param state the bundle state, as a constant of {@link Bundle}
      * @return the name of the bundle state
      */
-    public static String bundleStateToString(int state)
-    {
-        switch (state)
-        {
+    public static String bundleStateToString(int state) {
+        switch (state) {
             case Bundle.INSTALLED:
                 return "INSTALLED";
             case Bundle.STARTING:
@@ -71,14 +66,14 @@ public final class Util
     }
 
     /**
-     * Copies all bytes from an input stream to an output stream. This method does not close the streams.
+     * Copies all bytes from an input stream to an output stream. This method does not close the
+     * streams.
      *
-     * @param input  the stream to read from
+     * @param input the stream to read from
      * @param output the stream to write to
      * @throws IOException if a read or a write fails
      */
-    public static void copy(InputStream input, OutputStream output) throws IOException
-    {
+    public static void copy(InputStream input, OutputStream output) throws IOException {
         byte[] buffer = new byte[4096];
         int len;
 
@@ -86,19 +81,15 @@ public final class Util
     }
 
     /**
-     * Closes a closeable. If the closeable is {@code null}, this method does nothing.
-     * This method logs an {@link IOException} as a warning and does not throw it.
+     * Closes a closeable. If the closeable is {@code null}, this method does nothing. This method
+     * logs an {@link IOException} as a warning and does not throw it.
      *
      * @param closeable the closeable to close, or {@code null}
      */
-    public static void close(Closeable closeable)
-    {
-        try
-        {
+    public static void close(Closeable closeable) {
+        try {
             if (closeable != null) closeable.close();
-        }
-        catch (IOException ioe)
-        {
+        } catch (IOException ioe) {
             LOGGER.log(Level.WARNING, "Problems closing closeable", ioe);
         }
     }
@@ -106,26 +97,29 @@ public final class Util
     /**
      * Calls the setter of a property on an object.
      *
-     * <p>The name of the setter is {@code set} followed by the property name with an uppercase first letter.
-     * This method removes each hyphen in the property name and changes the next letter to uppercase.
-     * The class of the object must declare the setter. The parameter type of the setter must be the class of the
-     * value, or a superclass or an interface of that class.
+     * <p>The name of the setter is {@code set} followed by the property name with an uppercase
+     * first letter. This method removes each hyphen in the property name and changes the next
+     * letter to uppercase. The class of the object must declare the setter. The parameter type of
+     * the setter must be the class of the value, or a superclass or an interface of that class.
      *
-     * @param pojo     the object that declares the setter
+     * @param pojo the object that declares the setter
      * @param property the name of the property
-     * @param value    the value to set
-     * @return {@code true} if this method called the setter, or {@code false} if it found no setter or the call failed
+     * @param value the value to set
+     * @return {@code true} if this method called the setter, or {@code false} if it found no setter
+     *     or the call failed
      */
-    public static boolean callSetter(Object pojo, String property, Object value)
-    {
-        try
-        {
+    public static boolean callSetter(Object pojo, String property, Object value) {
+        try {
             String methodName = constructMethodName(property);
             Method method = getDeclaredMethod(methodName, pojo.getClass(), value.getClass());
 
-            if (method == null)
-            {
-                LOGGER.warning(methodName + "(" + value.getClass() + ") not found on class " + pojo.getClass());
+            if (method == null) {
+                LOGGER.warning(
+                        methodName
+                                + "("
+                                + value.getClass()
+                                + ") not found on class "
+                                + pojo.getClass());
                 return false;
             }
 
@@ -133,47 +127,37 @@ public final class Util
             method.invoke(pojo, value);
 
             return true;
-        }
-        catch (IllegalAccessException iae)
-        {
+        } catch (IllegalAccessException iae) {
             LOGGER.log(Level.WARNING, "Problems calling setter", iae);
-        }
-        catch (InvocationTargetException ite)
-        {
+        } catch (InvocationTargetException ite) {
             LOGGER.log(Level.WARNING, "Problems calling setter", ite);
-        }
-        catch (SecurityException se)
-        {
+        } catch (SecurityException se) {
             LOGGER.log(Level.WARNING, "Problems calling setter", se);
         }
 
         return false;
     }
 
-    private static Method getDeclaredMethod(String name, Class<?> pojoClass, Class<?> propertyClass)
-    {
-        if (propertyClass == null)
-        {
+    private static Method getDeclaredMethod(
+            String name, Class<?> pojoClass, Class<?> propertyClass) {
+        if (propertyClass == null) {
             return null;
         }
 
-        try
-        {
+        try {
             Method method = pojoClass.getDeclaredMethod(name, propertyClass);
 
             return method;
-        }
-        catch (NoSuchMethodException e)
-        {
-            if (LOGGER.isLoggable(Level.FINE)) LOGGER.fine(pojoClass + " does not have method " + name + "(" + propertyClass + ")");
+        } catch (NoSuchMethodException e) {
+            if (LOGGER.isLoggable(Level.FINE))
+                LOGGER.fine(
+                        pojoClass + " does not have method " + name + "(" + propertyClass + ")");
 
             Method method;
-            for (Class<?> iface : propertyClass.getInterfaces())
-            {
+            for (Class<?> iface : propertyClass.getInterfaces()) {
                 if (LOGGER.isLoggable(Level.FINE)) LOGGER.fine("Searching interface " + iface);
 
-                if ((method = getDeclaredMethod(name, pojoClass, iface)) != null)
-                {
+                if ((method = getDeclaredMethod(name, pojoClass, iface)) != null) {
                     return method;
                 }
             }
@@ -184,33 +168,25 @@ public final class Util
         }
     }
 
-    private static String constructMethodName(String property)
-    {
-        if (property.contains("-"))
-        {
+    private static String constructMethodName(String property) {
+        if (property.contains("-")) {
             StringBuilder builder = new StringBuilder("set");
             int pointer = 0;
 
             builder.append(property.substring(0, 1).toUpperCase());
 
-            while (++pointer < property.length())
-            {
+            while (++pointer < property.length()) {
                 char c = property.charAt(pointer);
 
-                if (c == '-')
-                {
+                if (c == '-') {
                     builder.append(property.substring(++pointer, pointer + 1).toUpperCase());
-                }
-                else
-                {
+                } else {
                     builder.append(c);
                 }
             }
 
             return builder.toString();
-        }
-        else
-        {
+        } else {
             return "set" + property.substring(0, 1).toUpperCase() + property.substring(1);
         }
     }
@@ -222,10 +198,8 @@ public final class Util
      * @return {@code true} if each part is a Java identifier, otherwise {@code false}
      * @see #isJavaIdentifier(String)
      */
-    public static boolean isValidPackageName(String path)
-    {
-        for (String token : path.split("\\."))
-        {
+    public static boolean isValidPackageName(String path) {
+        for (String token : path.split("\\.")) {
             if (!isJavaIdentifier(token)) return false;
         }
 
@@ -238,35 +212,32 @@ public final class Util
      * @param name the class/resource name
      * @return an array of strings split on wildcard, "*", boundaries
      */
-    public static String[] parseNameAndValidate(String name)
-    {
+    public static String[] parseNameAndValidate(String name) {
         assert name != null;
 
-        if ("*".equals(name)) return new String[]{ "" };
+        if ("*".equals(name)) return new String[] {""};
 
         List<String> values = new ArrayList<>();
         StringBuilder builder = new StringBuilder();
         int pointer = 0;
         char c;
 
-        for (int i = 0; i < name.length(); i++)
-        {
+        for (int i = 0; i < name.length(); i++) {
             c = name.charAt(pointer);
 
-            switch (c)
-            {
+            switch (c) {
                 case '*':
-                {
-                    pointer++;
-                    values.add(builder.toString());
-                    builder = new StringBuilder();
-                    break;
-                }
+                    {
+                        pointer++;
+                        values.add(builder.toString());
+                        builder = new StringBuilder();
+                        break;
+                    }
                 default:
-                {
-                    pointer++;
-                    builder.append(c);
-                }
+                    {
+                        pointer++;
+                        builder.append(c);
+                    }
             }
         }
 
@@ -276,23 +247,19 @@ public final class Util
     }
 
     /**
-     * Joins the parts of a name into one string. This method replaces each empty part with {@code "*"}.
+     * Joins the parts of a name into one string. This method replaces each empty part with {@code
+     * "*"}.
      *
      * @param parts the parts of the name
      * @return the joined name
      */
-    public static String encodeName(String[] parts)
-    {
+    public static String encodeName(String[] parts) {
         StringBuilder builder = new StringBuilder();
 
-        for (String part : parts)
-        {
-            if (part.length() == 0)
-            {
+        for (String part : parts) {
+            if (part.length() == 0) {
                 builder.append("*");
-            }
-            else
-            {
+            } else {
                 builder.append(part);
             }
         }
@@ -300,35 +267,33 @@ public final class Util
     }
 
     /**
-     * Returns whether a token is a Java identifier.
-     * A Java identifier is not empty, starts with a Java identifier start character, and contains only Java identifier
-     * part characters after that.
+     * Returns whether a token is a Java identifier. A Java identifier is not empty, starts with a
+     * Java identifier start character, and contains only Java identifier part characters after
+     * that.
      *
      * @param token the token to test
      * @return {@code true} if the token is a Java identifier, otherwise {@code false}
      */
-    public static boolean isJavaIdentifier(String token)
-    {
+    public static boolean isJavaIdentifier(String token) {
         assert token != null;
 
         if (token.length() == 0) return false;
 
         if (!Character.isJavaIdentifierStart(token.charAt(0))) return false;
-        for (int j = 1; j < token.length(); j++) if (!Character.isJavaIdentifierPart(token.charAt(j))) return false;
+        for (int j = 1; j < token.length(); j++)
+            if (!Character.isJavaIdentifierPart(token.charAt(j))) return false;
 
         return true;
     }
 
     /**
-     * Split a string on <i>pattern</i>, making sure that we do not split
-     * on quoted sections.
+     * Split a string on <i>pattern</i>, making sure that we do not split on quoted sections.
      *
-     * @param string  the string to be split
+     * @param string the string to be split
      * @param pattern the characters to split on
      * @return an array if split sections
      */
-    public static String[] split(String string, String pattern)
-    {
+    public static String[] split(String string, String pattern) {
         assert string != null;
         assert pattern != null;
 
@@ -336,21 +301,15 @@ public final class Util
         StringBuilder builder = new StringBuilder();
         boolean inQuotes = false;
 
-        for (int i = 0; i < string.length(); i++)
-        {
-            if (!inQuotes && match(pattern, string, i))
-            {
+        for (int i = 0; i < string.length(); i++) {
+            if (!inQuotes && match(pattern, string, i)) {
                 list.add(builder.toString());
                 builder = new StringBuilder();
                 i += pattern.length() - 1;
-            }
-            else if (string.charAt(i) == '"')
-            {
+            } else if (string.charAt(i) == '"') {
                 inQuotes = !inQuotes;
                 builder.append(string.charAt(i));
-            }
-            else
-            {
+            } else {
                 builder.append(string.charAt(i));
             }
         }
@@ -364,18 +323,16 @@ public final class Util
      * Returns whether a string contains a pattern at a given index.
      *
      * @param pattern the characters to find
-     * @param string  the string to search
-     * @param start   the index in the string where the pattern must start
+     * @param string the string to search
+     * @param start the index in the string where the pattern must start
      * @return {@code true} if the pattern starts at the index, otherwise {@code false}
      */
-    public static boolean match(String pattern, String string, int start)
-    {
+    public static boolean match(String pattern, String string, int start) {
         assert pattern != null;
         assert string != null;
 
         int j = 0;
-        for (int i = start; i < string.length() && j < pattern.length(); i++, j++)
-        {
+        for (int i = start; i < string.length() && j < pattern.length(); i++, j++) {
             if (pattern.charAt(j) != string.charAt(i)) return false;
         }
         return j == pattern.length();
@@ -387,8 +344,7 @@ public final class Util
      * @param string the symbolic name
      * @return the given string
      */
-    public static String checkSymbolName(String string)
-    {
+    public static String checkSymbolName(String string) {
         assert string != null;
 
         new State(string).eatSymbolName();
@@ -398,47 +354,54 @@ public final class Util
     /**
      * Parses a header clause. This method discards the paths of the clause.
      *
-     * @param string            the header clause
-     * @param pojo              the object that receives the directives through its setters
-     * @param parameters        the map that receives the attributes
+     * @param string the header clause
+     * @param pojo the object that receives the directives through its setters
+     * @param parameters the map that receives the attributes
      * @param preventDuplicates {@code true} to reject an attribute key that occurs more than once
      * @throws BundleException if the header clause is not valid
      * @see #parseParameters(String, Object, Map, boolean, Set)
      */
-    public static void parseParameters(String string, Object pojo, Map<String, Object> parameters, boolean preventDuplicates) throws BundleException
-    {
+    public static void parseParameters(
+            String string, Object pojo, Map<String, Object> parameters, boolean preventDuplicates)
+            throws BundleException {
         parseParameters(string, pojo, parameters, preventDuplicates, new HashSet<>(0));
     }
 
     /**
-     * Parses a header clause into paths, attributes, and directives.
-     * A {@code ;} separates the parts of the clause.
+     * Parses a header clause into paths, attributes, and directives. A {@code ;} separates the
+     * parts of the clause.
+     *
      * <ul>
-     * <li>A path goes into the set of paths. This method changes a path of {@code *} to an empty string, and removes the
-     * {@code *} from a path that ends with {@code .*}.</li>
-     * <li>An attribute has the form {@code key=value} and goes into the map of parameters.</li>
-     * <li>A directive has the form {@code key:=value}. This method gives each directive to the object through
-     * {@link #callSetter(Object, String, Object)}.</li>
+     *   <li>A path goes into the set of paths. This method changes a path of {@code *} to an empty
+     *       string, and removes the {@code *} from a path that ends with {@code .*}.
+     *   <li>An attribute has the form {@code key=value} and goes into the map of parameters.
+     *   <li>A directive has the form {@code key:=value}. This method gives each directive to the
+     *       object through {@link #callSetter(Object, String, Object)}.
      * </ul>
      *
-     * <p>This method changes the values of some directives before it calls the setter.
-     * The {@code visibility}, {@code resolution}, and {@code extension} directives become enum constants.
-     * The {@code uses} directive becomes a set of package names. The {@code mandatory} directive becomes a list of
-     * attribute names. The {@code include} and {@code exclude} directives become lists of names that
-     * {@link #parseNameAndValidate(String)} splits.
+     * <p>This method changes the values of some directives before it calls the setter. The {@code
+     * visibility}, {@code resolution}, and {@code extension} directives become enum constants. The
+     * {@code uses} directive becomes a set of package names. The {@code mandatory} directive
+     * becomes a list of attribute names. The {@code include} and {@code exclude} directives become
+     * lists of names that {@link #parseNameAndValidate(String)} splits.
      *
-     * @param string            the header clause
-     * @param pojo              the object that receives the directives through its setters
-     * @param parameters        the map that receives the attributes
+     * @param string the header clause
+     * @param pojo the object that receives the directives through its setters
+     * @param parameters the map that receives the attributes
      * @param preventDuplicates {@code true} to reject an attribute key that occurs more than once
-     * @param paths             the set that receives the paths
-     * @throws BundleException if a path has a {@code *} in a position that is not valid, if a directive key occurs more
-     *                         than once, if {@code preventDuplicates} is {@code true} and an attribute key occurs more
-     *                         than once, if a {@code uses} directive names a package that is not valid, or if the clause
-     *                         has a syntax error
+     * @param paths the set that receives the paths
+     * @throws BundleException if a path has a {@code *} in a position that is not valid, if a
+     *     directive key occurs more than once, if {@code preventDuplicates} is {@code true} and an
+     *     attribute key occurs more than once, if a {@code uses} directive names a package that is
+     *     not valid, or if the clause has a syntax error
      */
-    public static void parseParameters(String string, Object pojo, Map<String, Object> parameters, boolean preventDuplicates, Set<String> paths) throws BundleException
-    {
+    public static void parseParameters(
+            String string,
+            Object pojo,
+            Map<String, Object> parameters,
+            boolean preventDuplicates,
+            Set<String> paths)
+            throws BundleException {
         assert string != null;
         assert pojo != null;
         assert parameters != null;
@@ -447,145 +410,117 @@ public final class Util
         Set<String> argumentKeys = new HashSet<>();
         State state = new State(string);
 
-        while (true)
-        {
+        while (true) {
             state.eatWhitespace();
 
             String token = state.eatToken();
 
-            if ("*".equals(token))
-            {
+            if ("*".equals(token)) {
                 token = "";
-            }
-            else if (token.endsWith(".*"))
-            {
+            } else if (token.endsWith(".*")) {
                 token = token.substring(0, token.length() - 1);
             }
-            if (token.contains("*")) throw new BundleException("Package name not properly wildcarded");
+            if (token.contains("*"))
+                throw new BundleException("Package name not properly wildcarded");
 
             state.eatWhitespace();
 
-            if (state.isComplete())
-            {
+            if (state.isComplete()) {
                 paths.add(token);
                 return;
             }
 
-            switch (state.peek())
-            {
+            switch (state.peek()) {
                 case '=':
-                {
-                    state.eat(1);
-                    state.eatWhitespace();
-
-                    String argument = state.eatArgument();
-
-                    if (parameterKeys.contains(token))
                     {
-                        if (preventDuplicates)
-                        {
-                            throw new BundleException("Duplicate parameter key: " + token);
-                        }
-                        else
-                        {
-                            parameters.put(token, parameters.get(token) + "," + argument);
-                        }
-                    }
-                    else
-                    {
-                        parameterKeys.add(token);
-                    }
+                        state.eat(1);
+                        state.eatWhitespace();
 
-                    parameters.put(token, argument);
+                        String argument = state.eatArgument();
 
-                    break;
-                }
+                        if (parameterKeys.contains(token)) {
+                            if (preventDuplicates) {
+                                throw new BundleException("Duplicate parameter key: " + token);
+                            } else {
+                                parameters.put(token, parameters.get(token) + "," + argument);
+                            }
+                        } else {
+                            parameterKeys.add(token);
+                        }
+
+                        parameters.put(token, argument);
+
+                        break;
+                    }
                 case ':':
-                {
-                    state.eat(1);
-                    state.eat("=");
-                    state.eatWhitespace();
+                    {
+                        state.eat(1);
+                        state.eat("=");
+                        state.eatWhitespace();
 
-                    if (argumentKeys.contains(token))
-                    {
-                        throw new BundleException("Duplicate argument key: " + token);
-                    }
-                    else
-                    {
-                        argumentKeys.add(token);
-                    }
-
-                    Object argument = state.eatArgument();
-
-                    if ("visibility".equals(token))
-                    {
-                        argument = Visibility.valueOf(((String) argument).toUpperCase());
-                    }
-                    else if ("resolution".equals(token))
-                    {
-                        argument = Resolution.valueOf(((String) argument).toUpperCase());
-                    }
-                    else if ("extension".equals(token))
-                    {
-                        argument = Extension.valueOf(((String) argument).toUpperCase());
-                    }
-                    else if ("uses".equals(token))
-                    {
-                        String[] packageNames = ((String) argument).split(",");
-                        Set<String> set = new HashSet<>(packageNames.length);
-
-                        for (String packageName : packageNames)
-                        {
-                            if (!isValidPackageName(packageName)) throw new BundleException("Malformed package name: " + packageName);
-                            set.add(packageName);
+                        if (argumentKeys.contains(token)) {
+                            throw new BundleException("Duplicate argument key: " + token);
+                        } else {
+                            argumentKeys.add(token);
                         }
 
-                        argument = set;
-                    }
-                    else if ("mandatory".equals(token))
-                    {
-                        String[] attributes = ((String) argument).split(",");
-                        List<String> list = new ArrayList<>(attributes.length);
+                        Object argument = state.eatArgument();
 
-                        list.addAll(Arrays.asList(attributes));
+                        if ("visibility".equals(token)) {
+                            argument = Visibility.valueOf(((String) argument).toUpperCase());
+                        } else if ("resolution".equals(token)) {
+                            argument = Resolution.valueOf(((String) argument).toUpperCase());
+                        } else if ("extension".equals(token)) {
+                            argument = Extension.valueOf(((String) argument).toUpperCase());
+                        } else if ("uses".equals(token)) {
+                            String[] packageNames = ((String) argument).split(",");
+                            Set<String> set = new HashSet<>(packageNames.length);
 
-                        argument = list;
-                    }
-                    else if ("include".equals(token))
-                    {
-                        String[] names = ((String) argument).split(",");
-                        List<String[]> list = new ArrayList<>(names.length);
+                            for (String packageName : packageNames) {
+                                if (!isValidPackageName(packageName))
+                                    throw new BundleException(
+                                            "Malformed package name: " + packageName);
+                                set.add(packageName);
+                            }
 
-                        for (String name : names)
-                        {
-                            list.add(parseNameAndValidate(name));
+                            argument = set;
+                        } else if ("mandatory".equals(token)) {
+                            String[] attributes = ((String) argument).split(",");
+                            List<String> list = new ArrayList<>(attributes.length);
+
+                            list.addAll(Arrays.asList(attributes));
+
+                            argument = list;
+                        } else if ("include".equals(token)) {
+                            String[] names = ((String) argument).split(",");
+                            List<String[]> list = new ArrayList<>(names.length);
+
+                            for (String name : names) {
+                                list.add(parseNameAndValidate(name));
+                            }
+
+                            argument = list;
+                        } else if ("exclude".equals(token)) {
+                            String[] names = ((String) argument).split(",");
+                            List<String[]> list = new ArrayList<>(names.length);
+
+                            for (String name : names) {
+                                list.add(parseNameAndValidate(name));
+                            }
+
+                            argument = list;
                         }
 
-                        argument = list;
+                        callSetter(pojo, token, argument);
+
+                        break;
                     }
-                    else if ("exclude".equals(token))
-                    {
-                        String[] names = ((String) argument).split(",");
-                        List<String[]> list = new ArrayList<>(names.length);
-
-                        for (String name : names)
-                        {
-                            list.add(parseNameAndValidate(name));
-                        }
-
-                        argument = list;
-                    }
-
-                    callSetter(pojo, token, argument);
-
-                    break;
-                }
                 case ';':
-                {
-                    paths.add(token);
+                    {
+                        paths.add(token);
 
-                    break;
-                }
+                        break;
+                    }
                 default:
                     throw new BundleException("misformatted parameter/path");
             }
@@ -599,87 +534,79 @@ public final class Util
     }
 
     /**
-     * Parses lazy activation directives and gives each directive to an object through
-     * {@link #callSetter(Object, String, Object)}.
-     * A directive has the form {@code key:=value}. The {@code include} and {@code exclude} directives become sets of
-     * package names.
+     * Parses lazy activation directives and gives each directive to an object through {@link
+     * #callSetter(Object, String, Object)}. A directive has the form {@code key:=value}. The {@code
+     * include} and {@code exclude} directives become sets of package names.
      *
      * @param string the directives
-     * @param pojo   the object that receives the directives through its setters
-     * @throws BundleException if a directive key occurs more than once, if a package name is not valid, or if the string
-     *                         has a syntax error
+     * @param pojo the object that receives the directives through its setters
+     * @throws BundleException if a directive key occurs more than once, if a package name is not
+     *     valid, or if the string has a syntax error
      */
-    public static void parseLazyActivationDescription(String string, Object pojo) throws BundleException
-    {
+    public static void parseLazyActivationDescription(String string, Object pojo)
+            throws BundleException {
         assert string != null;
         assert pojo != null;
 
         Set<String> argumentKeys = new HashSet<>();
         State state = new State(string);
 
-        while (true)
-        {
+        while (true) {
             state.eatWhitespace();
 
             String token = state.eatToken();
 
             state.eatWhitespace();
 
-            if (state.isComplete())
-            {
+            if (state.isComplete()) {
                 return;
             }
 
-            switch (state.peek())
-            {
+            switch (state.peek()) {
                 case ':':
-                {
-                    state.eat(1);
-                    state.eat("=");
-                    state.eatWhitespace();
-
-                    if (argumentKeys.contains(token))
                     {
-                        throw new BundleException("Duplicate argument key: " + token);
-                    }
-                    else
-                    {
-                        argumentKeys.add(token);
-                    }
+                        state.eat(1);
+                        state.eat("=");
+                        state.eatWhitespace();
 
-                    Object argument = state.eatArgument();
-
-                    if ("include".equals(token))
-                    {
-                        String[] packageNames = ((String) argument).split(",");
-                        Set<String> set = new HashSet<>(packageNames.length);
-
-                        for (String packageName : packageNames)
-                        {
-                            if (!isValidPackageName(packageName)) throw new BundleException("Malformed package name: " + packageName);
-                            set.add(packageName);
+                        if (argumentKeys.contains(token)) {
+                            throw new BundleException("Duplicate argument key: " + token);
+                        } else {
+                            argumentKeys.add(token);
                         }
 
-                        argument = set;
-                    }
-                    else if ("exclude".equals(token))
-                    {
-                        String[] packageNames = ((String) argument).split(",");
-                        Set<String> set = new HashSet<>(packageNames.length);
+                        Object argument = state.eatArgument();
 
-                        for (String packageName : packageNames)
-                        {
-                            if (!isValidPackageName(packageName)) throw new BundleException("Malformed package name: " + packageName);
-                            set.add(packageName);
+                        if ("include".equals(token)) {
+                            String[] packageNames = ((String) argument).split(",");
+                            Set<String> set = new HashSet<>(packageNames.length);
+
+                            for (String packageName : packageNames) {
+                                if (!isValidPackageName(packageName))
+                                    throw new BundleException(
+                                            "Malformed package name: " + packageName);
+                                set.add(packageName);
+                            }
+
+                            argument = set;
+                        } else if ("exclude".equals(token)) {
+                            String[] packageNames = ((String) argument).split(",");
+                            Set<String> set = new HashSet<>(packageNames.length);
+
+                            for (String packageName : packageNames) {
+                                if (!isValidPackageName(packageName))
+                                    throw new BundleException(
+                                            "Malformed package name: " + packageName);
+                                set.add(packageName);
+                            }
+
+                            argument = set;
                         }
 
-                        argument = set;
+                        callSetter(pojo, token, argument);
+
+                        break;
                     }
-
-                    callSetter(pojo, token, argument);
-
-                    break;
-                }
                 default:
                     throw new BundleException("misformatted directives");
             }
@@ -691,35 +618,30 @@ public final class Util
     }
 
     /**
-     * Returns whether a string matches a value.
-     * If the value is a {@code String}, the string must be equal to the value.
-     * If the value is a {@code String[]}, this method calls {@link #match(String[], String)}.
-     * For any other value, this method returns {@code false}.
+     * Returns whether a string matches a value. If the value is a {@code String}, the string must
+     * be equal to the value. If the value is a {@code String[]}, this method calls {@link
+     * #match(String[], String)}. For any other value, this method returns {@code false}.
      *
      * @param value the value to match against
-     * @param test  the string to test
+     * @param test the string to test
      * @return {@code true} if the string matches the value, otherwise {@code false}
      */
-    public static boolean match(Object value, String test)
-    {
-        if (value instanceof String)
-        {
+    public static boolean match(Object value, String test) {
+        if (value instanceof String) {
             return test.equals(value);
-        }
-        else if (value instanceof String[]) return match((String[]) value, test);
+        } else if (value instanceof String[]) return match((String[]) value, test);
         return false;
     }
 
     /**
-     * Returns whether a string matches a wildcard name. The values are the parts of the name between the {@code *}
-     * wildcards, as {@link #parseNameAndValidate(String)} returns them.
+     * Returns whether a string matches a wildcard name. The values are the parts of the name
+     * between the {@code *} wildcards, as {@link #parseNameAndValidate(String)} returns them.
      *
      * @param values the parts of the wildcard name
-     * @param test   the string to test
+     * @param test the string to test
      * @return {@code true} if the string matches the wildcard name, otherwise {@code false}
      */
-    public static boolean match(String[] values, String test)
-    {
+    public static boolean match(String[] values, String test) {
         if (values.length == 1) return values[0].length() == 0 || test.equals(values[0]);
 
         if (!values[0].regionMatches(0, test, 0, values[0].length())) return false;
@@ -727,14 +649,11 @@ public final class Util
         int pointer = values[0].length();
 
         done:
-        for (int i = 1; i < values.length - 1; i++)
-        {
+        for (int i = 1; i < values.length - 1; i++) {
             int length = values[i].length();
             int limit = test.length() - length;
-            while (pointer <= limit)
-            {
-                if (values[i].regionMatches(0, test, pointer++, length))
-                {
+            while (pointer <= limit) {
+                if (values[i].regionMatches(0, test, pointer++, length)) {
                     pointer += values[i].length() - 1;
                     continue done;
                 }
@@ -748,14 +667,14 @@ public final class Util
     /**
      * Calls the public {@code start(Papoose)} method of an object.
      *
-     * @param pojo      the object to start
+     * @param pojo the object to start
      * @param framework the framework instance to give to the method
-     * @throws NoSuchMethodException     if the object has no public {@code start(Papoose)} method
-     * @throws IllegalAccessException    if the method is not accessible
+     * @throws NoSuchMethodException if the object has no public {@code start(Papoose)} method
+     * @throws IllegalAccessException if the method is not accessible
      * @throws InvocationTargetException if the method throws an exception
      */
-    public static void callStart(Object pojo, Papoose framework) throws NoSuchMethodException, IllegalAccessException, InvocationTargetException
-    {
+    public static void callStart(Object pojo, Papoose framework)
+            throws NoSuchMethodException, IllegalAccessException, InvocationTargetException {
         Class<?> pojoClass = pojo.getClass();
         Method startMethod = pojoClass.getMethod("start", Papoose.class);
         startMethod.invoke(pojo, framework);
@@ -765,62 +684,55 @@ public final class Util
      * Calls the public {@code stop()} method of an object.
      *
      * @param pojo the object to stop
-     * @throws NoSuchMethodException     if the object has no public {@code stop()} method
-     * @throws IllegalAccessException    if the method is not accessible
+     * @throws NoSuchMethodException if the object has no public {@code stop()} method
+     * @throws IllegalAccessException if the method is not accessible
      * @throws InvocationTargetException if the method throws an exception
      */
-    public static void callStop(Object pojo) throws NoSuchMethodException, IllegalAccessException, InvocationTargetException
-    {
+    public static void callStop(Object pojo)
+            throws NoSuchMethodException, IllegalAccessException, InvocationTargetException {
         Class<?> pojoClass = pojo.getClass();
         Method stopMethod = pojoClass.getMethod("stop");
         stopMethod.invoke(pojo);
     }
 
-    private static class State
-    {
+    private static class State {
         private final String string;
         private int pointer = 0;
 
-        public State(String string)
-        {
+        public State(String string) {
             assert string != null;
 
             this.string = string;
         }
 
-        public char peek()
-        {
+        public char peek() {
             return string.charAt(pointer);
         }
 
-        public void eat(int amount)
-        {
+        public void eat(int amount) {
             pointer += amount;
         }
 
-        public void eat(String pattern) throws BundleException
-        {
-            if (!string.startsWith(pattern, pointer)) throw new BundleException("Expected '" + pattern + "' in " + string);
+        public void eat(String pattern) throws BundleException {
+            if (!string.startsWith(pattern, pointer))
+                throw new BundleException("Expected '" + pattern + "' in " + string);
             pointer += pattern.length();
         }
 
-        public void eatWhitespace()
-        {
-            while (pointer < string.length() && Character.isWhitespace(string.charAt(pointer))) pointer++;
+        public void eatWhitespace() {
+            while (pointer < string.length() && Character.isWhitespace(string.charAt(pointer)))
+                pointer++;
         }
 
-        public boolean isComplete()
-        {
+        public boolean isComplete() {
             return !(pointer < string.length());
         }
 
-        public String eatToken()
-        {
+        public String eatToken() {
             StringBuilder builder = new StringBuilder();
             char c;
 
-            while (pointer < string.length() && isValidTokenChar(c = string.charAt(pointer)))
-            {
+            while (pointer < string.length() && isValidTokenChar(c = string.charAt(pointer))) {
                 pointer++;
                 builder.append(c);
             }
@@ -828,21 +740,16 @@ public final class Util
             return builder.toString();
         }
 
-        public String eatArgument() throws BundleException
-        {
-            if (peek() == '"')
-            {
+        public String eatArgument() throws BundleException {
+            if (peek() == '"') {
                 eat(1);
 
                 StringBuilder builder = new StringBuilder();
-                try
-                {
+                try {
                     char c;
 
-                    while (isValidArgumentChar(c = string.charAt(pointer)))
-                    {
-                        if (c == '\\')
-                        {
+                    while (isValidArgumentChar(c = string.charAt(pointer))) {
+                        if (c == '\\') {
                             eat(1);
                             c = string.charAt(pointer);
                         }
@@ -852,71 +759,65 @@ public final class Util
                     }
 
                     eat("\"");
-                }
-                catch (StringIndexOutOfBoundsException sioobe)
-                {
+                } catch (StringIndexOutOfBoundsException sioobe) {
                     throw new BundleException("Invalid argument in " + string);
                 }
 
                 return builder.toString();
-            }
-            else
-            {
+            } else {
                 return eatToken();
             }
         }
 
-        public void eatSymbolName()
-        {
+        public void eatSymbolName() {
             eatWhitespace();
 
             eatToken();
 
             if (isComplete()) return;
 
-            while (peek() == '.')
-            {
+            while (peek() == '.') {
                 eat(1);
                 eatToken();
                 if (isComplete()) return;
             }
         }
 
-        private boolean isValidTokenChar(char c)
-        {
-            return Character.isLetterOrDigit(c) || c == '_' || c == '-' || c == '.' || c == ',' || c == '*';
+        private boolean isValidTokenChar(char c) {
+            return Character.isLetterOrDigit(c)
+                    || c == '_'
+                    || c == '-'
+                    || c == '.'
+                    || c == ','
+                    || c == '*';
         }
 
-        private boolean isValidArgumentChar(char c)
-        {
+        private boolean isValidArgumentChar(char c) {
             return c != '"' && c != 0x0D && c != 0x0A && c != 0x00;
         }
 
-        public String toString()
-        {
+        public String toString() {
             return string.substring(Math.min(pointer, string.length() - 1));
         }
     }
 
     /**
-     * Returns a copy of a string. In the copy, this method replaces each {@code /} with {@link File#separatorChar}.
+     * Returns a copy of a string. In the copy, this method replaces each {@code /} with {@link
+     * File#separatorChar}.
      *
      * @param src the string to convert
      * @return the converted string
      */
-    public static String strip(String src)
-    {
+    public static String strip(String src) {
         StringBuilder builder = new StringBuilder();
 
-        for (char c : src.toCharArray())
-        {
-            switch (c)
-            {
+        for (char c : src.toCharArray()) {
+            switch (c) {
                 case '/':
-                {
-                    builder.append(File.separatorChar);
-                    break;
-                }
+                    {
+                        builder.append(File.separatorChar);
+                        break;
+                    }
                 default:
                     builder.append(c);
             }
@@ -926,47 +827,38 @@ public final class Util
     }
 
     /**
-     * Makes sure that the JVM can create URLs with the {@code codesource} protocol.
-     * If the JVM cannot create such a URL, this method adds {@code org.papoose.core.protocols} to the
-     * {@code java.protocol.handler.pkgs} system property.
+     * Makes sure that the JVM can create URLs with the {@code codesource} protocol. If the JVM
+     * cannot create such a URL, this method adds {@code org.papoose.core.protocols} to the {@code
+     * java.protocol.handler.pkgs} system property.
      *
      * @throws FatalError if the JVM still cannot create a {@code codesource} URL
      */
-    public static void ensureUrlHandling()
-    {
-        try
-        {
+    public static void ensureUrlHandling() {
+        try {
             new URL("codesource://1:0@org.papoose.framework.0");
 
             LOGGER.finest("Handler for codesource protocol found");
-        }
-        catch (MalformedURLException e)
-        {
+        } catch (MalformedURLException e) {
             LOGGER.finest("Handler for codesource protocol not found");
 
             String prefixes = System.getProperty("java.protocol.handler.pkgs");
 
-            if (prefixes == null)
-            {
+            if (prefixes == null) {
                 prefixes = "org.papoose.core.protocols";
-            }
-            else
-            {
+            } else {
                 prefixes = prefixes + "|org.papoose.core.protocols";
             }
 
-            if (LOGGER.isLoggable(Level.FINEST)) LOGGER.finest("java.protocol.handler.pkgs: " + prefixes);
+            if (LOGGER.isLoggable(Level.FINEST))
+                LOGGER.finest("java.protocol.handler.pkgs: " + prefixes);
 
             System.setProperty("java.protocol.handler.pkgs", prefixes);
 
-            try
-            {
+            try {
                 new URL("codesource://1:0@org.papoose.framework-0");
 
                 LOGGER.finest("Handler for codesource protocol found");
-            }
-            catch (MalformedURLException mue)
-            {
+            } catch (MalformedURLException mue) {
                 LOGGER.severe("Unable to pick up Papoose protocol handlers");
 
                 throw new FatalError("Unable to pick up Papoose protocol handlers", mue);
@@ -975,69 +867,60 @@ public final class Util
     }
 
     /**
-     * Returns all combinations of the elements of a list.
-     * The iterator first returns the combination of all elements. After that, the iterator returns the combinations of
-     * each smaller size, down to size zero. The combination of size zero is the empty list.
-     * The {@code remove} method of the iterator throws {@link UnsupportedOperationException}.
+     * Returns all combinations of the elements of a list. The iterator first returns the
+     * combination of all elements. After that, the iterator returns the combinations of each
+     * smaller size, down to size zero. The combination of size zero is the empty list. The {@code
+     * remove} method of the iterator throws {@link UnsupportedOperationException}.
      *
      * @param <T> the element type
      * @param set the elements to combine
      * @return the combinations, from the largest size to the empty list
      */
-    public static <T> Iterable<List<T>> combinations(final List<T> set)
-    {
+    public static <T> Iterable<List<T>> combinations(final List<T> set) {
         final List<T> list = new ArrayList<>(set);
-        return new Iterable<List<T>>()
-        {
-            public Iterator<List<T>> iterator()
-            {
-                return new Iterator<List<T>>()
-                {
+        return new Iterable<List<T>>() {
+            public Iterator<List<T>> iterator() {
+                return new Iterator<List<T>>() {
                     int i = set.size();
                     Iterator<List<T>> iterator = combinations(list, i);
 
-                    public boolean hasNext()
-                    {
+                    public boolean hasNext() {
                         return i > 0 || iterator.hasNext();
                     }
 
-                    public List<T> next()
-                    {
-                        try
-                        {
+                    public List<T> next() {
+                        try {
                             return iterator.next();
-                        }
-                        catch (NoSuchElementException e)
-                        {
+                        } catch (NoSuchElementException e) {
                             return (iterator = combinations(list, --i)).next();
                         }
                     }
 
-                    public void remove() { throw new UnsupportedOperationException(); }
+                    public void remove() {
+                        throw new UnsupportedOperationException();
+                    }
                 };
             }
         };
     }
 
     /**
-     * Returns an iterator over all combinations of a given size of the elements of a list.
-     * The elements in each combination keep their order in the list.
-     * The {@code next} method of the iterator throws {@link NoSuchElementException} when no combinations remain.
-     * The {@code remove} method of the iterator throws {@link UnsupportedOperationException}.
+     * Returns an iterator over all combinations of a given size of the elements of a list. The
+     * elements in each combination keep their order in the list. The {@code next} method of the
+     * iterator throws {@link NoSuchElementException} when no combinations remain. The {@code
+     * remove} method of the iterator throws {@link UnsupportedOperationException}.
      *
-     * @param <T>  the element type
+     * @param <T> the element type
      * @param list the elements to combine
-     * @param z    the number of elements in each combination
+     * @param z the number of elements in each combination
      * @return the iterator over the combinations
      */
-    public static <T> Iterator<List<T>> combinations(final List<T> list, final int z)
-    {
-        return new Iterator<List<T>>()
-        {
-            final private int n = list.size();
-            final private int r = z;
-            final private int[] indexes = new int[z];
-            final private BigInteger total;
+    public static <T> Iterator<List<T>> combinations(final List<T> list, final int z) {
+        return new Iterator<List<T>>() {
+            private final int n = list.size();
+            private final int r = z;
+            private final int[] indexes = new int[z];
+            private final BigInteger total;
             private BigInteger numLeft;
 
             {
@@ -1052,23 +935,16 @@ public final class Util
                 numLeft = new BigInteger(total.toString());
             }
 
-            public boolean hasNext()
-            {
+            public boolean hasNext() {
                 return numLeft.compareTo(BigInteger.ZERO) == 1;
             }
 
-            public List<T> next()
-            {
-                if (numLeft.compareTo(BigInteger.ZERO) != 1)
-                {
+            public List<T> next() {
+                if (numLeft.compareTo(BigInteger.ZERO) != 1) {
                     throw new NoSuchElementException();
-                }
-                else if (numLeft.equals(total))
-                {
+                } else if (numLeft.equals(total)) {
                     numLeft = numLeft.subtract(BigInteger.ONE);
-                }
-                else
-                {
+                } else {
                     int i = r - 1;
                     while (indexes[i] == n - r + i) i--;
                     indexes[i] = indexes[i] + 1;
@@ -1084,12 +960,13 @@ public final class Util
                 return result;
             }
 
-            public void remove() { throw new UnsupportedOperationException(); }
+            public void remove() {
+                throw new UnsupportedOperationException();
+            }
         };
     }
 
-    private static BigInteger getFactorial(int n)
-    {
+    private static BigInteger getFactorial(int n) {
         BigInteger fact = BigInteger.ONE;
 
         for (int i = n; i > 1; i--) fact = fact.multiply(BigInteger.valueOf(i));
@@ -1097,7 +974,5 @@ public final class Util
         return fact;
     }
 
-    private Util()
-    {
-    }
+    private Util() {}
 }

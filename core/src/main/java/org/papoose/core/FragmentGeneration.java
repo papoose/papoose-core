@@ -3,22 +3,19 @@
 
 package org.papoose.core;
 
+import org.osgi.framework.BundleException;
+import org.papoose.core.descriptions.NativeCodeDescription;
+import org.papoose.core.spi.ArchiveStore;
+
 import java.net.URL;
 import java.util.Enumeration;
 import java.util.SortedSet;
 
-import org.osgi.framework.BundleException;
-
-import org.papoose.core.descriptions.NativeCodeDescription;
-import org.papoose.core.spi.ArchiveStore;
-
-
 /**
- * A generation of a fragment bundle. A fragment generation holds a reference
- * to its host bundle generation.
+ * A generation of a fragment bundle. A fragment generation holds a reference to its host bundle
+ * generation.
  */
-public class FragmentGeneration extends Generation
-{
+public class FragmentGeneration extends Generation {
     private BundleGeneration host;
 
     /**
@@ -27,13 +24,12 @@ public class FragmentGeneration extends Generation
      * @param bundleController the bundle controller of the bundle
      * @param archiveStore the archive store of this generation
      */
-    public FragmentGeneration(BundleController bundleController, ArchiveStore archiveStore)
-    {
+    public FragmentGeneration(BundleController bundleController, ArchiveStore archiveStore) {
         super(bundleController, archiveStore);
     }
 
-    public void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException
-    {
+    public void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions)
+            throws BundleException {
         // TODO: Implement this method.
     }
 
@@ -42,8 +38,7 @@ public class FragmentGeneration extends Generation
      *
      * @return the host bundle generation, or {@code null} if no host is set
      */
-    public BundleGeneration getHost()
-    {
+    public BundleGeneration getHost() {
         return host;
     }
 
@@ -52,28 +47,23 @@ public class FragmentGeneration extends Generation
      *
      * @param host the host bundle generation
      */
-    public void setHost(BundleGeneration host)
-    {
+    public void setHost(BundleGeneration host) {
         this.host = host;
     }
 
-    public URL getResource(String name)
-    {
-        return null;  // TODO: Implement this method.
+    public URL getResource(String name) {
+        return null; // TODO: Implement this method.
     }
 
-    public Enumeration<URL> getResources(String name)
-    {
-        return null;  // TODO: Implement this method.
+    public Enumeration<URL> getResources(String name) {
+        return null; // TODO: Implement this method.
     }
 
-    public Class<?> loadClass(String name)
-    {
-        return null;  // TODO: Implement this method.
+    public Class<?> loadClass(String name) {
+        return null; // TODO: Implement this method.
     }
 
-    public boolean hasPermission(Object object)
-    {
-        return false;  // TODO: Implement this method.
+    public boolean hasPermission(Object object) {
+        return false; // TODO: Implement this method.
     }
 }

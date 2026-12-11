@@ -3,11 +3,8 @@
 
 package org.papoose.core.filter;
 
-/**
- * A test that decides whether two values are approximately equal.
- */
-public interface ApproxAlgorithm
-{
+/** A test that decides whether two values are approximately equal. */
+public interface ApproxAlgorithm {
     /**
      * Returns whether two objects are approximately equal.
      *

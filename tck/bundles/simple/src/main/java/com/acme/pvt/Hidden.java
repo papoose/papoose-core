@@ -3,9 +3,5 @@
 
 package com.acme.pvt;
 
-/**
- *
- */
-public class Hidden
-{
-}
+/** */
+public class Hidden {}

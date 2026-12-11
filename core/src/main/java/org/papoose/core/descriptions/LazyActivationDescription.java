@@ -6,24 +6,18 @@ package org.papoose.core.descriptions;
 import java.util.Collections;
 import java.util.Set;
 
-
-/**
- * The {@code Bundle-ActivationPolicy} header of a bundle.
- */
-public class LazyActivationDescription
-{
+/** The {@code Bundle-ActivationPolicy} header of a bundle. */
+public class LazyActivationDescription {
     private final boolean lazyActivation;
     private Set<String> include = Collections.emptySet();
     private Set<String> exclude = Collections.emptySet();
 
     /**
-     * Creates a description of an activation policy.
-     * The include and exclude sets start empty.
+     * Creates a description of an activation policy. The include and exclude sets start empty.
      *
      * @param lazyActivation {@code true} for the lazy activation policy
      */
-    public LazyActivationDescription(boolean lazyActivation)
-    {
+    public LazyActivationDescription(boolean lazyActivation) {
         this.lazyActivation = lazyActivation;
     }
 
@@ -32,8 +26,7 @@ public class LazyActivationDescription
      *
      * @return {@code true} if the activation policy is lazy
      */
-    public boolean isLazyActivation()
-    {
+    public boolean isLazyActivation() {
         return lazyActivation;
     }
 
@@ -42,8 +35,7 @@ public class LazyActivationDescription
      *
      * @return the package names of the {@code include} directive
      */
-    public Set<String> getInclude()
-    {
+    public Set<String> getInclude() {
         return include;
     }
 
@@ -52,8 +44,7 @@ public class LazyActivationDescription
      *
      * @param include the package names of the {@code include} directive
      */
-    public void setInclude(Set<String> include)
-    {
+    public void setInclude(Set<String> include) {
         this.include = include;
     }
 
@@ -62,8 +53,7 @@ public class LazyActivationDescription
      *
      * @return the package names of the {@code exclude} directive
      */
-    public Set<String> getExclude()
-    {
+    public Set<String> getExclude() {
         return exclude;
     }
 
@@ -72,14 +62,12 @@ public class LazyActivationDescription
      *
      * @param exclude the package names of the {@code exclude} directive
      */
-    public void setExclude(Set<String> exclude)
-    {
+    public void setExclude(Set<String> exclude) {
         this.exclude = exclude;
     }
 
     @Override
-    public boolean equals(Object o)
-    {
+    public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
 
@@ -91,8 +79,7 @@ public class LazyActivationDescription
     }
 
     @Override
-    public int hashCode()
-    {
+    public int hashCode() {
         int result = (lazyActivation ? 1 : 0);
         result = 31 * result + (include != null ? include.hashCode() : 0);
         result = 31 * result + (exclude != null ? exclude.hashCode() : 0);
@@ -100,8 +87,7 @@ public class LazyActivationDescription
     }
 
     @Override
-    public String toString()
-    {
+    public String toString() {
         return (lazyActivation ? "LAZY" : "EAGER");
     }
 }

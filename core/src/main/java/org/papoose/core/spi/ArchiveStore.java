@@ -3,6 +3,18 @@
 
 package org.papoose.core.spi;
 
+import org.apache.xbean.classloader.ResourceLocation;
+import org.osgi.framework.BundleException;
+import org.osgi.framework.Version;
+import org.papoose.core.L18nResourceBundle;
+import org.papoose.core.descriptions.DynamicDescription;
+import org.papoose.core.descriptions.ExportDescription;
+import org.papoose.core.descriptions.FragmentDescription;
+import org.papoose.core.descriptions.ImportDescription;
+import org.papoose.core.descriptions.LazyActivationDescription;
+import org.papoose.core.descriptions.NativeCodeDescription;
+import org.papoose.core.descriptions.RequireDescription;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -13,30 +25,13 @@ import java.util.Locale;
 import java.util.SortedSet;
 import java.util.jar.Attributes;
 
-import org.apache.xbean.classloader.ResourceLocation;
-import org.osgi.framework.BundleException;
-import org.osgi.framework.Version;
-
-import org.papoose.core.FragmentAttachmentDirective;
-import org.papoose.core.L18nResourceBundle;
-import org.papoose.core.descriptions.DynamicDescription;
-import org.papoose.core.descriptions.ExportDescription;
-import org.papoose.core.descriptions.FragmentDescription;
-import org.papoose.core.descriptions.ImportDescription;
-import org.papoose.core.descriptions.LazyActivationDescription;
-import org.papoose.core.descriptions.NativeCodeDescription;
-import org.papoose.core.descriptions.RequireDescription;
-
-
 /**
- * The stored archive of one generation of a bundle. An archive store supplies
- * the manifest headers, the entries and the class path resources of that
- * generation.
+ * The stored archive of one generation of a bundle. An archive store supplies the manifest headers,
+ * the entries and the class path resources of that generation.
  *
  * <p>A {@link Store} creates and loads archive stores.
  */
-public interface ArchiveStore extends Comparable<ArchiveStore>
-{
+public interface ArchiveStore extends Comparable<ArchiveStore> {
     /**
      * Returns the name of the framework that owns this archive store.
      *
@@ -52,9 +47,8 @@ public interface ArchiveStore extends Comparable<ArchiveStore>
     long getBundleId();
 
     /**
-     * Returns the generation number of this archive. The bundle manager uses
-     * this number as the key of the generation in the generation map of the
-     * bundle.
+     * Returns the generation number of this archive. The bundle manager uses this number as the key
+     * of the generation in the generation map of the bundle.
      *
      * @return the generation number
      */
@@ -70,8 +64,8 @@ public interface ArchiveStore extends Comparable<ArchiveStore>
     /**
      * Returns the value of the {@code Bundle-Activator} manifest header.
      *
-     * @return the activator class name, or {@code null} if the manifest has no
-     *         {@code Bundle-Activator} header
+     * @return the activator class name, or {@code null} if the manifest has no {@code
+     *     Bundle-Activator} header
      */
     String getBundleActivatorClass();
 
@@ -83,8 +77,8 @@ public interface ArchiveStore extends Comparable<ArchiveStore>
     String getBundleSymbolicName();
 
     /**
-     * Returns whether the bundle is a singleton. The {@code singleton}
-     * directive of the {@code Bundle-SymbolicName} header sets this value.
+     * Returns whether the bundle is a singleton. The {@code singleton} directive of the {@code
+     * Bundle-SymbolicName} header sets this value.
      *
      * @return true if the bundle is a singleton, false otherwise
      */
@@ -93,8 +87,8 @@ public interface ArchiveStore extends Comparable<ArchiveStore>
     /**
      * Returns the URL of the {@code Bundle-UpdateLocation} manifest header.
      *
-     * @return the update location, or {@code null} if the manifest has no
-     *         {@code Bundle-UpdateLocation} header
+     * @return the update location, or {@code null} if the manifest has no {@code
+     *     Bundle-UpdateLocation} header
      */
     URL getBundleUpdateLocation();
 
@@ -106,29 +100,27 @@ public interface ArchiveStore extends Comparable<ArchiveStore>
     Version getBundleVersion();
 
     /**
-     * Returns the entries of the {@code Bundle-ClassPath} manifest header, in
-     * header order.
+     * Returns the entries of the {@code Bundle-ClassPath} manifest header, in header order.
      *
-     * @return the class path entries. The list holds only {@code "."} if the
-     *         manifest has no {@code Bundle-ClassPath} header.
+     * @return the class path entries. The list holds only {@code "."} if the manifest has no {@code
+     *     Bundle-ClassPath} header.
      */
     List<String> getBundleClassPath();
 
     /**
-     * Returns the native code descriptions of the {@code Bundle-NativeCode}
-     * manifest header.
+     * Returns the native code descriptions of the {@code Bundle-NativeCode} manifest header.
      *
-     * @return the native code descriptions. The list is empty if the manifest has
-     *         no {@code Bundle-NativeCode} header.
+     * @return the native code descriptions. The list is empty if the manifest has no {@code
+     *     Bundle-NativeCode} header.
      */
     List<NativeCodeDescription> getBundleNativeCodeList();
 
     /**
-     * Returns the execution environments of the
-     * {@code Bundle-RequiredExecutionEnvironment} manifest header.
+     * Returns the execution environments of the {@code Bundle-RequiredExecutionEnvironment}
+     * manifest header.
      *
-     * @return the required execution environments. The list is empty if the
-     *         manifest has no {@code Bundle-RequiredExecutionEnvironment} header.
+     * @return the required execution environments. The list is empty if the manifest has no {@code
+     *     Bundle-RequiredExecutionEnvironment} header.
      */
     List<String> getBundleRequiredExecutionEnvironment();
 
@@ -154,8 +146,7 @@ public interface ArchiveStore extends Comparable<ArchiveStore>
     List<RequireDescription> getRequireDescriptions();
 
     /**
-     * Returns the descriptions of the {@code DynamicImport-Package} manifest
-     * header.
+     * Returns the descriptions of the {@code DynamicImport-Package} manifest header.
      *
      * @return the dynamic import descriptions
      */
@@ -164,71 +155,66 @@ public interface ArchiveStore extends Comparable<ArchiveStore>
     /**
      * Returns the description of the {@code Fragment-Host} manifest header.
      *
-     * @return the fragment description, or {@code null} if the bundle is not a
-     *         fragment
+     * @return the fragment description, or {@code null} if the bundle is not a fragment
      */
     FragmentDescription getFragmentDescription();
 
     /**
-     * Registers a class path element of this archive and returns its resource
-     * location. A second call with the same element returns the same resource
-     * location.
+     * Registers a class path element of this archive and returns its resource location. A second
+     * call with the same element returns the same resource location.
      *
-     * <p>The archive store gives each registered resource location an index, in
-     * order of registration. {@link #getInputStreamForResource} takes this index.
+     * <p>The archive store gives each registered resource location an index, in order of
+     * registration. {@link #getInputStreamForResource} takes this index.
      *
-     * @param classPathElement an entry of the bundle class path. The value
-     *                         {@code "."} means the root of the archive.
-     * @return the resource location, or {@code null} if the archive has no entry
-     *         for the element
+     * @param classPathElement an entry of the bundle class path. The value {@code "."} means the
+     *     root of the archive.
+     * @return the resource location, or {@code null} if the archive has no entry for the element
      * @throws BundleException if the archive store cannot create the resource location
      */
     ResourceLocation registerClassPathElement(String classPathElement) throws BundleException;
 
     /**
-     * Returns the description of the {@code Bundle-ActivationPolicy} manifest
-     * header.
+     * Returns the description of the {@code Bundle-ActivationPolicy} manifest header.
      *
      * @return the lazy activation description
      */
     LazyActivationDescription getLazyActivationDescription();
 
     /**
-     * Returns whether the {@code Bundle-ActivationPolicy} manifest header sets
-     * lazy activation.
+     * Returns whether the {@code Bundle-ActivationPolicy} manifest header sets lazy activation.
      *
      * @return true if the bundle uses lazy activation, false otherwise
      */
     boolean isLazyActivationPolicy();
 
     /**
-     * Returns the path of a native library in this archive. The bundle class
-     * loader asks each of its archive stores in turn. It uses the first result
-     * that is not {@code null}.
+     * Returns the path of a native library in this archive. The bundle class loader asks each of
+     * its archive stores in turn. It uses the first result that is not {@code null}.
      *
      * @param libname the name of the library
-     * @return the path of the library, or {@code null} if this archive store has
-     *         no native library for the name
+     * @return the path of the library, or {@code null} if this archive store has no native library
+     *     for the name
      */
     String loadLibrary(String libname);
 
     /**
      * Returns the URLs of the archive entries that match a file pattern.
      *
-     * @param path             the directory in the archive to search
-     * @param filePattern      the pattern that entry names must match
+     * @param path the directory in the archive to search
+     * @param filePattern the pattern that entry names must match
      * @param includeDirectory true to include directory entries in the result
-     * @param recurse          true to search the subdirectories of {@code path}
+     * @param recurse true to search the subdirectories of {@code path}
      * @return the URLs of the matching entries, or {@code null} if no entry matches
      */
-    Enumeration<URL> findEntries(String path, String filePattern, boolean includeDirectory, boolean recurse);
+    Enumeration<URL> findEntries(
+            String path, String filePattern, boolean includeDirectory, boolean recurse);
 
     /**
      * Returns the localization resource bundle of the archive for a locale.
      *
      * @param locale the locale of the resource bundle
-     * @return the resource bundle, or {@code null} if the archive has no
-     *         localization file for the locale
+     * @return the resource bundle, or {@code null} if the archive has no localization file for the
+     *     locale
      */
     L18nResourceBundle getResourceBundle(Locale locale);
 
@@ -245,20 +231,19 @@ public interface ArchiveStore extends Comparable<ArchiveStore>
      *
      * @param path the path of the entry in the archive
      * @return a stream of the entry content
-     * @throws IOException if the archive has no entry at the path, or if the
-     *                     archive store cannot open the stream
+     * @throws IOException if the archive has no entry at the path, or if the archive store cannot
+     *     open the stream
      */
     InputStream getInputStreamForEntry(String path) throws IOException;
 
     /**
      * Opens a stream to a resource in a registered class path element.
      *
-     * @param location the index of the resource location, from
-     *                 {@link #registerClassPathElement}
-     * @param path     the path of the resource in the resource location
+     * @param location the index of the resource location, from {@link #registerClassPathElement}
+     * @param path the path of the resource in the resource location
      * @return a stream of the resource content
-     * @throws IOException if no resource location has the index, or if the
-     *                     resource location has no resource at the path
+     * @throws IOException if no resource location has the index, or if the resource location has no
+     *     resource at the path
      */
     InputStream getInputStreamForResource(int location, String path) throws IOException;
 
@@ -270,16 +255,15 @@ public interface ArchiveStore extends Comparable<ArchiveStore>
     Certificate[] getCertificates();
 
     /**
-     * Set the native code descriptions that the bundle store is to use
-     * when loading native code libraries.
+     * Set the native code descriptions that the bundle store is to use when loading native code
+     * libraries.
      *
      * @param nativeCodeDescriptions the sorted set of native code descriptions
      * @throws BundleException if any entry in the set does not have a physical library
      */
-    void assignNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException;
+    void assignNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions)
+            throws BundleException;
 
-    /**
-     * Closes this archive store.
-     */
+    /** Closes this archive store. */
     void close();
 }

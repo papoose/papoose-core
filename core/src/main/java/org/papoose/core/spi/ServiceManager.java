@@ -3,9 +3,5 @@
 
 package org.papoose.core.spi;
 
-/**
- *
- */
-public interface ServiceManager
-{
-}
+/** */
+public interface ServiceManager {}

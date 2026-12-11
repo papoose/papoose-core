@@ -3,26 +3,19 @@
 
 package org.papoose.core.descriptions;
 
+import org.osgi.framework.Version;
+import org.papoose.core.util.Util;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.osgi.framework.Version;
-
-import org.papoose.core.util.Util;
-
-
-/**
- *
- *          TODO: Make immutable
- */
-public class ExportDescription
-{
-    /**
-     * The default version of an exported package, which is 0.0.0.
-     */
+/** TODO: Make immutable */
+public class ExportDescription {
+    /** The default version of an exported package, which is 0.0.0. */
     public static final Version DEFAULT_VERSION = new Version(0, 0, 0);
+
     private final Set<String> packageNames;
     private final Map<String, Object> parameters;
     private Set<String> uses = Collections.emptySet();
@@ -32,16 +25,17 @@ public class ExportDescription
     private volatile int referenceCount = 0;
 
     /**
-     * Creates a description of one package export entry.
-     * The description keeps unmodifiable views of the set and the map.
+     * Creates a description of one package export entry. The description keeps unmodifiable views
+     * of the set and the map.
      *
      * @param packageNames the names of the exported packages
      * @param parameters the parameters of the entry
-     * @throws IllegalArgumentException if {@code packageNames} or {@code parameters} is {@code null}
+     * @throws IllegalArgumentException if {@code packageNames} or {@code parameters} is {@code
+     *     null}
      */
-    public ExportDescription(Set<String> packageNames, Map<String, Object> parameters)
-    {
-        if (packageNames == null) throw new IllegalArgumentException("Package names cannot be null");
+    public ExportDescription(Set<String> packageNames, Map<String, Object> parameters) {
+        if (packageNames == null)
+            throw new IllegalArgumentException("Package names cannot be null");
         if (parameters == null) throw new IllegalArgumentException("Parameters cannot be null");
 
         this.packageNames = Collections.unmodifiableSet(packageNames);
@@ -53,8 +47,7 @@ public class ExportDescription
      *
      * @return an unmodifiable set of package names
      */
-    public Set<String> getPackageNames()
-    {
+    public Set<String> getPackageNames() {
         return packageNames;
     }
 
@@ -63,8 +56,7 @@ public class ExportDescription
      *
      * @return an unmodifiable map of parameter names to values
      */
-    public Map<String, Object> getParameters()
-    {
+    public Map<String, Object> getParameters() {
         return parameters;
     }
 
@@ -73,13 +65,11 @@ public class ExportDescription
      *
      * @return the package names of the {@code uses} directive
      */
-    public Set<String> getUses()
-    {
+    public Set<String> getUses() {
         return uses;
     }
 
-    void setUses(Set<String> uses)
-    {
+    void setUses(Set<String> uses) {
         this.uses = uses;
     }
 
@@ -88,25 +78,21 @@ public class ExportDescription
      *
      * @return the attribute names of the {@code mandatory} directive
      */
-    public List<String> getMandatory()
-    {
+    public List<String> getMandatory() {
         return mandatory;
     }
 
-    void setMandatory(List<String> mandatory)
-    {
+    void setMandatory(List<String> mandatory) {
         this.mandatory = mandatory;
     }
 
     /**
-     * Returns the class name patterns of the {@code include} directive.
-     * Each pattern is an array of parts.
-     * An empty part marks the position of a {@code *} wildcard.
+     * Returns the class name patterns of the {@code include} directive. Each pattern is an array of
+     * parts. An empty part marks the position of a {@code *} wildcard.
      *
      * @return the class name patterns of the {@code include} directive
      */
-    public List<String[]> getInclude()
-    {
+    public List<String[]> getInclude() {
         return include;
     }
 
@@ -115,20 +101,17 @@ public class ExportDescription
      *
      * @param include the class name patterns of the {@code include} directive
      */
-    public void setInclude(List<String[]> include)
-    {
+    public void setInclude(List<String[]> include) {
         this.include = include;
     }
 
     /**
-     * Returns the class name patterns of the {@code exclude} directive.
-     * Each pattern is an array of parts.
-     * An empty part marks the position of a {@code *} wildcard.
+     * Returns the class name patterns of the {@code exclude} directive. Each pattern is an array of
+     * parts. An empty part marks the position of a {@code *} wildcard.
      *
      * @return the class name patterns of the {@code exclude} directive
      */
-    public List<String[]> getExclude()
-    {
+    public List<String[]> getExclude() {
         return exclude;
     }
 
@@ -137,24 +120,17 @@ public class ExportDescription
      *
      * @param exclude the class name patterns of the {@code exclude} directive
      */
-    public void setExclude(List<String[]> exclude)
-    {
+    public void setExclude(List<String[]> exclude) {
         this.exclude = exclude;
     }
 
-    /**
-     * Adds one to the reference count of this export.
-     */
-    public void incrementReferenceCount()
-    {
+    /** Adds one to the reference count of this export. */
+    public void incrementReferenceCount() {
         referenceCount++;
     }
 
-    /**
-     * Subtracts one from the reference count of this export.
-     */
-    public void decrementReferenceCount()
-    {
+    /** Subtracts one from the reference count of this export. */
+    public void decrementReferenceCount() {
         referenceCount--;
     }
 
@@ -163,14 +139,12 @@ public class ExportDescription
      *
      * @return the reference count of this export
      */
-    public int getReferenceCount()
-    {
+    public int getReferenceCount() {
         return referenceCount;
     }
 
     @Override
-    public boolean equals(Object o)
-    {
+    public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
 
@@ -179,15 +153,15 @@ public class ExportDescription
         if (referenceCount != that.referenceCount) return false;
         if (exclude != null ? !exclude.equals(that.exclude) : that.exclude != null) return false;
         if (include != null ? !include.equals(that.include) : that.include != null) return false;
-        if (mandatory != null ? !mandatory.equals(that.mandatory) : that.mandatory != null) return false;
+        if (mandatory != null ? !mandatory.equals(that.mandatory) : that.mandatory != null)
+            return false;
         if (!packageNames.equals(that.packageNames)) return false;
         if (!parameters.equals(that.parameters)) return false;
         return !(uses != null ? !uses.equals(that.uses) : that.uses != null);
     }
 
     @Override
-    public int hashCode()
-    {
+    public int hashCode() {
         int result = packageNames.hashCode();
         result = 31 * result + parameters.hashCode();
         result = 31 * result + (uses != null ? uses.hashCode() : 0);
@@ -199,65 +173,53 @@ public class ExportDescription
     }
 
     @Override
-    public String toString()
-    {
+    public String toString() {
         StringBuilder builder = new StringBuilder();
 
-        for (String pkg : packageNames)
-        {
+        for (String pkg : packageNames) {
             if (builder.length() > 0) builder.append(";");
             builder.append(pkg);
         }
-        if (!uses.isEmpty())
-        {
+        if (!uses.isEmpty()) {
             int count = 0;
             builder.append(";uses:=");
-            for (String name : uses)
-            {
+            for (String name : uses) {
                 if (count++ > 0) builder.append(",");
                 builder.append(name);
             }
         }
-        if (!mandatory.isEmpty())
-        {
+        if (!mandatory.isEmpty()) {
             int count = 0;
             builder.append(";mandatory:=");
             if (mandatory.size() > 1) builder.append("\"");
-            for (String name : mandatory)
-            {
+            for (String name : mandatory) {
                 if (count++ > 0) builder.append(",");
                 builder.append(name);
             }
             if (mandatory.size() > 1) builder.append("\"");
         }
-        if (!include.isEmpty())
-        {
+        if (!include.isEmpty()) {
             int count = 0;
             builder.append(";include:=");
             if (include.size() > 1) builder.append("\"");
-            for (String[] name : include)
-            {
+            for (String[] name : include) {
                 if (count++ > 0) builder.append(",");
                 builder.append(Util.encodeName(name));
             }
             if (include.size() > 1) builder.append("\"");
         }
-        if (!exclude.isEmpty())
-        {
+        if (!exclude.isEmpty()) {
             int count = 0;
             builder.append(";exclude:=");
             if (exclude.size() > 1) builder.append("\"");
-            for (String[] name : exclude)
-            {
+            for (String[] name : exclude) {
                 if (count++ > 0) builder.append(",");
                 builder.append(Util.encodeName(name));
             }
             if (exclude.size() > 1) builder.append("\"");
         }
-        if (!parameters.isEmpty())
-        {
-            for (Map.Entry<String,Object> entry : parameters.entrySet())
-            {
+        if (!parameters.isEmpty()) {
+            for (Map.Entry<String, Object> entry : parameters.entrySet()) {
                 builder.append(";");
                 builder.append(entry.getKey());
                 builder.append("=");

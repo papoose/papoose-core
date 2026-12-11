@@ -3,40 +3,35 @@
 
 package org.papoose.core;
 
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
-import static org.junit.Assert.assertEquals;
-import org.junit.Test;
-
-
-/**
- *
- */
-public class PapooseLoadPropertiesTest
-{
+/** */
+public class PapooseLoadPropertiesTest {
     @Test
-    public void testCloseFailureKeepsLoadedProperties()
-    {
+    public void testCloseFailureKeepsLoadedProperties() {
         Properties result = new Properties();
 
-        Papoose.loadProperties(result, new ByteArrayInputStream("key=value".getBytes(StandardCharsets.ISO_8859_1))
-        {
-            @Override
-            public void close() throws IOException
-            {
-                throw new IOException("close failed");
-            }
-        });
+        Papoose.loadProperties(
+                result,
+                new ByteArrayInputStream("key=value".getBytes(StandardCharsets.ISO_8859_1)) {
+                    @Override
+                    public void close() throws IOException {
+                        throw new IOException("close failed");
+                    }
+                });
 
         assertEquals("value", result.getProperty("key"));
     }
 
     @Test
-    public void testNullStream()
-    {
+    public void testNullStream() {
         Properties result = new Properties();
 
         Papoose.loadProperties(result, null);

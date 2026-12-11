@@ -3,52 +3,39 @@
 
 package org.papoose.core.filter;
 
-
-/**
- *
- */
-class Greater extends CompareExpr
-{
+/** */
+class Greater extends CompareExpr {
     private transient volatile String string;
 
-    public Greater(String attribute, String value)
-    {
+    public Greater(String attribute, String value) {
         super(attribute, value);
     }
 
-    protected boolean testPair(Object value, Object object)
-    {
+    protected boolean testPair(Object value, Object object) {
         return ((Comparable<Object>) value).compareTo(object) <= 0;
     }
 
-    protected Object getFalseObject()
-    {
+    protected Object getFalseObject() {
         return FALSE;
     }
 
-    private final static Object FALSE = new Comparable<Object>()
-    {
-        public int compareTo(Object o)
-        {
-            return 1;
-        }
+    private static final Object FALSE =
+            new Comparable<Object>() {
+                public int compareTo(Object o) {
+                    return 1;
+                }
 
-        public boolean equals(Object obj)
-        {
-            return false;
-        }
+                public boolean equals(Object obj) {
+                    return false;
+                }
 
-        public int hashCode()
-        {
-            return System.identityHashCode(this);
-        }
-    };
+                public int hashCode() {
+                    return System.identityHashCode(this);
+                }
+            };
 
-
-    public String toString()
-    {
-        if (string == null)
-        {
+    public String toString() {
+        if (string == null) {
             StringBuilder builder = new StringBuilder();
 
             builder.append('(');

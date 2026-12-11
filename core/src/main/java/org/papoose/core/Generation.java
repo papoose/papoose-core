@@ -3,25 +3,22 @@
 
 package org.papoose.core;
 
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleException;
+import org.osgi.framework.Version;
+import org.papoose.core.descriptions.NativeCodeDescription;
+import org.papoose.core.spi.ArchiveStore;
+
 import java.net.URL;
 import java.security.ProtectionDomain;
 import java.util.Enumeration;
 import java.util.SortedSet;
 
-import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleException;
-import org.osgi.framework.Version;
-
-import org.papoose.core.descriptions.NativeCodeDescription;
-import org.papoose.core.spi.ArchiveStore;
-
-
 /**
- * One generation of a bundle. A generation holds the bundle controller,
- * the archive store, the state, and the protection domain of that generation.
+ * One generation of a bundle. A generation holds the bundle controller, the archive store, the
+ * state, and the protection domain of that generation.
  */
-public abstract class Generation
-{
+public abstract class Generation {
     private final BundleController bundleController;
     private final ArchiveStore archiveStore;
     private volatile int state = Bundle.INSTALLED;
@@ -33,8 +30,7 @@ public abstract class Generation
      * @param bundleController the bundle controller of the bundle
      * @param archiveStore the archive store of this generation
      */
-    protected Generation(BundleController bundleController, ArchiveStore archiveStore)
-    {
+    protected Generation(BundleController bundleController, ArchiveStore archiveStore) {
         this.bundleController = bundleController;
         this.archiveStore = archiveStore;
     }
@@ -44,8 +40,7 @@ public abstract class Generation
      *
      * @return the bundle controller
      */
-    public BundleController getBundleController()
-    {
+    public BundleController getBundleController() {
         return bundleController;
     }
 
@@ -54,8 +49,7 @@ public abstract class Generation
      *
      * @return the bundle id
      */
-    public long getBundleId()
-    {
+    public long getBundleId() {
         return bundleController.getBundleId();
     }
 
@@ -64,8 +58,7 @@ public abstract class Generation
      *
      * @return the generation number
      */
-    public int getGeneration()
-    {
+    public int getGeneration() {
         return archiveStore.getGeneration();
     }
 
@@ -74,8 +67,7 @@ public abstract class Generation
      *
      * @return the archive store
      */
-    public ArchiveStore getArchiveStore()
-    {
+    public ArchiveStore getArchiveStore() {
         return archiveStore;
     }
 
@@ -84,8 +76,7 @@ public abstract class Generation
      *
      * @return the state, as a {@link Bundle} state constant
      */
-    public int getState()
-    {
+    public int getState() {
         return state;
     }
 
@@ -94,8 +85,7 @@ public abstract class Generation
      *
      * @param state the new state, as a {@link Bundle} state constant
      */
-    public void setState(int state)
-    {
+    public void setState(int state) {
         this.state = state;
     }
 
@@ -104,8 +94,7 @@ public abstract class Generation
      *
      * @return the protection domain, or {@code null} if no protection domain is set
      */
-    public ProtectionDomain getProtectionDomain()
-    {
+    public ProtectionDomain getProtectionDomain() {
         return protectionDomain;
     }
 
@@ -114,8 +103,7 @@ public abstract class Generation
      *
      * @param protectionDomain the protection domain
      */
-    public void setProtectionDomain(ProtectionDomain protectionDomain)
-    {
+    public void setProtectionDomain(ProtectionDomain protectionDomain) {
         this.protectionDomain = protectionDomain;
     }
 
@@ -124,8 +112,7 @@ public abstract class Generation
      *
      * @return the bundle symbolic name
      */
-    public String getSymbolicName()
-    {
+    public String getSymbolicName() {
         return getArchiveStore().getBundleSymbolicName();
     }
 
@@ -134,19 +121,19 @@ public abstract class Generation
      *
      * @return the bundle version
      */
-    public final Version getVersion()
-    {
+    public final Version getVersion() {
         return getArchiveStore().getBundleVersion();
     }
 
     /**
-     * Set the native code descriptions that the bundle store is to use
-     * when loading native code libraries.
+     * Set the native code descriptions that the bundle store is to use when loading native code
+     * libraries.
      *
      * @param nativeCodeDescriptions the sorted set of native code descriptions
      * @throws BundleException if the set of native code descriptions is empty
      */
-    public abstract void setNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException;
+    public abstract void setNativeCodeDescriptions(
+            SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException;
 
     /**
      * Returns the resource with the given name.

@@ -5,12 +5,8 @@ package org.papoose.core;
 
 import org.osgi.service.condpermadmin.ConditionalPermissionInfo;
 
-
-/**
- * A listener for changes to conditional permission entries.
- */
-public interface PermissionChangeListener
-{
+/** A listener for changes to conditional permission entries. */
+public interface PermissionChangeListener {
     /**
      * Handles the addition of a conditional permission entry.
      *

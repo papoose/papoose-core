@@ -3,11 +3,5 @@
 
 package com.acme.svc.consumer;
 
-import java.util.logging.Logger;
-
-
-/**
- */
-public class Consumer
-{
-}
+/** */
+public class Consumer {}

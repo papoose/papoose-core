@@ -5,11 +5,8 @@ package org.papoose.core;
 
 import org.osgi.framework.Constants;
 
-/**
- * The values of the fragment attachment directive of a bundle.
- */
-public enum FragmentAttachmentDirective
-{
+/** The values of the fragment attachment directive of a bundle. */
+public enum FragmentAttachmentDirective {
     /** The value {@code Constants.FRAGMENT_ATTACHMENT_ALWAYS}. */
     ALWAYS,
     /** The value {@code Constants.FRAGMENT_ATTACHMENT_NEVER}. */
@@ -24,8 +21,7 @@ public enum FragmentAttachmentDirective
      * @return the matching directive value
      * @throws IllegalArgumentException if the string matches no directive value
      */
-    public static FragmentAttachmentDirective parseFragmentDescription(String string)
-    {
+    public static FragmentAttachmentDirective parseFragmentDescription(String string) {
         if (Constants.FRAGMENT_ATTACHMENT_ALWAYS.equals(string)) return ALWAYS;
         if (Constants.FRAGMENT_ATTACHMENT_NEVER.equals(string)) return NEVER;
         if (Constants.FRAGMENT_ATTACHMENT_RESOLVETIME.equals(string)) return RESOLVE_TIME;

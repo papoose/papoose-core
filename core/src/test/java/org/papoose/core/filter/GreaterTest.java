@@ -3,21 +3,16 @@
 
 package org.papoose.core.filter;
 
-import java.util.Dictionary;
-import java.util.Hashtable;
-
 import org.junit.Assert;
 import org.junit.Test;
 
+import java.util.Dictionary;
+import java.util.Hashtable;
 
-/**
- *
- */
-public class GreaterTest
-{
+/** */
+public class GreaterTest {
     @Test
-    public void test()
-    {
+    public void test() {
         Dictionary<String, Object> dictionary = new Hashtable<>();
         Greater test = new Greater("foo", "45");
 

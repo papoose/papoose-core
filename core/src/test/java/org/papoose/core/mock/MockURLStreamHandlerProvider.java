@@ -3,14 +3,11 @@
 
 package org.papoose.core.mock;
 
-import java.net.URLConnection;
-import java.net.URL;
 import java.io.IOException;
+import java.net.URL;
+import java.net.URLConnection;
 
-/**
- *
- */
-public interface MockURLStreamHandlerProvider
-{
+/** */
+public interface MockURLStreamHandlerProvider {
     URLConnection openConnection(URL u) throws IOException;
 }

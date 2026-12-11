@@ -3,9 +3,5 @@
 
 package com.acme.pub;
 
-/**
- *
- */
-public class Primary
-{
-}
+/** */
+public class Primary {}

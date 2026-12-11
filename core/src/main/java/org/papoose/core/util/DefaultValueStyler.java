@@ -12,17 +12,16 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Converts objects to String form, generally for debugging purposes,
- * using Spring's <code>toString</code> styling conventions.
+ * Converts objects to String form, generally for debugging purposes, using Spring's <code>toString
+ * </code> styling conventions.
  *
- * <p>Uses the reflective visitor pattern underneath the hood to nicely
- * encapsulate styling algorithms for each type of styled object.
+ * <p>Uses the reflective visitor pattern underneath the hood to nicely encapsulate styling
+ * algorithms for each type of styled object.
  *
  * @author Keith Donald
  * @author Juergen Hoeller
  */
-public class DefaultValueStyler implements ValueStyler
-{
+public class DefaultValueStyler implements ValueStyler {
     private static final String EMPTY = "[empty]";
     private static final String NULL = "[null]";
     private static final String COLLECTION = "collection";
@@ -31,167 +30,122 @@ public class DefaultValueStyler implements ValueStyler
     private static final String MAP = "map";
     private static final String ARRAY = "array";
 
-
-    public String style(Object value)
-    {
-        if (value == null)
-        {
+    public String style(Object value) {
+        if (value == null) {
             return NULL;
-        }
-        else if (value instanceof String)
-        {
+        } else if (value instanceof String) {
             return "\'" + value + "\'";
-        }
-        else if (value instanceof Class)
-        {
+        } else if (value instanceof Class) {
             return ClassUtils.getShortName((Class<?>) value);
-        }
-        else if (value instanceof Method)
-        {
+        } else if (value instanceof Method) {
             Method method = (Method) value;
             return method.getName() + "@" + ClassUtils.getShortName(method.getDeclaringClass());
-        }
-        else if (value instanceof Map)
-        {
+        } else if (value instanceof Map) {
             return style((Map) value);
-        }
-        else if (value instanceof Map.Entry)
-        {
+        } else if (value instanceof Map.Entry) {
             return style((Map.Entry) value);
-        }
-        else if (value instanceof Collection)
-        {
+        } else if (value instanceof Collection) {
             return style((Collection) value);
-        }
-        else if (value.getClass().isArray())
-        {
+        } else if (value.getClass().isArray()) {
             return styleArray(toObjectArray(value));
-        }
-        else
-        {
+        } else {
             return String.valueOf(value);
         }
     }
 
     /**
-     * Convert the given array (which may be a primitive array) to an
-     * object array (if necessary of primitive wrapper objects).
-     * <p>A <code>null</code> source value will be converted to an
-     * empty Object array.
+     * Convert the given array (which may be a primitive array) to an object array (if necessary of
+     * primitive wrapper objects).
+     *
+     * <p>A <code>null</code> source value will be converted to an empty Object array.
      *
      * @param source the (potentially primitive) array
      * @return the corresponding object array (never <code>null</code>)
      * @throws IllegalArgumentException if the parameter is not an array
      */
-    public static Object[] toObjectArray(Object source)
-    {
-        if (source instanceof Object[])
-        {
+    public static Object[] toObjectArray(Object source) {
+        if (source instanceof Object[]) {
             return (Object[]) source;
         }
-        if (source == null)
-        {
+        if (source == null) {
             return new Object[0];
         }
-        if (!source.getClass().isArray())
-        {
+        if (!source.getClass().isArray()) {
             throw new IllegalArgumentException("Source is not an array: " + source);
         }
         int length = Array.getLength(source);
-        if (length == 0)
-        {
+        if (length == 0) {
             return new Object[0];
         }
         Class<?> wrapperType = Array.get(source, 0).getClass();
         Object[] newArray = (Object[]) Array.newInstance(wrapperType, length);
-        for (int i = 0; i < length; i++)
-        {
+        for (int i = 0; i < length; i++) {
             newArray[i] = Array.get(source, i);
         }
         return newArray;
     }
 
-    private String style(Map<?, ?> value)
-    {
+    private String style(Map<?, ?> value) {
         StringBuilder buffer = new StringBuilder(value.size() * 8 + 16);
         buffer.append(MAP + "[");
-        for (Iterator<? extends Map.Entry<?, ?>> it = value.entrySet().iterator(); it.hasNext();)
-        {
+        for (Iterator<? extends Map.Entry<?, ?>> it = value.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<?, ?> entry = it.next();
             buffer.append(style(entry));
-            if (it.hasNext())
-            {
+            if (it.hasNext()) {
                 buffer.append(',').append(' ');
             }
         }
-        if (value.isEmpty())
-        {
+        if (value.isEmpty()) {
             buffer.append(EMPTY);
         }
         buffer.append("]");
         return buffer.toString();
     }
 
-    private String style(Map.Entry<?, ?> value)
-    {
+    private String style(Map.Entry<?, ?> value) {
         return style(value.getKey()) + " -> " + style(value.getValue());
     }
 
-    private String style(Collection<?> value)
-    {
+    private String style(Collection<?> value) {
         StringBuilder buffer = new StringBuilder(value.size() * 8 + 16);
         buffer.append(getCollectionTypeString(value)).append('[');
-        for (Iterator<?> i = value.iterator(); i.hasNext();)
-        {
+        for (Iterator<?> i = value.iterator(); i.hasNext(); ) {
             buffer.append(style(i.next()));
-            if (i.hasNext())
-            {
+            if (i.hasNext()) {
                 buffer.append(',').append(' ');
             }
         }
-        if (value.isEmpty())
-        {
+        if (value.isEmpty()) {
             buffer.append(EMPTY);
         }
         buffer.append("]");
         return buffer.toString();
     }
 
-    private String getCollectionTypeString(Collection<?> value)
-    {
-        if (value instanceof List)
-        {
+    private String getCollectionTypeString(Collection<?> value) {
+        if (value instanceof List) {
             return LIST;
-        }
-        else if (value instanceof Set)
-        {
+        } else if (value instanceof Set) {
             return SET;
-        }
-        else
-        {
+        } else {
             return COLLECTION;
         }
     }
 
-    private String styleArray(Object[] array)
-    {
+    private String styleArray(Object[] array) {
         StringBuilder buffer = new StringBuilder(array.length * 8 + 16);
-        buffer.append(ARRAY + "<" + ClassUtils.getShortName(array.getClass().getComponentType()) + ">[");
-        for (int i = 0; i < array.length - 1; i++)
-        {
+        buffer.append(
+                ARRAY + "<" + ClassUtils.getShortName(array.getClass().getComponentType()) + ">[");
+        for (int i = 0; i < array.length - 1; i++) {
             buffer.append(style(array[i]));
             buffer.append(',').append(' ');
         }
-        if (array.length > 0)
-        {
+        if (array.length > 0) {
             buffer.append(style(array[array.length - 1]));
-        }
-        else
-        {
+        } else {
             buffer.append(EMPTY);
         }
         buffer.append("]");
         return buffer.toString();
     }
-
 }

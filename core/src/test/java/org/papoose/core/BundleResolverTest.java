@@ -5,12 +5,8 @@ package org.papoose.core;
 
 import org.junit.Test;
 
-/**
- *
- */
-public class BundleResolverTest
-{
+/** */
+public class BundleResolverTest {
     @Test
-    public void test() throws Exception
-    { }
+    public void test() throws Exception {}
 }

@@ -6,14 +6,8 @@ package org.papoose.core;
 import org.junit.Test;
 import org.osgi.framework.BundleException;
 
-
-/**
- *
- */
-public class BundleClassLoaderTest
-{
+/** */
+public class BundleClassLoaderTest {
     @Test
-    public void testLoad() throws BundleException
-    {
-    }
+    public void testLoad() throws BundleException {}
 }
