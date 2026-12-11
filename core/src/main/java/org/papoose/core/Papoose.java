@@ -501,7 +501,7 @@ public final class Papoose {
 
             BundleManager manager = getBundleManager();
 
-            /**
+            /*
              * Keep this redundant cast in place. It's a kludgy workaround due to the fact that
              * Equinox bundles v4.0 OSGi R4 spec classes in with its framework. This breaks the
              * Spring OSGi integration tests.
@@ -510,7 +510,7 @@ public final class Papoose {
             BundleController bundle = manager.getBundle(0);
             systemBundleContext = bundle.getBundleContext();
             if (systemBundleContext == null) {
-                /**
+                /*
                  * framework must not have been in a "valid" state to return a bundle context.
                  * Return a hand crafted one instead.
                  */
@@ -1034,7 +1034,7 @@ public final class Papoose {
             try {
                 latch.await();
 
-                /**
+                /*
                  * By the time we are let through, the running thread could have left the framework
                  * in an invalid state.
                  */
@@ -1087,7 +1087,7 @@ public final class Papoose {
             try {
                 latch.await();
 
-                /**
+                /*
                  * By the time we are let through, the running thread could have left the framework
                  * in an invalid state.
                  */

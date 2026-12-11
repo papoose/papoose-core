@@ -97,7 +97,7 @@ public class BundleUtils {
             }
         }
 
-        /** Empty for system bundle */
+        /* Empty for system bundle */
         List<Wire> requiredBundles = new ArrayList<>();
         Set<Wire> wires = new HashSet<>();
 
