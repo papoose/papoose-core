@@ -35,8 +35,6 @@ public class PermissionAdminImpl implements PermissionAdmin {
      * <p>This method unregisters the service and clears the reference to the framework.
      */
     public void stop() {
-        BundleContext context = framework.getSystemBundleContext();
-
         registration.unregister();
 
         registration = null;
