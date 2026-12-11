@@ -1,2 +1,6 @@
 # Reformat with google-java-format --aosp
 08d1eec0d476fd7dd10ce8b762550f63a83529c2
+# Add braces to if, else, for, while, and do bodies
+fe46e920b2e2235e135ac672f8fe5d349fe59397
+# Remove redundant modifiers
+7784bc7fff905355f206b6dee14ec0655d15b3b4
