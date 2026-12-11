@@ -380,6 +380,19 @@ public class FileStoreTest {
         store.stop();
     }
 
+    @Test
+    public void loadBundleStoresFailsWhenTheBundlesDirectoryIsMissing() throws Exception {
+        FileStore store = new FileStore(testDirectory);
+        assertTrue(FileUtils.delete(new File(new File(testDirectory, "papoose"), "bundles")));
+
+        try {
+            store.loadBundleStores();
+            fail("Expected a FatalError");
+        } catch (org.papoose.core.FatalError expected) {
+            // expected
+        }
+    }
+
     @Before
     @SuppressWarnings({"EmptyCatchBlock", "ResultOfMethodCallIgnored"})
     public void setUp() throws Exception {
