@@ -297,7 +297,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
             certificates = SecurityUtils.getCertificates(archive, getFramework().getTrustManager());
         }
 
-        return certificates;
+        return certificates == null ? null : certificates.clone();
     }
 
     @SuppressWarnings({"EmptyCatchBlock"})

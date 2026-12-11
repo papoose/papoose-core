@@ -86,7 +86,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         this.bundleGeneration = bundleGeneration;
         this.wires = new HashSet<>(wires);
         this.requiredBundles = requiredBundles;
-        this.exportedPackages = exportedPackages;
+        this.exportedPackages = exportedPackages == null ? null : exportedPackages.clone();
         this.dynamicImports = Collections.unmodifiableList(dynamicImports);
         this.boundClassPath = boundClassPath;
         this.archiveStores = archiveStores;
