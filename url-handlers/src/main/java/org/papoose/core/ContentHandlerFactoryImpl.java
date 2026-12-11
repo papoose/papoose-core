@@ -71,7 +71,7 @@ class ContentHandlerFactoryImpl implements ContentHandlerFactory {
     private static String typeToPackageName(String contentType) {
         contentType = contentType.toLowerCase();
         int len = contentType.length();
-        char name[] = new char[len];
+        char[] name = new char[len];
         contentType.getChars(0, len, name, 0);
         for (int i = 0; i < len; i++) {
             char c = name[i];

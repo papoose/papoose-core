@@ -223,7 +223,7 @@ public final class AdminPermission extends BasicPermission {
 
         short result = 0;
 
-        String tokens[] = actions.split(",");
+        String[] tokens = actions.split(",");
 
         for (String token : tokens) {
             token = token.trim();

@@ -107,13 +107,13 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
      * @see <a href="http://www.merriampark.com/ld.htm">http://www.merriampark.com/ld.htm</a>
      */
     public static int LD(String s, String t) {
-        int d[][]; // matrix
+        int[][] d; // matrix
         int n; // length of s
         int m; // length of t
         int i; // iterates through s
         int j; // iterates through t
-        char s_i; // ith character of s
-        char t_j; // jth character of t
+        char si; // ith character of s
+        char tj; // jth character of t
         int cost; // cost
 
         // Step 1
@@ -142,16 +142,16 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
         // Step 3
 
         for (i = 1; i <= n; i++) {
-            s_i = s.charAt(i - 1);
+            si = s.charAt(i - 1);
 
             // Step 4
 
             for (j = 1; j <= m; j++) {
-                t_j = t.charAt(j - 1);
+                tj = t.charAt(j - 1);
 
                 // Step 5
 
-                if (s_i == t_j) {
+                if (si == tj) {
                     cost = 0;
                 } else {
                     cost = 1;
@@ -159,7 +159,7 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
 
                 // Step 6
 
-                d[i][j] = Minimum(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+                d[i][j] = minimum(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
             }
         }
 
@@ -168,7 +168,7 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
         return d[n][m];
     }
 
-    private static int Minimum(int a, int b, int c) {
+    private static int minimum(int a, int b, int c) {
         int mi = a;
         if (b < mi) {
             mi = b;

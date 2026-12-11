@@ -53,7 +53,7 @@ import java.util.logging.Logger;
  */
 public class BundleManager {
     private static final String CLASS_NAME = BundleManager.class.getName();
-    private final Logger LOGGER = Logger.getLogger(CLASS_NAME);
+    private final Logger logger = Logger.getLogger(CLASS_NAME);
     private final ReadWriteLock readWriteLock = new ReentrantReadWriteLock();
     private final Map<String, BundleController> locations = new HashMap<>();
     private final Map<NameVersionKey, Generation> nameVersions = new HashMap<>();
@@ -464,7 +464,7 @@ public class BundleManager {
                 finishResolution(solution);
             }
         } catch (BundleException be) {
-            LOGGER.log(Level.WARNING, "Unable to resolve bundle", be);
+            logger.log(Level.WARNING, "Unable to resolve bundle", be);
             return false;
         }
         return true;
@@ -508,7 +508,7 @@ public class BundleManager {
 
             assert result != null;
         } catch (BundleException be) {
-            LOGGER.log(Level.FINEST, "Unable to resolve bundle's dynamic import", be);
+            logger.log(Level.FINEST, "Unable to resolve bundle's dynamic import", be);
         }
 
         return result;

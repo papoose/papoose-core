@@ -34,7 +34,7 @@ import java.util.logging.Logger;
 
 /** */
 class SystemArchiveStore implements ArchiveStore {
-    private final Logger LOGGER = Logger.getLogger(SystemArchiveStore.class.getName());
+    private final Logger logger = Logger.getLogger(SystemArchiveStore.class.getName());
     private final List<ExportDescription> exportDescriptions = new ArrayList<>();
     private final Papoose framework;
     private final Version version;
