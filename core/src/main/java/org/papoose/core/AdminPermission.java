@@ -4,6 +4,7 @@
 package org.papoose.core;
 
 import org.osgi.framework.Bundle;
+import org.osgi.framework.Filter;
 import org.osgi.framework.InvalidSyntaxException;
 
 import java.security.AccessController;
@@ -357,28 +358,30 @@ public final class AdminPermission extends BasicPermission {
     }
 
     /**
-     * Determines if the specified permission is implied by this object. This method throws an
-     * exception if the specified permission was not constructed with a bundle.
+     * Determines if the specified permission is implied by this object.
      *
-     * <p>This method returns <code>true</code> if the specified permission is an AdminPermission
-     * AND
+     * <p>The method returns <code>true</code> if all of these conditions are true:
      *
      * <ul>
-     *   <li>this object's filter matches the specified permission's bundle ID, bundle symbolic
-     *       name, bundle location and bundle signer distinguished name chain OR
-     *   <li>this object's filter is "*"
+     *   <li>The specified permission is an <code>AdminPermission</code>.
+     *   <li>This object was constructed with a filter.
+     *   <li>The actions of this object include all actions of the specified permission.
+     *   <li>One of these is true:
+     *       <ul>
+     *         <li>The specified permission was constructed with a bundle, and the filter of this
+     *             object matches the bundle ID, symbolic name, location and signer of that bundle.
+     *         <li>The specified permission and this object were both constructed with the filter
+     *             "*" or the filter "(id=*)".
+     *       </ul>
      * </ul>
      *
-     * AND this object's actions include all of the specified permission's actions.
-     *
-     * <p>Special case: if the specified permission was constructed with "*" filter, then this
-     * method returns <code>true</code> if this object's filter is "*" and this object's actions
-     * include all of the specified permission's actions
+     * <p>The method returns <code>false</code> in all other cases. A permission that was
+     * constructed with a bundle implies no permission. No permission implies a permission that was
+     * constructed with a filter other than "*" or "(id=*)". This includes the permission itself.
      *
      * @param p The permission to interrogate.
      * @return <code>true</code> if the specified permission is implied by this object; <code>false
      *     </code> otherwise.
-     * @throws RuntimeException if specified permission was not constructed with a bundle or "*"
      */
     @Override
     public boolean implies(Permission p) {
@@ -387,7 +390,22 @@ public final class AdminPermission extends BasicPermission {
         }
 
         AdminPermission that = (AdminPermission) p;
-        return true;
+
+        if ((this.actions & that.actions) != that.actions) {
+            return false;
+        }
+        if (!(this.target instanceof Filter)) {
+            return false;
+        }
+        if (that.target instanceof Dictionary) {
+            return ((Filter) this.target).match((Dictionary<String, Object>) that.target);
+        }
+
+        return isWildcard() && that.isWildcard();
+    }
+
+    private boolean isWildcard() {
+        return "(id=*)".equals(getName());
     }
 
     /**
