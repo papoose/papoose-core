@@ -111,10 +111,6 @@
 
     <!-- Another person is fixing these classes. Remove each entry when that fix lands. -->
     <Match>
-        <Bug pattern="DLS_DEAD_LOCAL_STORE"/>
-        <Class name="org.papoose.core.AdminPermission"/>
-    </Match>
-    <Match>
         <Bug pattern="DM_BOXED_PRIMITIVE_FOR_COMPARE,NS_DANGEROUS_NON_SHORT_CIRCUIT"/>
         <Class name="org.papoose.core.AbstractArchiveStore"/>
     </Match>

@@ -3,13 +3,126 @@
 
 package org.papoose.core;
 
-import org.junit.Test;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
-/** */
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.papoose.core.mock.MockArchiveStore;
+import org.papoose.core.mock.MockBundleStore;
+import org.papoose.core.mock.MockStore;
+
+import java.security.BasicPermission;
+import java.util.Properties;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/** Tests {@link AdminPermission#implies}. */
 public class AdminPermissionTest {
+    private ExecutorService executorService;
+    private Papoose framework;
+
+    @Before
+    public void setUp() {
+        executorService =
+                new ThreadPoolExecutor(5, 5, 60, TimeUnit.SECONDS, new PriorityBlockingQueue<>());
+        framework = new Papoose(new MockStore(), executorService, new Properties());
+    }
+
+    @After
+    public void tearDown() {
+        executorService.shutdownNow();
+    }
+
     @Test
-    public void test() throws Exception {
-        AdminPermission adminPermission = new AdminPermission();
-        adminPermission = new AdminPermission();
+    public void permissionWithAllActionsImpliesOneAction() {
+        assertTrue(
+                new AdminPermission("*", "*")
+                        .implies(new AdminPermission("*", AdminPermission.EXECUTE)));
+    }
+
+    @Test
+    public void permissionDoesNotImplyAnActionThatItLacks() {
+        assertFalse(
+                new AdminPermission("*", AdminPermission.EXECUTE)
+                        .implies(new AdminPermission("*", AdminPermission.LIFECYCLE)));
+    }
+
+    @Test
+    public void permissionDoesNotImplyAPermissionOfAnotherType() {
+        assertFalse(new AdminPermission().implies(new BasicPermission("x") {}));
+    }
+
+    @Test
+    public void filterPermissionDoesNotImplyTheWildcardPermission() {
+        assertFalse(new AdminPermission("(id=1)", "*").implies(new AdminPermission("*", "*")));
+    }
+
+    @Test
+    public void wildcardPermissionImpliesTheWildcardPermission() {
+        assertTrue(new AdminPermission("*", "*").implies(new AdminPermission("*", "*")));
+    }
+
+    @Test
+    public void filterPermissionImpliesTheBundleThatItMatches() {
+        BundleController bundle = bundle(1);
+
+        assertTrue(
+                new AdminPermission("(id=1)", "*")
+                        .implies(new AdminPermission(bundle, AdminPermission.EXECUTE)));
+    }
+
+    @Test
+    public void filterPermissionDoesNotImplyABundleThatItDoesNotMatch() {
+        BundleController bundle = bundle(2);
+
+        assertFalse(
+                new AdminPermission("(id=1)", "*")
+                        .implies(new AdminPermission(bundle, AdminPermission.EXECUTE)));
+    }
+
+    @Test
+    public void wildcardPermissionImpliesAnyBundle() {
+        BundleController bundle = bundle(2);
+
+        assertTrue(
+                new AdminPermission("*", "*")
+                        .implies(new AdminPermission(bundle, AdminPermission.EXECUTE)));
+    }
+
+    @Test
+    public void filterPermissionDoesNotImplyABundleForAnActionThatItLacks() {
+        BundleController bundle = bundle(1);
+
+        assertFalse(
+                new AdminPermission("(id=1)", AdminPermission.EXECUTE)
+                        .implies(new AdminPermission(bundle, AdminPermission.LIFECYCLE)));
+    }
+
+    @Test
+    public void permissionMadeWithABundleImpliesNothing() {
+        BundleController bundle = bundle(1);
+        AdminPermission permission = new AdminPermission(bundle, AdminPermission.EXECUTE);
+
+        assertFalse(permission.implies(new AdminPermission(bundle, AdminPermission.EXECUTE)));
+        assertFalse(permission.implies(new AdminPermission("*", AdminPermission.EXECUTE)));
+    }
+
+    @Test
+    public void permissionWithAFilterOtherThanTheWildcardIsImpliedByNoPermission() {
+        AdminPermission permission = new AdminPermission("(id=1)", "*");
+
+        assertFalse(permission.implies(permission));
+        assertFalse(new AdminPermission("*", "*").implies(permission));
+    }
+
+    private BundleController bundle(long id) {
+        BundleController bundle =
+                new BundleController(framework, new MockBundleStore(id, "mock:location"));
+        bundle.setCurrentGeneration(new BundleGeneration(bundle, new MockArchiveStore()));
+        return bundle;
     }
 }
