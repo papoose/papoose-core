@@ -19,6 +19,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.AccessControlContext;
 import java.security.CodeSource;
 import java.security.PermissionCollection;
@@ -220,10 +221,12 @@ public class ConditionalPermissionAdminImpl
     private static PermissionCollection parsePermissionCollection(URL url) throws IOException {
         PermissionCollection collection = new Permissions();
 
-        BufferedReader reader = new BufferedReader(new InputStreamReader(url.openStream()));
-
-        String line;
-        while ((line = reader.readLine()) != null) {}
+        try (BufferedReader reader =
+                new BufferedReader(
+                        new InputStreamReader(url.openStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {}
+        }
 
         return collection;
     }
