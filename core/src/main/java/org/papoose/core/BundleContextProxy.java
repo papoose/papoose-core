@@ -33,13 +33,17 @@ class BundleContextProxy implements BundleContext {
 
     public String getProperty(String key) {
         Object result = getFramework().getProperty(key);
-        if (result instanceof String) return (String) result;
+        if (result instanceof String) {
+            return (String) result;
+        }
         return null;
     }
 
     public BundleController getBundle() {
         BundleController pinned = reference.get();
-        if (pinned == null) throw new IllegalStateException("This bundle is no longer valid");
+        if (pinned == null) {
+            throw new IllegalStateException("This bundle is no longer valid");
+        }
         return pinned;
     }
 

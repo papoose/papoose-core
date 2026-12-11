@@ -133,7 +133,9 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
 
     @SuppressWarnings({"EmptyCatchBlock"})
     public Class<?> loadClass(String className) throws ClassNotFoundException {
-        if (className.startsWith("java.")) return getParent().loadClass(className);
+        if (className.startsWith("java.")) {
+            return getParent().loadClass(className);
+        }
 
         String packageName = className.substring(0, Math.max(0, className.lastIndexOf('.')));
 
@@ -155,7 +157,9 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         try {
             Enumeration<URL> enumeration = huntResources(resourceName, true);
 
-            if (enumeration.hasMoreElements()) return enumeration.nextElement();
+            if (enumeration.hasMoreElements()) {
+                return enumeration.nextElement();
+            }
             return null;
         } catch (IOException ioe) {
             return null;
@@ -172,10 +176,13 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
 
     private Enumeration<URL> huntResources(String resourceName, boolean stopAtFirst)
             throws IOException {
-        if (resourceName.startsWith("/"))
+        if (resourceName.startsWith("/")) {
             resourceName = resourceName.substring(1, resourceName.length());
+        }
 
-        if (resourceName.startsWith("java/")) return getParent().getResources(resourceName);
+        if (resourceName.startsWith("java/")) {
+            return getParent().getResources(resourceName);
+        }
 
         String packageName = resourceName.substring(0, Math.max(0, resourceName.lastIndexOf('/')));
 
@@ -196,13 +203,15 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         String packageName = resourceName.substring(0, Math.max(0, resourceName.lastIndexOf('/')));
 
         for (Wire wire : wires) {
-            if (wire.validFor(resourceName))
+            if (wire.validFor(resourceName)) {
                 return wire.getBundleClassLoader().delegateHuntResources(resourceName, stopAtFirst);
+            }
         }
 
         for (Wire wire : requiredBundles) {
-            if (wire.validFor(resourceName))
+            if (wire.validFor(resourceName)) {
                 return wire.getBundleClassLoader().delegateHuntResources(resourceName, stopAtFirst);
+            }
         }
 
         List<URL> urls = new ArrayList<>();
@@ -212,11 +221,14 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                 urls.add(resourceHandle.getUrl());
             }
         }
-        if (!urls.isEmpty()) return Collections.enumeration(urls);
+        if (!urls.isEmpty()) {
+            return Collections.enumeration(urls);
+        }
 
         for (String exportedPackage : exportedPackages) {
-            if (exportedPackage.equals(packageName))
+            if (exportedPackage.equals(packageName)) {
                 return Collections.enumeration(Collections.<URL>emptySet());
+            }
         }
 
         synchronized (dynamicImports) {
@@ -255,7 +267,9 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     protected String findLibrary(String libname) {
         String path = null;
         for (ArchiveStore store : archiveStores) {
-            if ((path = store.loadLibrary(libname)) != null) break;
+            if ((path = store.loadLibrary(libname)) != null) {
+                break;
+            }
         }
         return path;
     }
@@ -293,14 +307,16 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
 
         String wireCheck = className.replace('.', '/');
         for (Wire wire : wires) {
-            if (wire.validFor(wireCheck))
+            if (wire.validFor(wireCheck)) {
                 return wire.getBundleClassLoader().delegateLoadClass(className);
+            }
         }
 
         for (Wire wire : requiredBundles) {
             try {
-                if (wire.validFor(wireCheck))
+                if (wire.validFor(wireCheck)) {
                     return wire.getBundleClassLoader().delegateLoadClass(className);
+                }
             } catch (ClassNotFoundException doNothing) {
             }
         }
@@ -313,8 +329,9 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         }
 
         for (String exportedPackage : exportedPackages) {
-            if (exportedPackage.equals(packageName))
+            if (exportedPackage.equals(packageName)) {
                 throw new ClassNotFoundException("Package " + packageName + " for " + className);
+            }
         }
 
         for (DynamicDescription dynamicDescription : dynamicImports) {
@@ -372,8 +389,9 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                                 ResourceHandle resourceHandle =
                                         location.getResourceHandle(resourceName);
 
-                                if (resourceHandle == null)
+                                if (resourceHandle == null) {
                                     throw new ClassNotFoundException(className);
+                                }
 
                                 byte[] bytes;
                                 Manifest manifest;

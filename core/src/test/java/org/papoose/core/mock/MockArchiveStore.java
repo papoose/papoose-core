@@ -144,9 +144,10 @@ public class MockArchiveStore implements ArchiveStore {
     public Enumeration<URL> findEntries(
             String path, String filePattern, boolean includeDirectory, boolean recurse) {
         try {
-            if ("*.xml".equals(filePattern))
+            if ("*.xml".equals(filePattern)) {
                 return Collections.enumeration(
                         Arrays.asList(new URL("papoose://org.acme.osgi.0:1/com/acme/anvil.xml")));
+            }
             if ("*.class".equals(filePattern)) {
                 return Collections.enumeration(
                         Arrays.asList(
@@ -171,7 +172,9 @@ public class MockArchiveStore implements ArchiveStore {
             String path = "org/papoose/core/mock/bundle";
             path += (locale != null ? "_" + locale : "") + ".properties";
             InputStream in = MockArchiveStore.class.getClassLoader().getResourceAsStream(path);
-            if (in != null) return new L18nResourceBundle(in);
+            if (in != null) {
+                return new L18nResourceBundle(in);
+            }
         } catch (IOException ioe) {
         }
         return null;

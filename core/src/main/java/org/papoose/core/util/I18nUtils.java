@@ -28,15 +28,25 @@ public class I18nUtils {
         String variant = locale.getVariant();
         int variantLength = variant.length();
 
-        if (languageLength + countryLength + variantLength == 0) return result;
+        if (languageLength + countryLength + variantLength == 0) {
+            return result;
+        }
 
-        if (languageLength > 0) result.add(new Locale(language));
+        if (languageLength > 0) {
+            result.add(new Locale(language));
+        }
 
-        if (countryLength + variantLength == 0) return result;
+        if (countryLength + variantLength == 0) {
+            return result;
+        }
 
-        if (countryLength > 0) result.add(new Locale(language, country));
+        if (countryLength > 0) {
+            result.add(new Locale(language, country));
+        }
 
-        if (variantLength == 0) return result;
+        if (variantLength == 0) {
+            return result;
+        }
 
         result.add(new Locale(language, country, variant));
 
@@ -73,8 +83,12 @@ public class I18nUtils {
      */
     public static Locale parseLocale(String locale) {
         String[] tokens = locale.split("_");
-        if (tokens.length == 3) return new Locale(tokens[0], tokens[1], tokens[3]);
-        if (tokens.length == 2) return new Locale(tokens[0], tokens[1]);
+        if (tokens.length == 3) {
+            return new Locale(tokens[0], tokens[1], tokens[3]);
+        }
+        if (tokens.length == 2) {
+            return new Locale(tokens[0], tokens[1]);
+        }
         return new Locale(tokens[0]);
     }
 

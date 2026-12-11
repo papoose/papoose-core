@@ -27,9 +27,13 @@ public class SerialExecutor implements Executor {
      * @param executor the shared executor that is fed by this queue
      */
     public SerialExecutor(Executor executor) {
-        if (executor == null) throw new IllegalArgumentException("Executor is null");
+        if (executor == null) {
+            throw new IllegalArgumentException("Executor is null");
+        }
 
-        if (LOGGER.isLoggable(Level.CONFIG)) LOGGER.config("executor: " + executor);
+        if (LOGGER.isLoggable(Level.CONFIG)) {
+            LOGGER.config("executor: " + executor);
+        }
 
         this.executor = executor;
     }
@@ -54,7 +58,9 @@ public class SerialExecutor implements Executor {
                     }
                 });
 
-        if (active == null) scheduleNext();
+        if (active == null) {
+            scheduleNext();
+        }
     }
 
     /** Poll the queue for more work. If a runnable is found then send it to executor. */

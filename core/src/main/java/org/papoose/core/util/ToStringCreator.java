@@ -53,8 +53,9 @@ public class ToStringCreator {
      * @param styler the ToStringStyler encapsulating pretty-print instructions
      */
     public ToStringCreator(Object obj, ToStringStyler styler) {
-        if (obj == null)
+        if (obj == null) {
             throw new IllegalArgumentException("The object to be styled must not be null");
+        }
         this.object = obj;
         this.styler = (styler != null ? styler : DEFAULT_TO_STRING_STYLER);
         this.styler.styleStart(this.buffer, this.object);

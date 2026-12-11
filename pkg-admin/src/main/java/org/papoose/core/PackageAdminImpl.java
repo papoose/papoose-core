@@ -88,14 +88,17 @@ public class PackageAdminImpl implements PackageAdmin {
             if (bundle == null) {
                 for (Bundle b : framework.getBundleManager().getBundles()) {
                     collectedBundles.add((BundleController) b);
-                    if (LOGGER.isLoggable(Level.FINEST)) LOGGER.finest("Added bundle " + b);
+                    if (LOGGER.isLoggable(Level.FINEST)) {
+                        LOGGER.finest("Added bundle " + b);
+                    }
                 }
             } else if (bundle instanceof BundleController) {
                 BundleController bundleController = (BundleController) bundle;
                 if (bundleController.getFramework() == framework) {
                     collectedBundles.add(bundleController);
-                    if (LOGGER.isLoggable(Level.FINEST))
+                    if (LOGGER.isLoggable(Level.FINEST)) {
                         LOGGER.finest("Added bundle " + bundleController);
+                    }
                 } else {
                     LOGGER.warning("Bundle does not belong to this framework instance");
                 }
@@ -114,8 +117,9 @@ public class PackageAdminImpl implements PackageAdmin {
                         BundleClassLoader classLoader = bundleGeneration.getClassLoader();
 
                         if (classLoader != null) {
-                            if (LOGGER.isLoggable(Level.FINEST))
+                            if (LOGGER.isLoggable(Level.FINEST)) {
                                 LOGGER.finest("Searching bundle " + bundleController);
+                            }
 
                             for (ExportDescription export :
                                     bundleGeneration.getArchiveStore().getExportDescriptions()) {
@@ -126,8 +130,9 @@ public class PackageAdminImpl implements PackageAdmin {
                                 for (String packageName : export.getPackageNames()) {
                                     Set<BundleController> importers = new HashSet<>();
 
-                                    if (LOGGER.isLoggable(Level.FINEST))
+                                    if (LOGGER.isLoggable(Level.FINEST)) {
                                         LOGGER.finest("Searching package " + packageName);
+                                    }
 
                                     for (BundleController controller : bundles) {
                                         Generation g = controller.getCurrentGeneration();
@@ -142,8 +147,9 @@ public class PackageAdminImpl implements PackageAdmin {
                                                         && wire.getBundleGeneration()
                                                                 == bundleGeneration) {
                                                     importers.add(controller);
-                                                    if (LOGGER.isLoggable(Level.FINEST))
+                                                    if (LOGGER.isLoggable(Level.FINEST)) {
                                                         LOGGER.finest("Added bundle " + controller);
+                                                    }
                                                 }
                                             }
                                         }
@@ -161,11 +167,12 @@ public class PackageAdminImpl implements PackageAdmin {
                                 }
                             }
                         } else {
-                            if (LOGGER.isLoggable(Level.FINEST))
+                            if (LOGGER.isLoggable(Level.FINEST)) {
                                 LOGGER.finest(
                                         "Bundle generation "
                                                 + bundleGeneration
                                                 + " seems to be unresolved");
+                            }
                         }
                     }
                 }
@@ -205,8 +212,9 @@ public class PackageAdminImpl implements PackageAdmin {
                         BundleClassLoader classLoader = bundleGeneration.getClassLoader();
 
                         if (classLoader != null) {
-                            if (LOGGER.isLoggable(Level.FINEST))
+                            if (LOGGER.isLoggable(Level.FINEST)) {
                                 LOGGER.finest("Searching bundle " + bundle);
+                            }
 
                             for (ExportDescription export :
                                     bundleGeneration.getArchiveStore().getExportDescriptions()) {
@@ -222,11 +230,12 @@ public class PackageAdminImpl implements PackageAdmin {
                                                 importers.add(
                                                         wire.getBundleGeneration()
                                                                 .getBundleController());
-                                                if (LOGGER.isLoggable(Level.FINEST))
+                                                if (LOGGER.isLoggable(Level.FINEST)) {
                                                     LOGGER.finest(
                                                             "Added bundle "
                                                                     + wire.getBundleGeneration()
                                                                             .getBundleController());
+                                                }
                                             }
                                         }
 
@@ -280,8 +289,9 @@ public class PackageAdminImpl implements PackageAdmin {
                         BundleClassLoader classLoader = bundleGeneration.getClassLoader();
 
                         if (classLoader != null) {
-                            if (LOGGER.isLoggable(Level.FINEST))
+                            if (LOGGER.isLoggable(Level.FINEST)) {
                                 LOGGER.finest("Searching bundle " + bundleController);
+                            }
 
                             for (ExportDescription export :
                                     bundleGeneration.getArchiveStore().getExportDescriptions()) {
@@ -297,11 +307,12 @@ public class PackageAdminImpl implements PackageAdmin {
                                                 importers.add(
                                                         wire.getBundleGeneration()
                                                                 .getBundleController());
-                                                if (LOGGER.isLoggable(Level.FINEST))
+                                                if (LOGGER.isLoggable(Level.FINEST)) {
                                                     LOGGER.finest(
                                                             "Added bundle "
                                                                     + wire.getBundleGeneration()
                                                                             .getBundleController());
+                                                }
                                             }
                                         }
 
@@ -312,8 +323,9 @@ public class PackageAdminImpl implements PackageAdmin {
                                                         bundleController,
                                                         importers.toArray(
                                                                 new Bundle[importers.size()]));
-                                        if (result == null || result.compareTo(candidate) < 0)
+                                        if (result == null || result.compareTo(candidate) < 0) {
                                             result = candidate;
+                                        }
                                     }
                                 }
                             }
@@ -337,10 +349,11 @@ public class PackageAdminImpl implements PackageAdmin {
     /** {@inheritDoc} */
     public void refreshPackages(Bundle[] bundles) {
         SecurityManager sm = System.getSecurityManager();
-        if (sm != null)
+        if (sm != null) {
             sm.checkPermission(
                     new AdminPermission(
                             framework.getBundleManager().getBundle(0), AdminPermission.RESOLVE));
+        }
 
         framework.getExecutorService().submit(new RefreshPackagesRunnable(framework, bundles));
     }
@@ -351,16 +364,19 @@ public class PackageAdminImpl implements PackageAdmin {
      */
     public boolean resolveBundles(Bundle[] bundles) {
         SecurityManager sm = System.getSecurityManager();
-        if (sm != null)
+        if (sm != null) {
             sm.checkPermission(
                     new AdminPermission(
                             framework.getBundleManager().getBundle(0), AdminPermission.RESOLVE));
+        }
 
         BundleManager manager = framework.getBundleManager();
         Set<BundleController> bundleControllers = new HashSet<>();
         boolean result = true;
 
-        if (bundles == null) bundles = manager.getBundles();
+        if (bundles == null) {
+            bundles = manager.getBundles();
+        }
 
         for (Bundle bundle : bundles) {
             if (bundle instanceof BundleController) {
@@ -377,18 +393,22 @@ public class PackageAdminImpl implements PackageAdmin {
 
         for (BundleController bundleController : bundleControllers) {
             if (bundleController.getState() == Bundle.INSTALLED) {
-                if (LOGGER.isLoggable(Level.FINEST)) LOGGER.finest("Resolving " + bundleController);
+                if (LOGGER.isLoggable(Level.FINEST)) {
+                    LOGGER.finest("Resolving " + bundleController);
+                }
                 manager.resolve(bundleController);
             } else {
-                if (LOGGER.isLoggable(Level.FINEST))
+                if (LOGGER.isLoggable(Level.FINEST)) {
                     LOGGER.finest("Already resolved or uninstalled " + bundleController);
+                }
             }
         }
 
         for (BundleController bundleController : bundleControllers) {
             if (bundleController.getState() == Bundle.INSTALLED) {
-                if (LOGGER.isLoggable(Level.FINEST))
+                if (LOGGER.isLoggable(Level.FINEST)) {
                     LOGGER.finest("Not resolved " + bundleController);
+                }
                 result = false;
                 break;
             }
@@ -411,16 +431,18 @@ public class PackageAdminImpl implements PackageAdmin {
                     BundleGeneration requiringGeneration = (BundleGeneration) generation;
 
                     if (LOGGER.isLoggable(Level.FINEST)
-                            && !requiringGeneration.getRequiredBundles().isEmpty())
+                            && !requiringGeneration.getRequiredBundles().isEmpty()) {
                         LOGGER.finest("Found bundle with required wirings " + generation);
+                    }
 
                     for (BundleGeneration requiredGeneration :
                             requiringGeneration.getRequiredBundles()) {
                         if (symbolicName == null
                                 || requiredGeneration.getSymbolicName().equals(symbolicName)) {
                             Set<BundleGeneration> set = requiring.get(requiredGeneration);
-                            if (set == null)
+                            if (set == null) {
                                 requiring.put(requiredGeneration, set = new HashSet<>());
+                            }
                             set.add(requiringGeneration);
                         }
                     }
@@ -433,8 +455,9 @@ public class PackageAdminImpl implements PackageAdmin {
             Set<BundleGeneration> set = requiring.get(requiredGeneration);
             Set<BundleController> bundleControllers = new HashSet<>();
 
-            for (BundleGeneration bundleGeneration : set)
+            for (BundleGeneration bundleGeneration : set) {
                 bundleControllers.add(bundleGeneration.getBundleController());
+            }
 
             RequiredBundleImpl rb =
                     new RequiredBundleImpl(
@@ -454,7 +477,9 @@ public class PackageAdminImpl implements PackageAdmin {
 
     /** {@inheritDoc} */
     public Bundle[] getBundles(String symbolicName, String versionRange) {
-        if (symbolicName == null) throw new IllegalArgumentException("symbolicName cannot be null");
+        if (symbolicName == null) {
+            throw new IllegalArgumentException("symbolicName cannot be null");
+        }
 
         VersionRange range;
         if (versionRange != null) {
@@ -480,8 +505,9 @@ public class PackageAdminImpl implements PackageAdmin {
                 if (generation.getSymbolicName().equals(symbolicName)
                         && range.includes(generation.getVersion())) {
                     sortedSet.add(generation);
-                    if (LOGGER.isLoggable(Level.FINEST))
+                    if (LOGGER.isLoggable(Level.FINEST)) {
                         LOGGER.finest("Added bundle generation " + generation);
+                    }
                 }
             }
         }
@@ -489,7 +515,9 @@ public class PackageAdminImpl implements PackageAdmin {
         List<Bundle> list = new ArrayList<>();
         for (Generation generation : sortedSet) {
             BundleController bundleController = generation.getBundleController();
-            if (!list.contains(bundleController)) list.add(bundleController);
+            if (!list.contains(bundleController)) {
+                list.add(bundleController);
+            }
         }
 
         Bundle[] result = list.isEmpty() ? null : list.toArray(new Bundle[list.size()]);
@@ -540,7 +568,9 @@ public class PackageAdminImpl implements PackageAdmin {
                                 ((FragmentGeneration) generation).getHost().getBundleController());
                     }
                 }
-                if (!hosts.isEmpty()) result = hosts.toArray(new Bundle[hosts.size()]);
+                if (!hosts.isEmpty()) {
+                    result = hosts.toArray(new Bundle[hosts.size()]);
+                }
             } else {
                 LOGGER.warning("Bundle does not belong to this framework instance");
             }

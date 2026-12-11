@@ -72,13 +72,21 @@ public class ImportDescription {
     @Override
     @SuppressWarnings({"SimplifiableIfStatement"})
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof ImportDescription)) return false;
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof ImportDescription)) {
+            return false;
+        }
 
         ImportDescription that = (ImportDescription) o;
 
-        if (!packageNames.equals(that.packageNames)) return false;
-        if (!parameters.equals(that.parameters)) return false;
+        if (!packageNames.equals(that.packageNames)) {
+            return false;
+        }
+        if (!parameters.equals(that.parameters)) {
+            return false;
+        }
         return resolution == that.resolution;
     }
 
@@ -94,7 +102,9 @@ public class ImportDescription {
         StringBuilder builder = new StringBuilder();
 
         for (String pkg : packageNames) {
-            if (builder.length() > 0) builder.append(";");
+            if (builder.length() > 0) {
+                builder.append(";");
+            }
             builder.append(pkg);
         }
         builder.append(";resolution:=");

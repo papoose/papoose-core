@@ -22,9 +22,15 @@ public enum FragmentAttachmentDirective {
      * @throws IllegalArgumentException if the string matches no directive value
      */
     public static FragmentAttachmentDirective parseFragmentDescription(String string) {
-        if (Constants.FRAGMENT_ATTACHMENT_ALWAYS.equals(string)) return ALWAYS;
-        if (Constants.FRAGMENT_ATTACHMENT_NEVER.equals(string)) return NEVER;
-        if (Constants.FRAGMENT_ATTACHMENT_RESOLVETIME.equals(string)) return RESOLVE_TIME;
+        if (Constants.FRAGMENT_ATTACHMENT_ALWAYS.equals(string)) {
+            return ALWAYS;
+        }
+        if (Constants.FRAGMENT_ATTACHMENT_NEVER.equals(string)) {
+            return NEVER;
+        }
+        if (Constants.FRAGMENT_ATTACHMENT_RESOLVETIME.equals(string)) {
+            return RESOLVE_TIME;
+        }
         throw new IllegalArgumentException("No enum const FragmentAttachmentDirective." + string);
     }
 }

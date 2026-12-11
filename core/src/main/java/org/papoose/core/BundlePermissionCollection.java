@@ -38,21 +38,27 @@ class BundlePermissionCollection extends PermissionCollection {
     }
 
     public void add(Permission permission) {
-        if (isReadOnly()) throw new SecurityException("Collection is read only");
+        if (isReadOnly()) {
+            throw new SecurityException("Collection is read only");
+        }
 
         permissions.add(permission);
     }
 
     public boolean implies(Permission permission) {
         Permissions p = PERMISSIONS.get(location);
-        if (p == null) p = DEFAULT_PERMISSIONS;
+        if (p == null) {
+            p = DEFAULT_PERMISSIONS;
+        }
 
         return p.implies(permission) || permissions.implies(permission);
     }
 
     public Enumeration<Permission> elements() {
         Permissions p = PERMISSIONS.get(location);
-        if (p == null) p = DEFAULT_PERMISSIONS;
+        if (p == null) {
+            p = DEFAULT_PERMISSIONS;
+        }
 
         return p.elements();
     }

@@ -26,7 +26,9 @@ abstract class CompareExpr implements Expr {
         try {
             Object object = dictionary.get(attribute);
 
-            if (object == null) return false;
+            if (object == null) {
+                return false;
+            }
 
             Object test;
             if (isScalar(object)) {
@@ -36,14 +38,16 @@ abstract class CompareExpr implements Expr {
 
                 for (int i = 0; i < length; i++) {
                     Object element = Array.get(object, i);
-                    if (isScalar(element) && testPair(element, convert(element, value)))
+                    if (isScalar(element) && testPair(element, convert(element, value))) {
                         return true;
+                    }
                 }
                 return false;
             } else if (object instanceof Collection) {
                 for (Object element : (Collection) object) {
-                    if (isScalar(element) && testPair(element, convert(element, value)))
+                    if (isScalar(element) && testPair(element, convert(element, value))) {
                         return true;
+                    }
                 }
                 return false;
             } else {

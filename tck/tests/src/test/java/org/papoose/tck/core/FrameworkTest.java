@@ -104,7 +104,9 @@ public class FrameworkTest extends BaseTest {
 
     private Bundle findBundle(String name) {
         for (Bundle bundle : context.getBundles()) {
-            if (bundle.getSymbolicName().equals(name)) return bundle;
+            if (bundle.getSymbolicName().equals(name)) {
+                return bundle;
+            }
         }
         return null;
     }

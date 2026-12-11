@@ -44,13 +44,17 @@ public class AttributeUtils {
 
             public Enumeration<String> keys() {
                 Set<String> set = new HashSet<>();
-                for (Object key : attributes.keySet()) set.add(key.toString());
+                for (Object key : attributes.keySet()) {
+                    set.add(key.toString());
+                }
                 return Collections.enumeration(set);
             }
 
             public Enumeration<String> elements() {
                 List<String> values = new ArrayList<>(attributes.size());
-                for (Object value : attributes.values()) values.add(value.toString());
+                for (Object value : attributes.values()) {
+                    values.add(value.toString());
+                }
                 return Collections.enumeration(values);
             }
 
@@ -93,7 +97,9 @@ public class AttributeUtils {
 
             public Enumeration<String> keys() {
                 Set<String> set = new HashSet<>();
-                for (Object key : attributes.keySet()) set.add(key.toString());
+                for (Object key : attributes.keySet()) {
+                    set.add(key.toString());
+                }
                 return Collections.enumeration(set);
             }
 
@@ -120,11 +126,12 @@ public class AttributeUtils {
                 if (result != null && result.length() > 0 && result.charAt(0) == '%') {
                     result = result.substring(1);
 
-                    if (resourceBundle != null)
+                    if (resourceBundle != null) {
                         try {
                             result = resourceBundle.getString(result);
                         } catch (MissingResourceException ignore) {
                         }
+                    }
                 }
                 return result;
             }
@@ -167,11 +174,12 @@ public class AttributeUtils {
 
             Util.parseParameters(exportDescription, description, parameters, true, paths);
 
-            if (parameters.containsKey(Constants.PACKAGE_SPECIFICATION_VERSION))
+            if (parameters.containsKey(Constants.PACKAGE_SPECIFICATION_VERSION)) {
                 parameters.put(
                         Constants.PACKAGE_SPECIFICATION_VERSION,
                         Version.parseVersion(
                                 (String) parameters.get(Constants.PACKAGE_SPECIFICATION_VERSION)));
+            }
 
             if (!parameters.containsKey(Constants.VERSION_ATTRIBUTE)) {
                 if (parameters.containsKey(Constants.PACKAGE_SPECIFICATION_VERSION)) {
@@ -190,15 +198,18 @@ public class AttributeUtils {
             if (parameters.containsKey(Constants.PACKAGE_SPECIFICATION_VERSION)
                     && !parameters
                             .get(Constants.PACKAGE_SPECIFICATION_VERSION)
-                            .equals(parameters.get(Constants.VERSION_ATTRIBUTE)))
+                            .equals(parameters.get(Constants.VERSION_ATTRIBUTE))) {
                 throw new BundleException("version and specification-version do not match");
+            }
 
-            if (parameters.containsKey(Constants.BUNDLE_SYMBOLICNAME_ATTRIBUTE))
+            if (parameters.containsKey(Constants.BUNDLE_SYMBOLICNAME_ATTRIBUTE)) {
                 throw new BundleException(
                         "Attempted to set bundle-symbolic-name in Export-Package");
+            }
 
-            if (parameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE))
+            if (parameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
                 throw new BundleException("Attempted to set bundle-version in Export-Package");
+            }
 
             parameters.put(Constants.BUNDLE_SYMBOLICNAME_ATTRIBUTE, bundleSymbolicName);
             parameters.put(Constants.BUNDLE_VERSION_ATTRIBUTE, bundleVersion);

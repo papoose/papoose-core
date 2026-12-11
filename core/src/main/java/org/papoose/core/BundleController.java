@@ -109,8 +109,9 @@ public class BundleController implements Bundle {
     }
 
     synchronized Executor getSerialExecutor() {
-        if (serialExecutor == null)
+        if (serialExecutor == null) {
             serialExecutor = new SerialExecutor(framework.getExecutorService());
+        }
 
         return serialExecutor;
     }
@@ -168,11 +169,13 @@ public class BundleController implements Bundle {
         }
 
         try {
-            if (!(currentGeneration instanceof BundleGeneration))
+            if (!(currentGeneration instanceof BundleGeneration)) {
                 throw new BundleException("Cannot start fragment or extension bundle");
+            }
 
-            if (currentGeneration.getState() == UNINSTALLED)
+            if (currentGeneration.getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             Papoose framework = getFramework();
             BundleGeneration bundleGeneration = (BundleGeneration) currentGeneration;
@@ -195,8 +198,9 @@ public class BundleController implements Bundle {
         }
 
         try {
-            if (currentGeneration.getState() == UNINSTALLED)
+            if (currentGeneration.getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             Papoose framework = getFramework();
             BundleGeneration bundleGeneration = (BundleGeneration) getCurrentGeneration();
@@ -224,8 +228,9 @@ public class BundleController implements Bundle {
         }
 
         try {
-            if (currentGeneration.getState() == UNINSTALLED)
+            if (currentGeneration.getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             Papoose framework = getFramework();
             BundleGeneration bundleGeneration = (BundleGeneration) getCurrentGeneration();
@@ -248,8 +253,9 @@ public class BundleController implements Bundle {
         }
 
         try {
-            if (currentGeneration.getState() == UNINSTALLED)
+            if (currentGeneration.getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             Papoose framework = getFramework();
             BundleGeneration bundleGeneration = (BundleGeneration) getCurrentGeneration();
@@ -272,8 +278,9 @@ public class BundleController implements Bundle {
         }
 
         try {
-            if (currentGeneration.getState() == UNINSTALLED)
+            if (currentGeneration.getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             Papoose framework = getFramework();
 
@@ -308,24 +315,27 @@ public class BundleController implements Bundle {
 
     /** {@inheritDoc} */
     public ServiceReference[] getRegisteredServices() {
-        if (getState() == UNINSTALLED)
+        if (getState() == UNINSTALLED) {
             throw new IllegalStateException("This bundle is uninstalled");
+        }
 
         return new ServiceReference[0]; // TODO: Implement this method.
     }
 
     /** {@inheritDoc} */
     public ServiceReference[] getServicesInUse() {
-        if (getState() == UNINSTALLED)
+        if (getState() == UNINSTALLED) {
             throw new IllegalStateException("This bundle is uninstalled");
+        }
 
         return new ServiceReference[0]; // TODO: Implement this method.
     }
 
     /** {@inheritDoc} */
     public boolean hasPermission(Object object) {
-        if (getState() == UNINSTALLED)
+        if (getState() == UNINSTALLED) {
             throw new IllegalStateException("This bundle is uninstalled");
+        }
 
         return getCurrentGeneration().hasPermission(object);
     }
@@ -342,12 +352,15 @@ public class BundleController implements Bundle {
         lock.readLock().lock();
 
         try {
-            if (getState() == UNINSTALLED)
+            if (getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             Generation currentGeneration = getCurrentGeneration();
 
-            if (currentGeneration instanceof FragmentGeneration) return null;
+            if (currentGeneration instanceof FragmentGeneration) {
+                return null;
+            }
 
             if (getState() == Bundle.INSTALLED) {
                 getFramework().getBundleManager().resolve(this);
@@ -383,8 +396,9 @@ public class BundleController implements Bundle {
 
         ArchiveStore archiveStore = getCurrentGeneration().getArchiveStore();
 
-        if (locale != null && locale.length() == 0)
+        if (locale != null && locale.length() == 0) {
             return AttributeUtils.allocateReadOnlyDictionary(archiveStore.getAttributes());
+        }
 
         L18nResourceBundle parent = I18nUtils.loadResourceBundle(archiveStore, null, null);
 
@@ -421,8 +435,9 @@ public class BundleController implements Bundle {
         lock.readLock().lock();
 
         try {
-            if (getState() == UNINSTALLED)
+            if (getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             if (getState() == Bundle.INSTALLED) {
                 getFramework().getBundleManager().resolve(this);
@@ -478,12 +493,15 @@ public class BundleController implements Bundle {
         lock.readLock().lock();
 
         try {
-            if (getState() == UNINSTALLED)
+            if (getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             Generation currentGeneration = getCurrentGeneration();
 
-            if (currentGeneration instanceof FragmentGeneration) return null;
+            if (currentGeneration instanceof FragmentGeneration) {
+                return null;
+            }
 
             if (getState() == Bundle.INSTALLED) {
                 getFramework().getBundleManager().resolve(this);
@@ -520,12 +538,15 @@ public class BundleController implements Bundle {
         try {
             SecurityUtils.checkAdminPermission(this, AdminPermission.RESOURCE);
 
-            if (getState() == UNINSTALLED)
+            if (getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             Enumeration<URL> result =
                     getCurrentGeneration().getArchiveStore().findEntries(path, "*", true, false);
-            if (result == null) result = Collections.enumeration(Collections.<URL>emptySet());
+            if (result == null) {
+                result = Collections.enumeration(Collections.<URL>emptySet());
+            }
             final Enumeration<URL> enumeration = result;
             return new Enumeration<String>() {
                 public boolean hasMoreElements() {
@@ -554,8 +575,9 @@ public class BundleController implements Bundle {
         try {
             SecurityUtils.checkAdminPermission(this, AdminPermission.RESOURCE);
 
-            if (getState() == UNINSTALLED)
+            if (getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
 
             String path = "";
             String file = name;
@@ -611,8 +633,11 @@ public class BundleController implements Bundle {
                             .getArchiveStore()
                             .findEntries(path, filePattern, true, recurse);
 
-            if (enumeration != null)
-                while (enumeration.hasMoreElements()) entries.add(enumeration.nextElement());
+            if (enumeration != null) {
+                while (enumeration.hasMoreElements()) {
+                    entries.add(enumeration.nextElement());
+                }
+            }
 
             if (currentGeneration instanceof BundleGeneration) {
                 BundleGeneration bundleGeneration = (BundleGeneration) currentGeneration;
@@ -622,9 +647,11 @@ public class BundleController implements Bundle {
                             fragment.getArchiveStore()
                                     .findEntries(path, filePattern, true, recurse);
 
-                    if (enumeration != null)
-                        while (enumeration.hasMoreElements())
+                    if (enumeration != null) {
+                        while (enumeration.hasMoreElements()) {
                             entries.add(enumeration.nextElement());
+                        }
+                    }
                 }
             }
 
@@ -641,9 +668,13 @@ public class BundleController implements Bundle {
         lock.readLock().lock();
 
         try {
-            if (getState() < Bundle.STARTING) return null;
+            if (getState() < Bundle.STARTING) {
+                return null;
+            }
 
-            if (bundleContext == null) bundleContext = new BundleContextProxy(this);
+            if (bundleContext == null) {
+                bundleContext = new BundleContextProxy(this);
+            }
 
             return bundleContext;
         } finally {
@@ -728,11 +759,15 @@ public class BundleController implements Bundle {
 
         try {
             if (bundleListener instanceof SynchronousBundleListener) {
-                if (syncBundleListeners == null) syncBundleListeners = new CopyOnWriteArraySet<>();
+                if (syncBundleListeners == null) {
+                    syncBundleListeners = new CopyOnWriteArraySet<>();
+                }
 
                 syncBundleListeners.add((SynchronousBundleListener) bundleListener);
             } else {
-                if (bundleListeners == null) bundleListeners = new CopyOnWriteArraySet<>();
+                if (bundleListeners == null) {
+                    bundleListeners = new CopyOnWriteArraySet<>();
+                }
 
                 bundleListeners.add(bundleListener);
             }
@@ -747,9 +782,13 @@ public class BundleController implements Bundle {
 
         try {
             if (bundleListener instanceof SynchronousBundleListener) {
-                if (syncBundleListeners != null) syncBundleListeners.remove(bundleListener);
+                if (syncBundleListeners != null) {
+                    syncBundleListeners.remove(bundleListener);
+                }
             } else {
-                if (bundleListeners != null) bundleListeners.remove(bundleListener);
+                if (bundleListeners != null) {
+                    bundleListeners.remove(bundleListener);
+                }
             }
         } finally {
             lock.writeLock().unlock();
@@ -760,7 +799,9 @@ public class BundleController implements Bundle {
         lock.writeLock().lock();
 
         try {
-            if (frameworkListeners == null) frameworkListeners = new CopyOnWriteArraySet<>();
+            if (frameworkListeners == null) {
+                frameworkListeners = new CopyOnWriteArraySet<>();
+            }
 
             frameworkListeners.add(frameworkListener);
         } finally {
@@ -772,7 +813,9 @@ public class BundleController implements Bundle {
         lock.writeLock().lock();
 
         try {
-            if (frameworkListeners != null) frameworkListeners.remove(frameworkListener);
+            if (frameworkListeners != null) {
+                frameworkListeners.remove(frameworkListener);
+            }
         } finally {
             lock.writeLock().unlock();
         }
@@ -787,7 +830,9 @@ public class BundleController implements Bundle {
 
         try {
             if (serviceListener instanceof AllServiceListener) {
-                if (allServiceListeners == null) allServiceListeners = new CopyOnWriteArraySet<>();
+                if (allServiceListeners == null) {
+                    allServiceListeners = new CopyOnWriteArraySet<>();
+                }
 
                 if (!allServiceListeners.add(
                         new ServiceListenerWithFilter(serviceListener, filter))) {
@@ -796,7 +841,9 @@ public class BundleController implements Bundle {
                                     + filter);
                 }
             } else {
-                if (serviceListeners == null) serviceListeners = new CopyOnWriteArraySet<>();
+                if (serviceListeners == null) {
+                    serviceListeners = new CopyOnWriteArraySet<>();
+                }
 
                 if (!serviceListeners.add(new ServiceListenerWithFilter(serviceListener, filter))) {
                     LOGGER.warning(
@@ -814,16 +861,19 @@ public class BundleController implements Bundle {
 
         try {
             if (serviceListener instanceof AllServiceListener) {
-                if (allServiceListeners != null)
+                if (allServiceListeners != null) {
                     allServiceListeners.remove(new ServiceListenerWithFilter(serviceListener));
+                }
             } else {
-                if (serviceListeners != null)
+                if (serviceListeners != null) {
                     serviceListeners.remove(new ServiceListenerWithFilter(serviceListener));
+                }
             }
 
-            if (serviceListeners != null)
+            if (serviceListeners != null) {
                 serviceListeners.remove(
                         new ServiceListenerWithFilter(serviceListener, DefaultFilter.TRUE));
+            }
         } finally {
             lock.writeLock().unlock();
         }
@@ -833,13 +883,23 @@ public class BundleController implements Bundle {
         lock.writeLock().lock();
 
         try {
-            if (syncBundleListeners != null) syncBundleListeners.clear();
-            if (bundleListeners != null) bundleListeners.clear();
+            if (syncBundleListeners != null) {
+                syncBundleListeners.clear();
+            }
+            if (bundleListeners != null) {
+                bundleListeners.clear();
+            }
 
-            if (frameworkListeners != null) frameworkListeners.clear();
+            if (frameworkListeners != null) {
+                frameworkListeners.clear();
+            }
 
-            if (serviceListeners != null) serviceListeners.clear();
-            if (allServiceListeners != null) allServiceListeners.clear();
+            if (serviceListeners != null) {
+                serviceListeners.clear();
+            }
+            if (allServiceListeners != null) {
+                allServiceListeners.clear();
+            }
         } finally {
             lock.writeLock().unlock();
         }

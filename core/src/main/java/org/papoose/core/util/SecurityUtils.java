@@ -276,7 +276,9 @@ public class SecurityUtils {
         while (enumeration.hasMoreElements()) {
             entry = enumeration.nextElement();
 
-            if (entry.isDirectory() || entry.getName().startsWith("META-INF")) continue;
+            if (entry.isDirectory() || entry.getName().startsWith("META-INF")) {
+                continue;
+            }
 
             Certificate[] certificates = entry.getCertificates();
 
@@ -308,7 +310,9 @@ public class SecurityUtils {
                 }
             }
 
-            if (certificates == null || certificates.length == 0) return null;
+            if (certificates == null || certificates.length == 0) {
+                return null;
+            }
 
             List<List<Certificate>> chains = getRootChains(certificates, trustManager);
 
@@ -330,13 +334,16 @@ public class SecurityUtils {
                         }
                     }
 
-                    if (!found) iter2.remove();
+                    if (!found) {
+                        iter2.remove();
+                    }
                 }
             }
 
             if (certificateChains.isEmpty()) {
-                if (numberOfChainsEncountered > 0)
+                if (numberOfChainsEncountered > 0) {
                     LOGGER.warning("Bad signers for " + archive.getName());
+                }
 
                 return null;
             }
@@ -378,18 +385,24 @@ public class SecurityUtils {
             if (!((X509Certificate) certificates[i + 1])
                     .getSubjectDN()
                     .equals(certificate.getIssuerDN())) {
-                if (!revoked && trustManager.trusted(certificate)) chains.add(chain);
+                if (!revoked && trustManager.trusted(certificate)) {
+                    chains.add(chain);
+                }
 
                 revoked = false;
 
-                if (!chain.isEmpty()) chain = new ArrayList<>();
+                if (!chain.isEmpty()) {
+                    chain = new ArrayList<>();
+                }
             }
         }
 
         if (!revoked) {
             chain.add(certificates[certificates.length - 1]);
 
-            if (trustManager.trusted(certificates[certificates.length - 1])) chains.add(chain);
+            if (trustManager.trusted(certificates[certificates.length - 1])) {
+                chains.add(chain);
+            }
         }
 
         return chains;

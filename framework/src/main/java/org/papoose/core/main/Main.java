@@ -157,20 +157,27 @@ public class Main {
                 String[] tokens = key.split("\\.");
                 int level = -1;
                 try {
-                    if (tokens.length == 4) level = Integer.parseInt(tokens[3]);
+                    if (tokens.length == 4) {
+                        level = Integer.parseInt(tokens[3]);
+                    }
                 } catch (NumberFormatException nfe) {
                     LOGGER.log(Level.WARNING, "Unable to parse bundle start level " + key, nfe);
                 }
                 String[] urls = configuration.getProperty(key).split(" ");
 
                 for (String url : urls) {
-                    if (url.charAt(0) == '"') url = url.substring(1, url.length() - 1);
+                    if (url.charAt(0) == '"') {
+                        url = url.substring(1, url.length() - 1);
+                    }
 
                     try {
                         Bundle bundle = context.installBundle(url);
-                        if (startLevel != null && level >= 0)
+                        if (startLevel != null && level >= 0) {
                             startLevel.setBundleStartLevel(bundle, level);
-                        if (key.startsWith("papoose.auto.start")) start.add(bundle);
+                        }
+                        if (key.startsWith("papoose.auto.start")) {
+                            start.add(bundle);
+                        }
                     } catch (BundleException be) {
                         LOGGER.log(Level.WARNING, "Unable to install " + url, be);
                     }

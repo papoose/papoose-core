@@ -24,7 +24,9 @@ class ContentHandlerHolder implements Comparable<ContentHandlerHolder> {
     }
 
     public int compareTo(ContentHandlerHolder holder) {
-        if (handler instanceof ContentHandlerNotFound) return -1;
+        if (handler instanceof ContentHandlerNotFound) {
+            return -1;
+        }
         return rank.compareTo(holder.rank);
     }
 }

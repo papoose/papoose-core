@@ -45,7 +45,9 @@ public class MemoryStore implements Store {
      * @throws IllegalArgumentException if {@code clock} is null
      */
     public MemoryStore(Clock clock) {
-        if (clock == null) throw new IllegalArgumentException("Clock cannot be null");
+        if (clock == null) {
+            throw new IllegalArgumentException("Clock cannot be null");
+        }
 
         this.clock = clock;
     }
@@ -73,10 +75,15 @@ public class MemoryStore implements Store {
 
     public synchronized BundleStore allocateBundleStore(long bundleId, String location)
             throws BundleException {
-        if (bundleId <= 0) throw new BundleException("Invalid bundle id " + bundleId);
-        if (location == null) throw new BundleException("Invalid location " + location);
-        if (properties.containsKey(GENERATION_KEY + bundleId))
+        if (bundleId <= 0) {
+            throw new BundleException("Invalid bundle id " + bundleId);
+        }
+        if (location == null) {
+            throw new BundleException("Invalid location " + location);
+        }
+        if (properties.containsKey(GENERATION_KEY + bundleId)) {
             throw new BundleException("Bundle already exists with id " + bundleId);
+        }
 
         properties.setProperty(GENERATION_KEY + bundleId, "-1");
 

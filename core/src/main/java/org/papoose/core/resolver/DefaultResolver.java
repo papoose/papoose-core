@@ -68,8 +68,9 @@ public class DefaultResolver implements Resolver {
 
             for (int i = 0; i < bootDelegates.length; i++) {
                 bootDelegates[i] = bootDelegates[i].trim();
-                if (bootDelegates[i].endsWith(".*"))
+                if (bootDelegates[i].endsWith(".*")) {
                     bootDelegates[i] = bootDelegates[i].substring(0, bootDelegates[i].length() - 1);
+                }
             }
         }
     }
@@ -110,8 +111,9 @@ public class DefaultResolver implements Resolver {
 
                     for (String packageName : exportDescription.getPackageNames()) {
                         List<BundleGeneration> bundleList = indexByPackage.get(packageName);
-                        if (bundleList == null)
+                        if (bundleList == null) {
                             indexByPackage.put(packageName, bundleList = new ArrayList<>());
+                        }
 
                         bundleList.add((BundleGeneration) generation);
                     }
@@ -140,11 +142,15 @@ public class DefaultResolver implements Resolver {
                         bundle.getArchiveStore().getExportDescriptions()) {
                     for (String packageName : exportDescription.getPackageNames()) {
                         List<BundleGeneration> bundleList = indexByPackage.get(packageName);
-                        if (bundleList == null) continue;
+                        if (bundleList == null) {
+                            continue;
+                        }
 
                         bundleList.remove(bundle);
 
-                        if (bundleList.isEmpty()) indexByPackage.remove(packageName);
+                        if (bundleList.isEmpty()) {
+                            indexByPackage.remove(packageName);
+                        }
                     }
                 }
             }
@@ -153,15 +159,21 @@ public class DefaultResolver implements Resolver {
 
     /** {@inheritDoc} */
     public Set<Solution> resolve(Generation generation) throws BundleException {
-        if (generation == null) throw new IllegalArgumentException("Bundle cannot be null");
+        if (generation == null) {
+            throw new IllegalArgumentException("Bundle cannot be null");
+        }
 
         synchronized (lock) {
-            if (!bundles.contains(generation))
+            if (!bundles.contains(generation)) {
                 throw new IllegalArgumentException(
                         "Bundle does not belong to this framework instance");
-            if (generation.getState() != Bundle.INSTALLED)
+            }
+            if (generation.getState() != Bundle.INSTALLED) {
                 throw new BundleException("Bundle not in INSTALLED STATE");
-            if (framework == null) throw new IllegalStateException("Framework has not started");
+            }
+            if (framework == null) {
+                throw new IllegalStateException("Framework has not started");
+            }
 
             Set<Candidate> canonicalSet = ResolverUtils.collectCanonicalSet(bundles);
 
@@ -172,9 +184,10 @@ public class DefaultResolver implements Resolver {
                 LOGGER.log(Level.FINEST, "Incompatible collection of host and fragments", ie);
             }
 
-            if (result == null)
+            if (result == null) {
                 throw new BundleException(
                         "No consistent solution set found for " + generation.getBundleController());
+            }
 
             Set<Solution> solutions = extractSolutions(result);
 
@@ -185,17 +198,24 @@ public class DefaultResolver implements Resolver {
     public Set<Solution> resolve(
             BundleGeneration bundleGeneration, ImportDescription importDescription)
             throws BundleException {
-        if (bundleGeneration == null) throw new IllegalArgumentException("Bundle cannot be null");
-        if (importDescription == null)
+        if (bundleGeneration == null) {
+            throw new IllegalArgumentException("Bundle cannot be null");
+        }
+        if (importDescription == null) {
             throw new IllegalArgumentException("ImportDescription cannot be null");
+        }
 
         synchronized (lock) {
-            if (!bundles.contains(bundleGeneration))
+            if (!bundles.contains(bundleGeneration)) {
                 throw new IllegalArgumentException(
                         "Bundle does not belong to this framework instance");
-            if ((bundleGeneration.getState() & (Bundle.INSTALLED | Bundle.UNINSTALLED)) != 0)
+            }
+            if ((bundleGeneration.getState() & (Bundle.INSTALLED | Bundle.UNINSTALLED)) != 0) {
                 throw new BundleException("Bundle not already resolved");
-            if (framework == null) throw new IllegalStateException("Framework has not started");
+            }
+            if (framework == null) {
+                throw new IllegalStateException("Framework has not started");
+            }
 
             Set<Candidate> canonicalSet = ResolverUtils.collectCanonicalSet(bundles);
             CheckPoint result = null;
@@ -208,7 +228,9 @@ public class DefaultResolver implements Resolver {
                 LOGGER.log(Level.FINEST, "Incompatible collection of host and fragments", ie);
             }
 
-            if (result == null) throw new BundleException("No consistent solution set found");
+            if (result == null) {
+                throw new BundleException("No consistent solution set found");
+            }
 
             result.resolveCompleted();
 
@@ -252,8 +274,9 @@ public class DefaultResolver implements Resolver {
             List<FragmentGeneration> fragments =
                     new ArrayList<>(candidateBundle.getFragments().size());
 
-            for (FragmentGeneration boundFragment : candidateBundle.getFragments())
+            for (FragmentGeneration boundFragment : candidateBundle.getFragments()) {
                 fragments.add(boundFragment);
+            }
 
             solutions.add(
                     new Solution(
@@ -296,14 +319,18 @@ public class DefaultResolver implements Resolver {
                                 Level.FINEST, "Incompatible collection of host and fragments", ie);
                     }
 
-                    if (result != null) break;
+                    if (result != null) {
+                        break;
+                    }
                 }
             } else if (generation instanceof FragmentGeneration) {
                 FragmentGeneration fragmentGeneration = (FragmentGeneration) generation;
                 List<Candidate> hostCandidates =
                         ResolverUtils.collectAvailableHosts((FragmentGeneration) generation);
 
-                if (hostCandidates.isEmpty()) return null;
+                if (hostCandidates.isEmpty()) {
+                    return null;
+                }
 
                 for (Candidate hostCandidate : hostCandidates) {
                     if (hostCandidate instanceof Resolved) {
@@ -346,12 +373,16 @@ public class DefaultResolver implements Resolver {
                         }
                     }
 
-                    if (result != null) break;
+                    if (result != null) {
+                        break;
+                    }
                 }
             } else if (generation instanceof FrameworkExtensionGeneration) {
             }
 
-            if (result != null) result.resolveCompleted();
+            if (result != null) {
+                result.resolveCompleted();
+            }
         }
 
         return result;
@@ -412,7 +443,9 @@ public class DefaultResolver implements Resolver {
                     }
                 }
 
-                if (result != null) return result;
+                if (result != null) {
+                    return result;
+                }
             }
 
             for (Candidate candidate :
@@ -438,10 +471,14 @@ public class DefaultResolver implements Resolver {
                     assert false;
                 }
 
-                if (result != null) return result;
+                if (result != null) {
+                    return result;
+                }
             }
 
-            if (requireDescription.getResolution() == Resolution.MANDATORY) return null;
+            if (requireDescription.getResolution() == Resolution.MANDATORY) {
+                return null;
+            }
         }
 
         return resolveWires(checkPoint);
@@ -471,7 +508,9 @@ public class DefaultResolver implements Resolver {
             if (bootDelegate) {
                 CheckPoint result = resolveWires(checkPoint.newCheckPoint(targetImport));
 
-                if (result != null) return result;
+                if (result != null) {
+                    return result;
+                }
             } else {
                 boolean importExportOverlap = false;
 
@@ -507,9 +546,10 @@ public class DefaultResolver implements Resolver {
                                     resolveWires(checkPoint.newCheckPoint(candidateWiring));
 
                             if (result != null) {
-                                if (importExportOverlap)
+                                if (importExportOverlap) {
                                     result.getResolving()
                                             .removeExport(targetImport.getPackageName());
+                                }
                                 return result;
                             }
                         }
@@ -541,11 +581,12 @@ public class DefaultResolver implements Resolver {
                                                         candidateWiring, resolved));
 
                                 if (result != null) {
-                                    if (importExportOverlap)
+                                    if (importExportOverlap) {
                                         assertTrue(
                                                 result.getResolving()
                                                         .removeExport(
                                                                 targetImport.getPackageName()));
+                                    }
                                     return result;
                                 }
                             }
@@ -565,10 +606,11 @@ public class DefaultResolver implements Resolver {
                                             checkPoint.newCheckPoint(candidateWiring, unBound));
 
                             if (result != null) {
-                                if (importExportOverlap)
+                                if (importExportOverlap) {
                                     assertTrue(
                                             result.getResolving()
                                                     .removeExport(targetImport.getPackageName()));
+                                }
                                 return result;
                             }
                         }
@@ -596,10 +638,11 @@ public class DefaultResolver implements Resolver {
                                     resolveWires(checkPoint.newCheckPoint(candidateWiring));
 
                             if (result != null) {
-                                if (importExportOverlap)
+                                if (importExportOverlap) {
                                     assertTrue(
                                             result.getResolving()
                                                     .removeExport(targetImport.getPackageName()));
+                                }
                                 return result;
                             }
                         }
@@ -609,7 +652,9 @@ public class DefaultResolver implements Resolver {
                 if (importExportOverlap) {
                     CheckPoint result = resolveWires(checkPoint.newCheckPoint(targetImport));
 
-                    if (result != null) return result;
+                    if (result != null) {
+                        return result;
+                    }
                 }
             }
 
@@ -663,7 +708,9 @@ public class DefaultResolver implements Resolver {
 
         Set<CandidateWiring> result = new HashSet<>();
 
-        if (candidate instanceof CandidateBundle) return result;
+        if (candidate instanceof CandidateBundle) {
+            return result;
+        }
 
         CandidateBundle candidateBundle = (CandidateBundle) candidate;
 
@@ -692,16 +739,18 @@ public class DefaultResolver implements Resolver {
             Set<CandidateBundle> used, Set<CandidateWiring> impliedCandidateWirings) {
         Map<String, CandidateWiring> implied = new HashMap<>(impliedCandidateWirings.size());
 
-        for (CandidateWiring wire : impliedCandidateWirings)
+        for (CandidateWiring wire : impliedCandidateWirings) {
             implied.put(wire.getPackageName(), wire);
+        }
 
         for (CandidateBundle candidate : used) {
             for (CandidateWiring candidateWiring : candidate.getWirings()) {
                 String packageName = candidateWiring.getPackageName();
                 if (implied.containsKey(packageName)
                         && candidate.getBundleGeneration()
-                                != implied.get(packageName).getCandidate().getGeneration())
+                                != implied.get(packageName).getCandidate().getGeneration()) {
                     return false;
+                }
             }
         }
 
@@ -722,30 +771,34 @@ public class DefaultResolver implements Resolver {
                     VersionRange range =
                             (VersionRange) importParameters.get(Constants.VERSION_ATTRIBUTE);
                     if (!range.includes(
-                            (Version) exportParameters.get(Constants.VERSION_ATTRIBUTE)))
+                            (Version) exportParameters.get(Constants.VERSION_ATTRIBUTE))) {
                         return false;
+                    }
                 }
                 if (importParameters.containsKey(Constants.PACKAGE_SPECIFICATION_VERSION)) {
                     VersionRange range =
                             (VersionRange)
                                     importParameters.get(Constants.PACKAGE_SPECIFICATION_VERSION);
                     if (!range.includes(
-                            (Version) exportParameters.get(Constants.VERSION_ATTRIBUTE)))
+                            (Version) exportParameters.get(Constants.VERSION_ATTRIBUTE))) {
                         return false;
+                    }
                 }
                 if (importParameters.containsKey(Constants.BUNDLE_SYMBOLICNAME_ATTRIBUTE)) {
                     String symbolicName =
                             (String) importParameters.get(Constants.BUNDLE_SYMBOLICNAME_ATTRIBUTE);
                     if (!symbolicName.equals(
-                            candidateExport.getCandidate().getGeneration().getSymbolicName()))
+                            candidateExport.getCandidate().getGeneration().getSymbolicName())) {
                         return false;
+                    }
                 }
                 if (importParameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
                     VersionRange range =
                             (VersionRange) importParameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
                     if (!range.includes(
-                            candidateExport.getCandidate().getGeneration().getVersion()))
+                            candidateExport.getCandidate().getGeneration().getVersion())) {
                         return false;
+                    }
                 }
 
                 Set<String> importKeys = new HashSet<>(importParameters.keySet());
@@ -762,15 +815,21 @@ public class DefaultResolver implements Resolver {
                     if (exportParameters.containsKey(importKey)
                             && !importParameters
                                     .get(importKey)
-                                    .equals(exportParameters.get(importKey))) return false;
+                                    .equals(exportParameters.get(importKey))) {
+                        return false;
+                    }
                 }
 
                 for (String mandatoryExportKey : exportDescription.getMandatory()) {
-                    if (!importParameters.containsKey(mandatoryExportKey)) return false;
+                    if (!importParameters.containsKey(mandatoryExportKey)) {
+                        return false;
+                    }
 
                     if (!exportParameters
                             .get(mandatoryExportKey)
-                            .equals(importParameters.get(mandatoryExportKey))) return false;
+                            .equals(importParameters.get(mandatoryExportKey))) {
+                        return false;
+                    }
                 }
 
                 return true;

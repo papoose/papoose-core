@@ -27,7 +27,9 @@ class ContentHandlerFactoryImpl implements ContentHandlerFactory {
 
             String packagePrefixList = System.getProperty("java.content.handler.pkgs", "");
 
-            if (packagePrefixList.length() != 0) packagePrefixList += "|";
+            if (packagePrefixList.length() != 0) {
+                packagePrefixList += "|";
+            }
 
             packagePrefixList += "sun.net.www.content";
 

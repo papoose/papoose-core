@@ -258,8 +258,12 @@ public class BoundHost extends UnResolved implements CandidateBundle {
                 getBundleGeneration().getArchiveStore().getImportDescriptions()) {
             for (String packageName : description.getPackageNames()) {
                 List<ImportDescription> list = descriptions.get(packageName);
-                if (list == null) descriptions.put(packageName, list = new ArrayList<>());
-                if (!list.contains(description)) list.add(description);
+                if (list == null) {
+                    descriptions.put(packageName, list = new ArrayList<>());
+                }
+                if (!list.contains(description)) {
+                    list.add(description);
+                }
             }
         }
 
@@ -268,8 +272,12 @@ public class BoundHost extends UnResolved implements CandidateBundle {
                     fragmentGeneration.getArchiveStore().getImportDescriptions()) {
                 for (String packageName : description.getPackageNames()) {
                     List<ImportDescription> list = descriptions.get(packageName);
-                    if (list == null) descriptions.put(packageName, list = new ArrayList<>());
-                    if (!list.contains(description)) list.add(description);
+                    if (list == null) {
+                        descriptions.put(packageName, list = new ArrayList<>());
+                    }
+                    if (!list.contains(description)) {
+                        list.add(description);
+                    }
                 }
             }
         }
@@ -296,9 +304,15 @@ public class BoundHost extends UnResolved implements CandidateBundle {
                 getBundleGeneration().getArchiveStore().getExportDescriptions()) {
             for (String packageName : description.getPackageNames()) {
                 List<ExportDescription> list = descriptions.get(packageName);
-                if (list == null) descriptions.put(packageName, list = new ArrayList<>());
-                if (!list.contains(description)) list.add(description);
-                if (!set.contains(description)) set.add(description);
+                if (list == null) {
+                    descriptions.put(packageName, list = new ArrayList<>());
+                }
+                if (!list.contains(description)) {
+                    list.add(description);
+                }
+                if (!set.contains(description)) {
+                    set.add(description);
+                }
             }
         }
 
@@ -309,9 +323,15 @@ public class BoundHost extends UnResolved implements CandidateBundle {
                         requiredBundle.getArchiveStore().getExportDescriptions()) {
                     for (String packageName : description.getPackageNames()) {
                         List<ExportDescription> list = descriptions.get(packageName);
-                        if (list == null) descriptions.put(packageName, list = new ArrayList<>());
-                        if (!list.contains(description)) list.add(description);
-                        if (!set.contains(description)) set.add(description);
+                        if (list == null) {
+                            descriptions.put(packageName, list = new ArrayList<>());
+                        }
+                        if (!list.contains(description)) {
+                            list.add(description);
+                        }
+                        if (!set.contains(description)) {
+                            set.add(description);
+                        }
                     }
                 }
             }
@@ -322,9 +342,15 @@ public class BoundHost extends UnResolved implements CandidateBundle {
                     fragmentGeneration.getArchiveStore().getExportDescriptions()) {
                 for (String packageName : description.getPackageNames()) {
                     List<ExportDescription> list = descriptions.get(packageName);
-                    if (list == null) descriptions.put(packageName, list = new ArrayList<>());
-                    if (!list.contains(description)) list.add(description);
-                    if (!set.contains(description)) set.add(description);
+                    if (list == null) {
+                        descriptions.put(packageName, list = new ArrayList<>());
+                    }
+                    if (!list.contains(description)) {
+                        list.add(description);
+                    }
+                    if (!set.contains(description)) {
+                        set.add(description);
+                    }
                 }
             }
         }

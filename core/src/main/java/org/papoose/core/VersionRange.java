@@ -37,12 +37,17 @@ public class VersionRange {
      *     {@code end}, or if {@code start} equals {@code end} and one end of the range is exclusive
      */
     public VersionRange(Version start, Version end, boolean startIncluding, boolean endIncluding) {
-        if (start == null) throw new IllegalArgumentException("Start is null");
+        if (start == null) {
+            throw new IllegalArgumentException("Start is null");
+        }
         if (end != null) {
             int result = start.compareTo(end);
-            if (result > 0) throw new IllegalArgumentException("Start must begin before end");
-            if (result == 0 && !(startIncluding && endIncluding))
+            if (result > 0) {
                 throw new IllegalArgumentException("Start must begin before end");
+            }
+            if (result == 0 && !(startIncluding && endIncluding)) {
+                throw new IllegalArgumentException("Start must begin before end");
+            }
         }
 
         this.start = start;
@@ -59,12 +64,18 @@ public class VersionRange {
      * @return {@code true} if this range includes the version
      */
     public boolean includes(Version version) {
-        if (version == null) version = DEFAULT_VERSION;
+        if (version == null) {
+            version = DEFAULT_VERSION;
+        }
         int result = start.compareTo(version);
-        if (result > 0 || (!startIncluding && result == 0)) return false;
+        if (result > 0 || (!startIncluding && result == 0)) {
+            return false;
+        }
         if (end != null) {
             result = end.compareTo(version);
-            if (result < 0 || (!endIncluding && result == 0)) return false;
+            if (result < 0 || (!endIncluding && result == 0)) {
+                return false;
+            }
         }
         return true;
     }
@@ -150,14 +161,24 @@ public class VersionRange {
     }
 
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
 
         final VersionRange that = (VersionRange) o;
 
-        if (endIncluding != that.endIncluding) return false;
-        if (startIncluding != that.startIncluding) return false;
-        if (end != null ? !end.equals(that.end) : that.end != null) return false;
+        if (endIncluding != that.endIncluding) {
+            return false;
+        }
+        if (startIncluding != that.startIncluding) {
+            return false;
+        }
+        if (end != null ? !end.equals(that.end) : that.end != null) {
+            return false;
+        }
         return start.equals(that.start);
     }
 
@@ -194,15 +215,18 @@ public class VersionRange {
 
         public void eatWhitespace() {
             try {
-                while (Character.isWhitespace(expression.charAt(pointer))) pointer++;
+                while (Character.isWhitespace(expression.charAt(pointer))) {
+                    pointer++;
+                }
             } catch (StringIndexOutOfBoundsException sioobe) {
                 throw new IllegalArgumentException("Invalid format");
             }
         }
 
         public void eat(String pattern) {
-            if (!expression.startsWith(pattern, pointer))
+            if (!expression.startsWith(pattern, pointer)) {
                 throw new IllegalArgumentException("Invalid format");
+            }
             pointer += pattern.length();
         }
 
@@ -217,7 +241,9 @@ public class VersionRange {
         public String eatVersion() {
             try {
                 int start = pointer;
-                while (isValid(expression.charAt(pointer))) pointer++;
+                while (isValid(expression.charAt(pointer))) {
+                    pointer++;
+                }
                 return expression.substring(start, pointer);
             } catch (StringIndexOutOfBoundsException e) {
                 throw new IllegalArgumentException("Invalid format");

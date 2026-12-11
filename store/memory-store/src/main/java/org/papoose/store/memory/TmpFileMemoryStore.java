@@ -76,15 +76,20 @@ public class TmpFileMemoryStore implements Store {
      *     properties file
      */
     public TmpFileMemoryStore(File root, Clock clock) {
-        if (root == null)
+        if (root == null) {
             throw new IllegalArgumentException("Root file for file store cannot be null");
-        if (clock == null) throw new IllegalArgumentException("Clock cannot be null");
+        }
+        if (clock == null) {
+            throw new IllegalArgumentException("Clock cannot be null");
+        }
 
         this.clock = clock;
 
         this.root = new File(root, "papoose");
 
-        if (LOGGER.isLoggable(Level.CONFIG)) LOGGER.config("root: " + this.root);
+        if (LOGGER.isLoggable(Level.CONFIG)) {
+            LOGGER.config("root: " + this.root);
+        }
 
         init();
     }
@@ -104,8 +109,9 @@ public class TmpFileMemoryStore implements Store {
     public void clear() throws PapooseException {
         File properties = new File(root, PROPERTIES_FILE);
         if (properties.exists()) {
-            if (LOGGER.isLoggable(Level.FINE))
+            if (LOGGER.isLoggable(Level.FINE)) {
                 LOGGER.fine(properties.toString() + " exists, will delete");
+            }
 
             if (!properties.delete()) {
                 PapooseException pe = new PapooseException("Unable to delete properties file");
@@ -116,8 +122,9 @@ public class TmpFileMemoryStore implements Store {
 
         File bundleRoot = FileUtils.buildPath(root, BUNDLES_DIR);
         if (bundleRoot.exists()) {
-            if (LOGGER.isLoggable(Level.FINE))
+            if (LOGGER.isLoggable(Level.FINE)) {
                 LOGGER.fine(bundleRoot.toString() + " exists, will delete");
+            }
 
             if (!FileUtils.delete(bundleRoot)) {
                 PapooseException pe = new PapooseException("Unable to delete bundles directory");
@@ -128,8 +135,9 @@ public class TmpFileMemoryStore implements Store {
 
         File systemRoot = FileUtils.buildPath(root, SYSTEM_DIR);
         if (systemRoot.exists()) {
-            if (LOGGER.isLoggable(Level.FINE))
+            if (LOGGER.isLoggable(Level.FINE)) {
                 LOGGER.fine(systemRoot.toString() + " exists, will delete");
+            }
 
             if (!FileUtils.delete(systemRoot)) {
                 PapooseException pe =
@@ -155,8 +163,9 @@ public class TmpFileMemoryStore implements Store {
     public synchronized BundleStore obtainSystemBundleStore() throws BundleException {
         File bundleRoot = new File(root, SYSTEM_DIR);
 
-        if (!bundleRoot.exists() && !bundleRoot.mkdirs())
+        if (!bundleRoot.exists() && !bundleRoot.mkdirs()) {
             throw new FatalError("Unable to create bundle store location: " + bundleRoot);
+        }
 
         BundleStore result =
                 new BundleTmpFileMemoryStore(
@@ -167,15 +176,21 @@ public class TmpFileMemoryStore implements Store {
 
     public synchronized BundleStore allocateBundleStore(long bundleId, String location)
             throws BundleException {
-        if (bundleId <= 0) throw new BundleException("Invalid bundle id " + bundleId);
-        if (location == null) throw new BundleException("Invalid location " + location);
+        if (bundleId <= 0) {
+            throw new BundleException("Invalid bundle id " + bundleId);
+        }
+        if (location == null) {
+            throw new BundleException("Invalid location " + location);
+        }
 
         File bundleRoot = FileUtils.buildPath(root, BUNDLES_DIR, bundleId);
 
-        if (bundleRoot.exists())
+        if (bundleRoot.exists()) {
             throw new BundleException("Bundle store location " + bundleRoot + " already exists");
-        if (!bundleRoot.mkdirs())
+        }
+        if (!bundleRoot.mkdirs()) {
             throw new FatalError("Unable to create bundle store location: " + bundleRoot);
+        }
 
         BundleStore result = new BundleTmpFileMemoryStore(bundleRoot, bundleId, location, clock);
 
@@ -227,7 +242,9 @@ public class TmpFileMemoryStore implements Store {
 
     private void init() {
         if (!this.root.exists()) {
-            if (!root.mkdirs()) throw new FatalError("Unable to create non-existant root: " + root);
+            if (!root.mkdirs()) {
+                throw new FatalError("Unable to create non-existant root: " + root);
+            }
         }
 
         File propertiesFile = new File(root, PROPERTIES_FILE);
@@ -239,8 +256,9 @@ public class TmpFileMemoryStore implements Store {
         }
 
         File bundlesRoot = new File(root, BUNDLES_DIR);
-        if (!bundlesRoot.exists() && !bundlesRoot.mkdirs())
+        if (!bundlesRoot.exists() && !bundlesRoot.mkdirs()) {
             throw new FatalError("Unable to create bundles root: " + bundlesRoot);
+        }
     }
 
     private void load() {

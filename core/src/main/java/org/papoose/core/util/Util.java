@@ -77,7 +77,9 @@ public final class Util {
         byte[] buffer = new byte[4096];
         int len;
 
-        while ((len = input.read(buffer)) != -1) output.write(buffer, 0, len);
+        while ((len = input.read(buffer)) != -1) {
+            output.write(buffer, 0, len);
+        }
     }
 
     /**
@@ -88,7 +90,9 @@ public final class Util {
      */
     public static void close(Closeable closeable) {
         try {
-            if (closeable != null) closeable.close();
+            if (closeable != null) {
+                closeable.close();
+            }
         } catch (IOException ioe) {
             LOGGER.log(Level.WARNING, "Problems closing closeable", ioe);
         }
@@ -149,13 +153,16 @@ public final class Util {
 
             return method;
         } catch (NoSuchMethodException e) {
-            if (LOGGER.isLoggable(Level.FINE))
+            if (LOGGER.isLoggable(Level.FINE)) {
                 LOGGER.fine(
                         pojoClass + " does not have method " + name + "(" + propertyClass + ")");
+            }
 
             Method method;
             for (Class<?> iface : propertyClass.getInterfaces()) {
-                if (LOGGER.isLoggable(Level.FINE)) LOGGER.fine("Searching interface " + iface);
+                if (LOGGER.isLoggable(Level.FINE)) {
+                    LOGGER.fine("Searching interface " + iface);
+                }
 
                 if ((method = getDeclaredMethod(name, pojoClass, iface)) != null) {
                     return method;
@@ -200,7 +207,9 @@ public final class Util {
      */
     public static boolean isValidPackageName(String path) {
         for (String token : path.split("\\.")) {
-            if (!isJavaIdentifier(token)) return false;
+            if (!isJavaIdentifier(token)) {
+                return false;
+            }
         }
 
         return true;
@@ -215,7 +224,9 @@ public final class Util {
     public static String[] parseNameAndValidate(String name) {
         assert name != null;
 
-        if ("*".equals(name)) return new String[] {""};
+        if ("*".equals(name)) {
+            return new String[] {""};
+        }
 
         List<String> values = new ArrayList<>();
         StringBuilder builder = new StringBuilder();
@@ -277,11 +288,18 @@ public final class Util {
     public static boolean isJavaIdentifier(String token) {
         assert token != null;
 
-        if (token.length() == 0) return false;
+        if (token.length() == 0) {
+            return false;
+        }
 
-        if (!Character.isJavaIdentifierStart(token.charAt(0))) return false;
-        for (int j = 1; j < token.length(); j++)
-            if (!Character.isJavaIdentifierPart(token.charAt(j))) return false;
+        if (!Character.isJavaIdentifierStart(token.charAt(0))) {
+            return false;
+        }
+        for (int j = 1; j < token.length(); j++) {
+            if (!Character.isJavaIdentifierPart(token.charAt(j))) {
+                return false;
+            }
+        }
 
         return true;
     }
@@ -333,7 +351,9 @@ public final class Util {
 
         int j = 0;
         for (int i = start; i < string.length() && j < pattern.length(); i++, j++) {
-            if (pattern.charAt(j) != string.charAt(i)) return false;
+            if (pattern.charAt(j) != string.charAt(i)) {
+                return false;
+            }
         }
         return j == pattern.length();
     }
@@ -420,8 +440,9 @@ public final class Util {
             } else if (token.endsWith(".*")) {
                 token = token.substring(0, token.length() - 1);
             }
-            if (token.contains("*"))
+            if (token.contains("*")) {
                 throw new BundleException("Package name not properly wildcarded");
+            }
 
             state.eatWhitespace();
 
@@ -477,9 +498,10 @@ public final class Util {
                             Set<String> set = new HashSet<>(packageNames.length);
 
                             for (String packageName : packageNames) {
-                                if (!isValidPackageName(packageName))
+                                if (!isValidPackageName(packageName)) {
                                     throw new BundleException(
                                             "Malformed package name: " + packageName);
+                                }
                                 set.add(packageName);
                             }
 
@@ -527,7 +549,9 @@ public final class Util {
 
             state.eatWhitespace();
 
-            if (state.isComplete()) return;
+            if (state.isComplete()) {
+                return;
+            }
 
             state.eat(";");
         }
@@ -582,9 +606,10 @@ public final class Util {
                             Set<String> set = new HashSet<>(packageNames.length);
 
                             for (String packageName : packageNames) {
-                                if (!isValidPackageName(packageName))
+                                if (!isValidPackageName(packageName)) {
                                     throw new BundleException(
                                             "Malformed package name: " + packageName);
+                                }
                                 set.add(packageName);
                             }
 
@@ -594,9 +619,10 @@ public final class Util {
                             Set<String> set = new HashSet<>(packageNames.length);
 
                             for (String packageName : packageNames) {
-                                if (!isValidPackageName(packageName))
+                                if (!isValidPackageName(packageName)) {
                                     throw new BundleException(
                                             "Malformed package name: " + packageName);
+                                }
                                 set.add(packageName);
                             }
 
@@ -613,7 +639,9 @@ public final class Util {
 
             state.eatWhitespace();
 
-            if (state.isComplete()) return;
+            if (state.isComplete()) {
+                return;
+            }
         }
     }
 
@@ -629,7 +657,9 @@ public final class Util {
     public static boolean match(Object value, String test) {
         if (value instanceof String) {
             return test.equals(value);
-        } else if (value instanceof String[]) return match((String[]) value, test);
+        } else if (value instanceof String[]) {
+            return match((String[]) value, test);
+        }
         return false;
     }
 
@@ -642,9 +672,13 @@ public final class Util {
      * @return {@code true} if the string matches the wildcard name, otherwise {@code false}
      */
     public static boolean match(String[] values, String test) {
-        if (values.length == 1) return values[0].length() == 0 || test.equals(values[0]);
+        if (values.length == 1) {
+            return values[0].length() == 0 || test.equals(values[0]);
+        }
 
-        if (!values[0].regionMatches(0, test, 0, values[0].length())) return false;
+        if (!values[0].regionMatches(0, test, 0, values[0].length())) {
+            return false;
+        }
 
         int pointer = values[0].length();
 
@@ -714,14 +748,16 @@ public final class Util {
         }
 
         public void eat(String pattern) throws BundleException {
-            if (!string.startsWith(pattern, pointer))
+            if (!string.startsWith(pattern, pointer)) {
                 throw new BundleException("Expected '" + pattern + "' in " + string);
+            }
             pointer += pattern.length();
         }
 
         public void eatWhitespace() {
-            while (pointer < string.length() && Character.isWhitespace(string.charAt(pointer)))
+            while (pointer < string.length() && Character.isWhitespace(string.charAt(pointer))) {
                 pointer++;
+            }
         }
 
         public boolean isComplete() {
@@ -774,12 +810,16 @@ public final class Util {
 
             eatToken();
 
-            if (isComplete()) return;
+            if (isComplete()) {
+                return;
+            }
 
             while (peek() == '.') {
                 eat(1);
                 eatToken();
-                if (isComplete()) return;
+                if (isComplete()) {
+                    return;
+                }
             }
         }
 
@@ -849,8 +889,9 @@ public final class Util {
                 prefixes = prefixes + "|org.papoose.core.protocols";
             }
 
-            if (LOGGER.isLoggable(Level.FINEST))
+            if (LOGGER.isLoggable(Level.FINEST)) {
                 LOGGER.finest("java.protocol.handler.pkgs: " + prefixes);
+            }
 
             System.setProperty("java.protocol.handler.pkgs", prefixes);
 
@@ -930,7 +971,9 @@ public final class Util {
 
                 total = nFact.divide(rFact.multiply(nminusrFact));
 
-                for (int i = 0; i < indexes.length; i++) indexes[i] = i;
+                for (int i = 0; i < indexes.length; i++) {
+                    indexes[i] = i;
+                }
 
                 numLeft = new BigInteger(total.toString());
             }
@@ -946,16 +989,22 @@ public final class Util {
                     numLeft = numLeft.subtract(BigInteger.ONE);
                 } else {
                     int i = r - 1;
-                    while (indexes[i] == n - r + i) i--;
+                    while (indexes[i] == n - r + i) {
+                        i--;
+                    }
                     indexes[i] = indexes[i] + 1;
-                    for (int j = i + 1; j < r; j++) indexes[j] = indexes[i] + j - i;
+                    for (int j = i + 1; j < r; j++) {
+                        indexes[j] = indexes[i] + j - i;
+                    }
 
                     numLeft = numLeft.subtract(BigInteger.ONE);
                 }
 
                 List<T> result = new ArrayList<>(indexes.length);
 
-                for (int index : indexes) result.add(list.get(index));
+                for (int index : indexes) {
+                    result.add(list.get(index));
+                }
 
                 return result;
             }
@@ -969,7 +1018,9 @@ public final class Util {
     private static BigInteger getFactorial(int n) {
         BigInteger fact = BigInteger.ONE;
 
-        for (int i = n; i > 1; i--) fact = fact.multiply(BigInteger.valueOf(i));
+        for (int i = n; i > 1; i--) {
+            fact = fact.multiply(BigInteger.valueOf(i));
+        }
 
         return fact;
     }

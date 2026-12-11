@@ -53,22 +53,28 @@ public class ExportDescriptionWrapper implements Comparable<ExportDescriptionWra
 
     public int compareTo(ExportDescriptionWrapper o) {
         int result = version.compareTo(o.version);
-        if (result == 0)
+        if (result == 0) {
             result =
                     (int)
                             (candidate.getGeneration().getBundleId()
                                     - o.getCandidate().getGeneration().getBundleId());
-        if (result == 0)
+        }
+        if (result == 0) {
             result =
                     candidate.getGeneration().getState()
                             - o.getCandidate().getGeneration().getState();
+        }
         return result;
     }
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof ExportDescriptionWrapper)) return false;
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof ExportDescriptionWrapper)) {
+            return false;
+        }
 
         ExportDescriptionWrapper that = (ExportDescriptionWrapper) o;
 

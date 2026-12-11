@@ -62,7 +62,9 @@ class FutureFrameworkEvent implements Future<FrameworkEvent> {
 
     public FrameworkEvent get(long timeout, TimeUnit unit)
             throws InterruptedException, ExecutionException, TimeoutException {
-        if (!latch.await(timeout, unit)) throw new TimeoutException();
+        if (!latch.await(timeout, unit)) {
+            throw new TimeoutException();
+        }
 
         return frameworkEvent;
     }

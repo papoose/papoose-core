@@ -28,13 +28,20 @@ class Substr implements Expr {
         if (test instanceof String) {
             return match((String) test);
         } else if (test instanceof String[]) {
-            for (String element : (String[]) test)
-                if (element != null && match(element)) return true;
+            for (String element : (String[]) test) {
+                if (element != null && match(element)) {
+                    return true;
+                }
+            }
             return false;
         } else if (test instanceof Collection) {
             for (Object element : (Collection) test) {
-                if (!(element instanceof String)) return false;
-                if (match((String) element)) return true;
+                if (!(element instanceof String)) {
+                    return false;
+                }
+                if (match((String) element)) {
+                    return true;
+                }
             }
             return false;
         } else {
@@ -53,14 +60,17 @@ class Substr implements Expr {
             builder.append('(');
             builder.append(attribute);
             builder.append('=');
-            if (values[0].length() != 0) builder.append(values[0]);
+            if (values[0].length() != 0) {
+                builder.append(values[0]);
+            }
             builder.append('*');
             for (int i = 1; i < values.length - 1; i++) {
                 builder.append(escape(values[i]));
                 builder.append('*');
             }
-            if (values[values.length - 1].length() != 0)
+            if (values[values.length - 1].length() != 0) {
                 builder.append(escape(values[values.length - 1]));
+            }
             builder.append(')');
 
             string = builder.toString();

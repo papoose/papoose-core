@@ -121,15 +121,23 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
         n = s.length();
         m = t.length();
 
-        if (n == 0) return m;
-        if (m == 0) return n;
+        if (n == 0) {
+            return m;
+        }
+        if (m == 0) {
+            return n;
+        }
 
         d = new int[n + 1][m + 1];
 
         // Step 2
 
-        for (i = 0; i <= n; i++) d[i][0] = i;
-        for (j = 0; j <= m; j++) d[0][j] = j;
+        for (i = 0; i <= n; i++) {
+            d[i][0] = i;
+        }
+        for (j = 0; j <= m; j++) {
+            d[0][j] = j;
+        }
 
         // Step 3
 
@@ -162,8 +170,12 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
 
     private static int Minimum(int a, int b, int c) {
         int mi = a;
-        if (b < mi) mi = b;
-        if (c < mi) mi = c;
+        if (b < mi) {
+            mi = b;
+        }
+        if (c < mi) {
+            mi = c;
+        }
         return mi;
     }
 }

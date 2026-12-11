@@ -50,8 +50,12 @@ public class Candidate {
      */
     @Override
     public final boolean equals(Object obj) {
-        if (this == obj) return true;
-        if (!(obj instanceof Candidate)) return false;
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof Candidate)) {
+            return false;
+        }
 
         Candidate candidate = (Candidate) obj;
 

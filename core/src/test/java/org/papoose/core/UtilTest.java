@@ -207,7 +207,9 @@ public class UtilTest {
         int count = 0;
         for (List<String> set : Util.combinations(strings)) {
             System.err.print("'");
-            for (String s : set) System.err.print(s);
+            for (String s : set) {
+                System.err.print(s);
+            }
             System.err.println("'");
             count++;
         }

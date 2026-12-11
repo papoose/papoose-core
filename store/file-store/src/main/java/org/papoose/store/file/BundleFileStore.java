@@ -39,8 +39,9 @@ class BundleFileStore implements BundleStore {
         assert bundleId >= 0;
         assert location != null && location.trim().length() > 0;
 
-        if (LOGGER.isLoggable(Level.FINEST))
+        if (LOGGER.isLoggable(Level.FINEST)) {
             LOGGER.finest("Creating file store for id " + bundleId + " in " + bundleRoot);
+        }
 
         this.bundleRoot = bundleRoot;
         this.dataRoot = new File(bundleRoot, DATA_DIR);
@@ -50,12 +51,13 @@ class BundleFileStore implements BundleStore {
         this.lastModified = clock.millis();
         this.setting = AutostartSetting.STOPPED;
 
-        if (!dataRoot.exists() && !dataRoot.mkdirs())
+        if (!dataRoot.exists() && !dataRoot.mkdirs()) {
             throw new BundleException(
                     "Unable to create data directory for bundle id "
                             + bundleId
                             + " in "
                             + bundleRoot);
+        }
 
         try {
             save();
@@ -75,20 +77,22 @@ class BundleFileStore implements BundleStore {
         assert bundleRoot != null;
         assert bundleId >= 0;
 
-        if (LOGGER.isLoggable(Level.FINEST))
+        if (LOGGER.isLoggable(Level.FINEST)) {
             LOGGER.finest("Loading file store for id " + bundleId + " in " + bundleRoot);
+        }
 
         this.bundleRoot = bundleRoot;
         this.dataRoot = new File(bundleRoot, DATA_DIR);
         this.bundleId = bundleId;
         this.clock = clock;
 
-        if (!dataRoot.exists())
+        if (!dataRoot.exists()) {
             throw new BundleException(
                     "Data directory does not exist for bundle id "
                             + bundleId
                             + " in "
                             + bundleRoot);
+        }
 
         try {
             Properties properties = load();

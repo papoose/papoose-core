@@ -37,13 +37,17 @@ class PapooseFramework implements Framework {
 
         this.framework = framework;
 
-        if (LOGGER.isLoggable(Level.CONFIG)) LOGGER.config("framework: " + framework);
+        if (LOGGER.isLoggable(Level.CONFIG)) {
+            LOGGER.config("framework: " + framework);
+        }
     }
 
     /** {@inheritDoc} */
     public void init() throws BundleException {
         SecurityManager sm = System.getSecurityManager();
-        if (sm != null) sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
+        if (sm != null) {
+            sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
+        }
 
         synchronized (lock) {
             try {
@@ -61,8 +65,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public FrameworkEvent waitForStop(long timeout) throws InterruptedException {
-        if (systemBundle.get() == null)
-            return new FrameworkEvent(FrameworkEvent.STOPPED, this, null); // todo: ???
+        if (systemBundle.get() == null) {
+            return new FrameworkEvent(FrameworkEvent.STOPPED, this, null);
+        } // todo: ???
 
         FrameworkEvent frameworkEvent = framework.waitForStop(timeout);
 
@@ -72,10 +77,13 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     public void start() throws BundleException {
         SecurityManager sm = System.getSecurityManager();
-        if (sm != null) sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
+        if (sm != null) {
+            sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
+        }
 
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         nonDaemon = new NonDaemonThread();
         Thread t = new Thread(nonDaemon, "Daemon thread for " + framework.getFrameworkName());
@@ -112,10 +120,13 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     public void stop() throws BundleException {
         SecurityManager sm = System.getSecurityManager();
-        if (sm != null) sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
+        if (sm != null) {
+            sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
+        }
 
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         systemBundle.get().stop();
     }
@@ -128,7 +139,9 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     public void uninstall() throws BundleException {
         SecurityManager sm = System.getSecurityManager();
-        if (sm != null) sm.checkPermission(new AdminPermission(this, AdminPermission.LIFECYCLE));
+        if (sm != null) {
+            sm.checkPermission(new AdminPermission(this, AdminPermission.LIFECYCLE));
+        }
 
         throw new BundleException("Should not have called uninstall on framework instance");
     }
@@ -137,10 +150,13 @@ class PapooseFramework implements Framework {
     @SuppressWarnings("rawtypes")
     public Dictionary getHeaders() {
         SecurityManager sm = System.getSecurityManager();
-        if (sm != null) sm.checkPermission(new AdminPermission(this, AdminPermission.METADATA));
+        if (sm != null) {
+            sm.checkPermission(new AdminPermission(this, AdminPermission.METADATA));
+        }
 
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         Dictionary result = systemBundle.get().getHeaders();
 
@@ -150,10 +166,13 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     public void update() throws BundleException {
         SecurityManager sm = System.getSecurityManager();
-        if (sm != null) sm.checkPermission(new AdminPermission(this, AdminPermission.LIFECYCLE));
+        if (sm != null) {
+            sm.checkPermission(new AdminPermission(this, AdminPermission.LIFECYCLE));
+        }
 
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         systemBundle.get().update();
     }
@@ -173,15 +192,18 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     public String getLocation() {
         SecurityManager sm = System.getSecurityManager();
-        if (sm != null) sm.checkPermission(new AdminPermission(this, AdminPermission.METADATA));
+        if (sm != null) {
+            sm.checkPermission(new AdminPermission(this, AdminPermission.METADATA));
+        }
 
         return Constants.SYSTEM_BUNDLE_LOCATION;
     }
 
     /** {@inheritDoc} */
     public ServiceReference[] getRegisteredServices() {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         ServiceReference[] result = systemBundle.get().getRegisteredServices();
 
@@ -190,8 +212,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public ServiceReference[] getServicesInUse() {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         ServiceReference[] result = systemBundle.get().getServicesInUse();
 
@@ -200,8 +223,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public boolean hasPermission(Object permission) {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         boolean result = systemBundle.get().hasPermission(permission);
 
@@ -210,8 +234,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public URL getResource(String name) {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         URL result = systemBundle.get().getResource(name);
 
@@ -221,8 +246,9 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Dictionary getHeaders(String locale) {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         Dictionary result = systemBundle.get().getHeaders(locale);
 
@@ -231,8 +257,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public String getSymbolicName() {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         String result = systemBundle.get().getSymbolicName();
 
@@ -241,8 +268,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public Class<?> loadClass(String name) throws ClassNotFoundException {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         Class<?> result = systemBundle.get().loadClass(name);
 
@@ -252,8 +280,9 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Enumeration getResources(String name) throws IOException {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         Enumeration result = systemBundle.get().getResources(name);
 
@@ -263,8 +292,9 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Enumeration getEntryPaths(String path) {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         Enumeration result = systemBundle.get().getEntryPaths(path);
 
@@ -273,8 +303,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public URL getEntry(String path) {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         URL result = systemBundle.get().getEntry(path);
 
@@ -283,8 +314,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public long getLastModified() {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         long result = systemBundle.get().getLastModified();
 
@@ -294,8 +326,9 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Enumeration findEntries(String path, String filePattern, boolean recurse) {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         Enumeration result = systemBundle.get().findEntries(path, filePattern, recurse);
 
@@ -304,8 +337,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public BundleContext getBundleContext() {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         BundleContext result = systemBundle.get().getBundleContext();
 
@@ -315,8 +349,9 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Map getSignerCertificates(int signersType) {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         Map result = systemBundle.get().getSignerCertificates(signersType);
 
@@ -325,8 +360,9 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public Version getVersion() {
-        if (systemBundle.get() == null)
+        if (systemBundle.get() == null) {
             throw new IllegalStateException("Framework has not been initialized");
+        }
 
         Version result = systemBundle.get().getVersion();
 

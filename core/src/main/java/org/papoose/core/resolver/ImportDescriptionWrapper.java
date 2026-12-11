@@ -73,8 +73,12 @@ public class ImportDescriptionWrapper {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof ImportDescriptionWrapper)) return false;
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof ImportDescriptionWrapper)) {
+            return false;
+        }
 
         ImportDescriptionWrapper that = (ImportDescriptionWrapper) o;
 

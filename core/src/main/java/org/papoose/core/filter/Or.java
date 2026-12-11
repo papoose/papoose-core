@@ -19,7 +19,9 @@ class Or implements Expr {
 
     public boolean match(Dictionary<String, Object> dictionary) {
         for (Expr expr : expressions) {
-            if (expr.match(dictionary)) return true;
+            if (expr.match(dictionary)) {
+                return true;
+            }
         }
         return false;
     }
@@ -30,7 +32,9 @@ class Or implements Expr {
 
             builder.append("(|");
 
-            for (Expr expr : expressions) builder.append(expr.toString());
+            for (Expr expr : expressions) {
+                builder.append(expr.toString());
+            }
 
             builder.append(')');
 

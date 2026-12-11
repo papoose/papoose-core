@@ -86,12 +86,15 @@ class ArchiveFileStore extends AbstractArchiveStore {
 
             this.tmp = new File(archiveRoot, TEMP_NAME);
 
-            if (!tmp.exists() && !tmp.mkdirs())
+            if (!tmp.exists() && !tmp.mkdirs()) {
                 throw new BundleException("Unable to create temp directory: " + tmp);
+            }
 
             FileUtils.delete(tmp);
 
-            for (String element : getBundleClassPath()) registerClassPathElement(element);
+            for (String element : getBundleClassPath()) {
+                registerClassPathElement(element);
+            }
         } catch (IOException ioe) {
             throw new BundleException("Unable to create jar file", ioe);
         }
@@ -104,14 +107,17 @@ class ArchiveFileStore extends AbstractArchiveStore {
         File archiveDir = new File(archiveRoot, ARCHIVE_NAME);
         for (NativeCodeDescription description : nativeCodeDescriptions) {
             for (String path : description.getPaths()) {
-                if (!new File(archiveDir, path).exists())
+                if (!new File(archiveDir, path).exists()) {
                     throw new BundleException("Native code library " + path + " cannot be found.");
+                }
             }
         }
     }
 
     public ResourceLocation registerClassPathElement(String path) throws BundleException {
-        if (path2locations.containsKey(path)) return path2locations.get(path);
+        if (path2locations.containsKey(path)) {
+            return path2locations.get(path);
+        }
 
         ResourceLocation result = null;
         if (".".equals(path.trim())) {
@@ -120,7 +126,9 @@ class ArchiveFileStore extends AbstractArchiveStore {
             path2locations.put(path, result);
         } else {
             JarEntry entry = archive.getJarEntry(path);
-            if (entry == null) entry = archive.getJarEntry(path);
+            if (entry == null) {
+                entry = archive.getJarEntry(path);
+            }
             if (entry != null) {
                 if (entry.isDirectory()) {
                     result = new BundleDirectoryResourceLocation(path, resourceLocations.size());
@@ -140,7 +148,9 @@ class ArchiveFileStore extends AbstractArchiveStore {
 
         for (NativeCodeDescription description : nativeCodeDescriptions) {
             for (String path : description.getPaths()) {
-                if (fullNativePath.endsWith(path)) return path;
+                if (fullNativePath.endsWith(path)) {
+                    return path;
+                }
             }
         }
         return null;
@@ -148,9 +158,15 @@ class ArchiveFileStore extends AbstractArchiveStore {
 
     public Enumeration<URL> findEntries(
             String path, String filePattern, boolean includeDirectory, boolean recurse) {
-        if (path.startsWith("/")) path = path.substring(1);
-        if (!path.endsWith("/") && path.length() > 1) path += "/";
-        if (filePattern == null) filePattern = "*";
+        if (path.startsWith("/")) {
+            path = path.substring(1);
+        }
+        if (!path.endsWith("/") && path.length() > 1) {
+            path += "/";
+        }
+        if (filePattern == null) {
+            filePattern = "*";
+        }
 
         if (path.length() == 0 && filePattern.length() == 0) {
             return Collections.enumeration(
@@ -162,7 +178,9 @@ class ArchiveFileStore extends AbstractArchiveStore {
         Object targets;
         try {
             targets = parseValue(filePattern);
-            if (targets == null) return null;
+            if (targets == null) {
+                return null;
+            }
         } catch (InvalidSyntaxException ise) {
             return null;
         }
@@ -176,8 +194,11 @@ class ArchiveFileStore extends AbstractArchiveStore {
                     && (entryName.length() != path.length() || filePattern.length() == 0)) {
                 int count = 0;
                 entryName = entryName.substring(path.length());
-                for (int i = 0; i < entryName.length(); i++)
-                    if (entryName.charAt(i) == '/') count++;
+                for (int i = 0; i < entryName.length(); i++) {
+                    if (entryName.charAt(i) == '/') {
+                        count++;
+                    }
+                }
 
                 if (!entry.isDirectory()) {
                     if (count == 0 && Util.match(targets, entryName)) {
@@ -228,10 +249,14 @@ class ArchiveFileStore extends AbstractArchiveStore {
     public L18nResourceBundle getResourceBundle(Locale locale) {
         try {
             String path = this.getBundleLocalization();
-            if (path == null) path = "OSGI-INF/l10n/bundle";
+            if (path == null) {
+                path = "OSGI-INF/l10n/bundle";
+            }
             path += (locale != null ? "_" + locale : "") + ".properties";
             JarEntry entry = archive.getJarEntry(path);
-            if (entry != null) return new L18nResourceBundle(archive.getInputStream(entry));
+            if (entry != null) {
+                return new L18nResourceBundle(archive.getInputStream(entry));
+            }
         } catch (IOException ioe) {
         }
         return null;
@@ -252,13 +277,16 @@ class ArchiveFileStore extends AbstractArchiveStore {
     }
 
     public InputStream getInputStreamForResource(int location, String path) throws IOException {
-        if (location < 0 || location >= resourceLocations.size())
+        if (location < 0 || location >= resourceLocations.size()) {
             throw new IOException("Resource location index is out of bounds");
+        }
 
         ResourceLocation resourceLocation = resourceLocations.get(location);
         ResourceHandle handle = resourceLocation.getResourceHandle(path);
 
-        if (handle == null) throw new IOException("Path does not correspond to a resource");
+        if (handle == null) {
+            throw new IOException("Path does not correspond to a resource");
+        }
 
         return handle.getInputStream();
     }

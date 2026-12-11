@@ -31,7 +31,9 @@ public class Listeners<L, E> {
      * @param listener the listener to add
      */
     public void addListener(L listener) {
-        if (listeners.contains(listener)) return;
+        if (listeners.contains(listener)) {
+            return;
+        }
         listeners.add(listener);
     }
 
@@ -55,7 +57,9 @@ public class Listeners<L, E> {
      * @param event the event to send
      */
     public void fireEvent(E event) {
-        for (L listener : listeners) functor.fire(listener, event);
+        for (L listener : listeners) {
+            functor.fire(listener, event);
+        }
     }
 
     /**

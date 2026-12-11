@@ -114,15 +114,19 @@ public class CheckPoint {
         assertTrue(used.add(resolving));
 
         assertTrue(unused.remove(resolving));
-        for (FragmentGeneration fragmentGeneration : resolving.getFragments())
+        for (FragmentGeneration fragmentGeneration : resolving.getFragments()) {
             assertTrue(unused.remove(new Candidate(fragmentGeneration)));
+        }
 
         checkSingltonViolation(bundleGeneration);
     }
 
     private Candidate findCandidate(BundleGeneration bundleGeneration) {
-        for (Candidate candidate : unused)
-            if (candidate.getGeneration() == bundleGeneration) return candidate;
+        for (Candidate candidate : unused) {
+            if (candidate.getGeneration() == bundleGeneration) {
+                return candidate;
+            }
+        }
 
         assert false;
 
@@ -423,8 +427,9 @@ public class CheckPoint {
         assertTrue(checkPoint.used.add(checkPoint.resolving));
 
         assertTrue(checkPoint.unused.remove(checkPoint.resolving));
-        for (FragmentGeneration fragmentGeneration : fragments)
+        for (FragmentGeneration fragmentGeneration : fragments) {
             assertTrue(checkPoint.unused.remove(new Candidate(fragmentGeneration)));
+        }
 
         checkSingltonViolation(host);
 
@@ -495,10 +500,11 @@ public class CheckPoint {
     private void checkSingltonViolation(BundleGeneration bundleGeneration)
             throws IncompatibleException {
         if (bundleGeneration.getArchiveStore().isSingleton()
-                && singletons.containsKey(bundleGeneration.getSymbolicName()))
+                && singletons.containsKey(bundleGeneration.getSymbolicName())) {
             throw new IncompatibleException(
                     "Singleton already exists for symbolic name "
                             + bundleGeneration.getSymbolicName());
+        }
     }
 
     @Override

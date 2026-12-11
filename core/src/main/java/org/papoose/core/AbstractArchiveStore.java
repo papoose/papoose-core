@@ -79,8 +79,9 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
 
         this.attributes = new AttributesWrapper(attributes);
 
-        if (!this.attributes.containsKey(Constants.BUNDLE_SYMBOLICNAME))
+        if (!this.attributes.containsKey(Constants.BUNDLE_SYMBOLICNAME)) {
             throw new BundleException("Manifest missing " + Constants.BUNDLE_SYMBOLICNAME);
+        }
         String[] tokens = this.attributes.getValue(Constants.BUNDLE_SYMBOLICNAME).split(";");
         this.bundleSymbolicName = tokens[0];
 
@@ -90,8 +91,9 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
             String[] assignment = tokens[i].split("=:");
             if (Constants.SINGLETON_DIRECTIVE.equals(assignment[0])) {
                 singletonString = assignment[1];
-            } else if (Constants.FRAGMENT_ATTACHMENT_DIRECTIVE.equals(assignment[0]))
+            } else if (Constants.FRAGMENT_ATTACHMENT_DIRECTIVE.equals(assignment[0])) {
                 fragmentAttachmentString = assignment[1];
+            }
         }
         this.singleton = Boolean.parseBoolean(singletonString);
         this.fragmentAttachmentDirective =
@@ -116,8 +118,9 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         short bundleManifestVersion =
                 obtainBundleManifestVersion(
                         this.attributes.getValue(Constants.BUNDLE_MANIFESTVERSION));
-        if (bundleManifestVersion != 2)
+        if (bundleManifestVersion != 2) {
             throw new BundleException("Bundle-ManifestVersion must be 2");
+        }
 
         assert this.lazyActivationDescription != null;
     }
@@ -227,7 +230,9 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     }
 
     public int compareTo(ArchiveStore o) {
-        if (!(o instanceof AbstractArchiveStore)) return 1;
+        if (!(o instanceof AbstractArchiveStore)) {
+            return 1;
+        }
         return Long.valueOf(bundleId).compareTo(((AbstractArchiveStore) o).getBundleId());
     }
 
@@ -241,12 +246,18 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     @SuppressWarnings({"SimplifiableIfStatement"})
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
 
         AbstractArchiveStore that = (AbstractArchiveStore) o;
 
-        if (bundleId != that.bundleId) return false;
+        if (bundleId != that.bundleId) {
+            return false;
+        }
         return generation == that.generation;
     }
 
@@ -265,7 +276,9 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
             String[] tokens = headers.getValue(Constants.BUNDLE_CLASSPATH).split(",");
             result = new ArrayList<>(tokens.length);
 
-            for (String token : tokens) result.add(token.trim());
+            for (String token : tokens) {
+                result.add(token.trim());
+            }
         } else {
             result = new ArrayList<>(1);
             result.add(".");
@@ -307,17 +320,20 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
 
                 Util.parseParameters(nativecode, nativeCodeDescription, parameters, false, paths);
 
-                if (parameters.containsKey("osversion"))
+                if (parameters.containsKey("osversion")) {
                     parameters.put(
                             "osversion",
                             VersionRange.parseVersionRange((String) parameters.get("osversion")));
-                if (parameters.containsKey("language"))
+                }
+                if (parameters.containsKey("language")) {
                     parameters.put("language", new Locale((String) parameters.get("language")));
-                if (parameters.containsKey("selection-filter"))
+                }
+                if (parameters.containsKey("selection-filter")) {
                     parameters.put(
                             "selection-filter",
                             VersionRange.parseVersionRange(
                                     (String) parameters.get("selection-filter")));
+                }
 
                 result.add(nativeCodeDescription);
             }
@@ -341,7 +357,9 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                     headers.getValue(Constants.BUNDLE_REQUIREDEXECUTIONENVIRONMENT).split(",");
             result = new ArrayList<>(tokens.length);
 
-            for (String token : tokens) result.add(token.trim());
+            for (String token : tokens) {
+                result.add(token.trim());
+            }
         }
 
         return result;
@@ -517,11 +535,12 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
 
                 Util.parseParameters(importDescription, description, parameters, true, paths);
 
-                if (parameters.containsKey("specification-version"))
+                if (parameters.containsKey("specification-version")) {
                     parameters.put(
                             "specification-version",
                             VersionRange.parseVersionRange(
                                     (String) parameters.get("specification-version")));
+                }
 
                 if (!parameters.containsKey("version")) {
                     if (parameters.containsKey("specification-version")) {
@@ -538,8 +557,9 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                 if (parameters.containsKey("specification-version")
                         && !parameters
                                 .get("specification-version")
-                                .equals(parameters.get("version")))
+                                .equals(parameters.get("version"))) {
                     throw new BundleException("version and specification-version do not match");
+                }
 
                 if (parameters.containsKey("bundle-version")) {
                     parameters.put(
@@ -599,11 +619,13 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                             new RequireDescription(Util.checkSymbolName(description), parameters);
                 }
 
-                if (requireDescription.getVisibility() == null)
+                if (requireDescription.getVisibility() == null) {
                     Util.callSetter(requireDescription, "visibility", Visibility.PRIVATE);
+                }
 
-                if (requireDescription.getResolution() == null)
+                if (requireDescription.getResolution() == null) {
                     Util.callSetter(requireDescription, "resolution", Resolution.MANDATORY);
+                }
 
                 if (parameters.containsKey("bundle-version")) {
                     parameters.put(
@@ -662,7 +684,9 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         List<String> values = new ArrayList<>();
         int pointer = 0;
 
-        if ("*".equals(expression)) return new String[] {""};
+        if ("*".equals(expression)) {
+            return new String[] {""};
+        }
         expression += ")"; // TODO: this is stupid
 
         StringBuilder builder = new StringBuilder();

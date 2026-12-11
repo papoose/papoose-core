@@ -36,11 +36,18 @@ public class Solution {
             List<FragmentGeneration> fragments,
             Set<Wire> wires,
             List<RequiredBundleWrapper> requiredBundles) {
-        if (bundle == null) throw new IllegalArgumentException("Bundle cannot be null");
-        if (fragments == null) throw new IllegalArgumentException("Fragments cannot be null");
-        if (wires == null) throw new IllegalArgumentException("Wires cannot be null");
-        if (requiredBundles == null)
+        if (bundle == null) {
+            throw new IllegalArgumentException("Bundle cannot be null");
+        }
+        if (fragments == null) {
+            throw new IllegalArgumentException("Fragments cannot be null");
+        }
+        if (wires == null) {
+            throw new IllegalArgumentException("Wires cannot be null");
+        }
+        if (requiredBundles == null) {
             throw new IllegalArgumentException("Required bundles cannot be null");
+        }
 
         this.bundle = bundle;
         this.fragments = Collections.unmodifiableList(new ArrayList<>(fragments));

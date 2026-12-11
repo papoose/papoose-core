@@ -521,8 +521,12 @@ public class FileStoreTest {
                 i1 = first.read();
                 i2 = second.read();
 
-                if (i1 != i2) return false;
-                if (i1 < 0) return true;
+                if (i1 != i2) {
+                    return false;
+                }
+                if (i1 < 0) {
+                    return true;
+                }
             }
         } catch (IOException e) {
             return false;
@@ -533,7 +537,9 @@ public class FileStoreTest {
         int count = 0;
 
         try {
-            while (in.read() >= 0) count++;
+            while (in.read() >= 0) {
+                count++;
+            }
         } catch (IOException ignore) {
         }
 

@@ -29,7 +29,9 @@ public class PapooseFrameworkFactory implements FrameworkFactory {
 
     @SuppressWarnings("rawtypes")
     public Framework newFramework(Map configuration) {
-        if (configuration == null) configuration = Collections.EMPTY_MAP;
+        if (configuration == null) {
+            configuration = Collections.EMPTY_MAP;
+        }
 
         Properties properties = new Properties();
 

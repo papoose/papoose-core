@@ -40,7 +40,9 @@ public class CodesourceUrlConnection extends URLConnection {
     }
 
     public synchronized void connect() throws IOException {
-        if (connected) return;
+        if (connected) {
+            return;
+        }
 
         inputStream = bundleManager.getInputStreamForCodesource(bundleId, generation);
 

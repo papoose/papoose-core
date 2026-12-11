@@ -91,10 +91,14 @@ public class Wire {
                     break;
                 }
             }
-            if (!matched) return false;
+            if (!matched) {
+                return false;
+            }
 
             for (String[] exclude : exportDescription.getExclude()) {
-                if (Util.match(exclude, resource)) return false;
+                if (Util.match(exclude, resource)) {
+                    return false;
+                }
             }
             return true;
         }

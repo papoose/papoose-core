@@ -155,8 +155,12 @@ public final class Papoose {
             Store store,
             ExecutorService executorService,
             Properties properties) {
-        if (store == null) throw new IllegalArgumentException("store is null");
-        if (executorService == null) throw new IllegalArgumentException("threadPool is null");
+        if (store == null) {
+            throw new IllegalArgumentException("store is null");
+        }
+        if (executorService == null) {
+            throw new IllegalArgumentException("threadPool is null");
+        }
 
         synchronized (FRAMEWORKS_BY_NAME) {
             Util.ensureUrlHandling();
@@ -169,11 +173,12 @@ public final class Papoose {
                 this.frameworkName = frameworkName;
             }
 
-            if (FRAMEWORKS_BY_NAME.containsKey(this.frameworkName))
+            if (FRAMEWORKS_BY_NAME.containsKey(this.frameworkName)) {
                 throw new IllegalArgumentException(
                         "Papoose instance with framework name "
                                 + this.frameworkName
                                 + " already registered");
+            }
 
             FRAMEWORKS_BY_ID.put(this.frameworkId, new WeakReference<>(this));
             FRAMEWORKS_BY_NAME.put(this.frameworkName, new WeakReference<>(this));
@@ -291,9 +296,10 @@ public final class Papoose {
      */
     public void setStartManager(StartManager startManager) {
         synchronized (lock) {
-            if (state.getState() >= Bundle.STARTING)
+            if (state.getState() >= Bundle.STARTING) {
                 throw new IllegalStateException(
                         "Cannot change start manager after framework has initialzied");
+            }
 
             if (startManager == null) {
                 this.startManager = new DefaultStartManager(bundleManager);
@@ -301,8 +307,9 @@ public final class Papoose {
                 this.startManager = startManager;
             }
 
-            if (LOGGER.isLoggable(Level.CONFIG))
+            if (LOGGER.isLoggable(Level.CONFIG)) {
                 LOGGER.config("Framework start manager: " + startManager);
+            }
         }
     }
 
@@ -315,16 +322,20 @@ public final class Papoose {
      * @throws IllegalArgumentException if {@code startLevel} is less than 1
      */
     public void setStartLevel(int startLevel) {
-        if (startLevel < 1) throw new IllegalArgumentException("Invalid start level");
+        if (startLevel < 1) {
+            throw new IllegalArgumentException("Invalid start level");
+        }
 
         synchronized (lock) {
-            if (state.getState() >= Bundle.STARTING)
+            if (state.getState() >= Bundle.STARTING) {
                 LOGGER.warning("Framework already started, new start level will be ignored");
+            }
 
             this.startLevel = startLevel;
 
-            if (LOGGER.isLoggable(Level.CONFIG))
+            if (LOGGER.isLoggable(Level.CONFIG)) {
                 LOGGER.config("Framework start level: " + startLevel);
+            }
         }
     }
 
@@ -362,16 +373,21 @@ public final class Papoose {
      * @see Parser
      */
     public void setParser(Parser parser) {
-        if (parser == null) throw new IllegalArgumentException("Parser cannot be null");
+        if (parser == null) {
+            throw new IllegalArgumentException("Parser cannot be null");
+        }
 
         synchronized (lock) {
-            if (state.getState() >= Bundle.STARTING)
+            if (state.getState() >= Bundle.STARTING) {
                 throw new IllegalStateException(
                         "Cannot change parser after framework has initialized");
+            }
 
             this.parser = parser;
 
-            if (LOGGER.isLoggable(Level.CONFIG)) LOGGER.config("Framework parser: " + parser);
+            if (LOGGER.isLoggable(Level.CONFIG)) {
+                LOGGER.config("Framework parser: " + parser);
+            }
         }
     }
 
@@ -393,17 +409,21 @@ public final class Papoose {
      *     or {@code ACTIVE} state
      */
     public void setTrustManager(TrustManager trustManager) {
-        if (trustManager == null)
+        if (trustManager == null) {
             throw new IllegalArgumentException("Trust manager cannot be null");
+        }
 
         synchronized (lock) {
-            if (state.getState() >= Bundle.STARTING)
+            if (state.getState() >= Bundle.STARTING) {
                 throw new IllegalStateException(
                         "Cannot change trust manager after framework has initialized");
+            }
 
             this.trustManager = trustManager;
 
-            if (LOGGER.isLoggable(Level.CONFIG)) LOGGER.config("Trust manager: " + trustManager);
+            if (LOGGER.isLoggable(Level.CONFIG)) {
+                LOGGER.config("Trust manager: " + trustManager);
+            }
         }
     }
 
@@ -445,16 +465,21 @@ public final class Papoose {
      *     or {@code ACTIVE} state
      */
     public void setResolver(Resolver resolver) {
-        if (resolver == null) throw new IllegalArgumentException("Resolver cannot be null");
+        if (resolver == null) {
+            throw new IllegalArgumentException("Resolver cannot be null");
+        }
 
         synchronized (lock) {
-            if (state.getState() >= Bundle.STARTING)
+            if (state.getState() >= Bundle.STARTING) {
                 throw new IllegalStateException(
                         "Cannot change resolver after framework has initialized");
+            }
 
             this.resolver = resolver;
 
-            if (LOGGER.isLoggable(Level.CONFIG)) LOGGER.config("Framework resolver: " + resolver);
+            if (LOGGER.isLoggable(Level.CONFIG)) {
+                LOGGER.config("Framework resolver: " + resolver);
+            }
         }
     }
 
@@ -570,7 +595,9 @@ public final class Papoose {
     }
 
     FrameworkEvent waitForStop(long timeout) throws InterruptedException {
-        if (timeout < 0) throw new IllegalArgumentException("Timeout cannot be negative");
+        if (timeout < 0) {
+            throw new IllegalArgumentException("Timeout cannot be negative");
+        }
 
         BundleController systemBundleController = getBundleManager().getBundle(0);
         FrameworkEvent frameworkEvent;
@@ -630,8 +657,9 @@ public final class Papoose {
 
             for (int i = 0; i < bootDelegates.length; i++) {
                 bootDelegates[i] = bootDelegates[i].trim();
-                if (bootDelegates[i].endsWith(".*"))
+                if (bootDelegates[i].endsWith(".*")) {
                     bootDelegates[i] = bootDelegates[i].substring(0, bootDelegates[i].length() - 1);
+                }
             }
 
             manager.getStore().start();
@@ -676,7 +704,9 @@ public final class Papoose {
     static Papoose getFramework(Integer frameworkId) {
         Papoose result = FRAMEWORKS_BY_ID.get(frameworkId).get();
 
-        if (result == null) FRAMEWORKS_BY_ID.remove(frameworkId);
+        if (result == null) {
+            FRAMEWORKS_BY_ID.remove(frameworkId);
+        }
 
         return result;
     }
@@ -684,7 +714,9 @@ public final class Papoose {
     static Papoose getFramework(String name) {
         Papoose result = FRAMEWORKS_BY_NAME.get(name).get();
 
-        if (result == null) FRAMEWORKS_BY_NAME.remove(name);
+        if (result == null) {
+            FRAMEWORKS_BY_NAME.remove(name);
+        }
 
         return result;
     }
@@ -697,7 +729,9 @@ public final class Papoose {
      * @param inputStream the stream to load from, or <code>null</code> for none
      */
     static void loadProperties(Properties result, InputStream inputStream) {
-        if (inputStream == null) return;
+        if (inputStream == null) {
+            return;
+        }
 
         try {
             result.load(inputStream);
@@ -761,11 +795,12 @@ public final class Papoose {
         String bootLevelServiceClassKeys =
                 (String) getProperty(PapooseConstants.PAPOOSE_BOOT_LEVEL_SERVICES);
         if (bootLevelServiceClassKeys != null) {
-            if (LOGGER.isLoggable(Level.FINEST))
+            if (LOGGER.isLoggable(Level.FINEST)) {
                 LOGGER.finest(
                         PapooseConstants.PAPOOSE_BOOT_LEVEL_SERVICES
                                 + ": "
                                 + bootLevelServiceClassKeys);
+            }
 
             for (String bootLevelServiceClassKey : bootLevelServiceClassKeys.split(",")) {
                 startBootLevelService(bootLevelServiceClassKey.trim());
@@ -776,19 +811,24 @@ public final class Papoose {
     private void startBootLevelService(String bootLevelServiceClassKey) {
         String bootLevelServiceClassName = (String) getProperty(bootLevelServiceClassKey);
         if (bootLevelServiceClassName != null) {
-            if (LOGGER.isLoggable(Level.FINEST))
+            if (LOGGER.isLoggable(Level.FINEST)) {
                 LOGGER.finest("bootLevelServiceClassName: " + bootLevelServiceClassName);
+            }
 
             try {
                 Class<?> bootLevelServiceClass =
                         getClass().getClassLoader().loadClass(bootLevelServiceClassName);
                 Object pojo = bootLevelServiceClass.newInstance();
 
-                if (LOGGER.isLoggable(Level.FINEST)) LOGGER.finest("Starting " + pojo);
+                if (LOGGER.isLoggable(Level.FINEST)) {
+                    LOGGER.finest("Starting " + pojo);
+                }
 
                 Util.callStart(pojo, this);
 
-                if (LOGGER.isLoggable(Level.FINEST)) LOGGER.finest("Started " + pojo);
+                if (LOGGER.isLoggable(Level.FINEST)) {
+                    LOGGER.finest("Started " + pojo);
+                }
 
                 bootServices.add(pojo);
             } catch (ClassNotFoundException e) {
@@ -830,11 +870,15 @@ public final class Papoose {
                 pojo = bootServices.get(i);
 
                 try {
-                    if (LOGGER.isLoggable(Level.FINEST)) LOGGER.finest("Stopping " + pojo);
+                    if (LOGGER.isLoggable(Level.FINEST)) {
+                        LOGGER.finest("Stopping " + pojo);
+                    }
 
                     Util.callStop(pojo);
 
-                    if (LOGGER.isLoggable(Level.FINEST)) LOGGER.finest("Stopped " + pojo);
+                    if (LOGGER.isLoggable(Level.FINEST)) {
+                        LOGGER.finest("Stopped " + pojo);
+                    }
                 } catch (NoSuchMethodException e) {
                     FatalError fe = new FatalError("Unable to stop " + pojo, e);
                     LOGGER.throwing(CLASS_NAME, "stopBootLevelServices", fe);
@@ -994,8 +1038,9 @@ public final class Papoose {
                  * By the time we are let through, the running thread could have left the framework
                  * in an invalid state.
                  */
-                if (state instanceof Invalid)
+                if (state instanceof Invalid) {
                     throw new PapooseException("Framework is in an invalid state");
+                }
 
                 state = new Stopping();
 
@@ -1046,8 +1091,9 @@ public final class Papoose {
                  * By the time we are let through, the running thread could have left the framework
                  * in an invalid state.
                  */
-                if (state instanceof Invalid)
+                if (state instanceof Invalid) {
                     throw new PapooseException("Framework is in an invalid state");
+                }
 
                 final BundleController systemBundleController = getBundleManager().getBundle(0);
                 latch = new CountDownLatch(1);

@@ -23,7 +23,9 @@ class ServiceURLStreamHandlerFactory implements URLStreamHandlerFactory {
                                 () -> {
                                     String prefixList =
                                             System.getProperty(PROTOCOL_PATH_PROPERTY, "");
-                                    if (!prefixList.equals("")) prefixList += "|";
+                                    if (!prefixList.equals("")) {
+                                        prefixList += "|";
+                                    }
                                     prefixList += SUN_PREFIX;
                                     return prefixList;
                                 });
@@ -40,9 +42,13 @@ class ServiceURLStreamHandlerFactory implements URLStreamHandlerFactory {
                     clazz = Class.forName(clsName);
                 } catch (ClassNotFoundException e) {
                     ClassLoader classLoader = ClassLoader.getSystemClassLoader();
-                    if (classLoader != null) clazz = classLoader.loadClass(clsName);
+                    if (classLoader != null) {
+                        clazz = classLoader.loadClass(clsName);
+                    }
                 }
-                if (clazz != null) return (URLStreamHandler) clazz.newInstance();
+                if (clazz != null) {
+                    return (URLStreamHandler) clazz.newInstance();
+                }
             } catch (ReflectiveOperationException | ClassCastException ignored) {
             }
         }

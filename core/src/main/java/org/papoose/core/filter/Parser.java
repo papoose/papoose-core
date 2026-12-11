@@ -24,8 +24,9 @@ public final class Parser {
      * @throws IllegalArgumentException if {@code approxAlgorithm} is {@code null}
      */
     public Parser(ApproxAlgorithm approxAlgorithm) {
-        if (approxAlgorithm == null)
+        if (approxAlgorithm == null) {
             throw new IllegalArgumentException("Approx algorithm cannot be null");
+        }
 
         this.approxAlgorithm = approxAlgorithm;
     }
@@ -39,7 +40,9 @@ public final class Parser {
      * @throws IllegalArgumentException if {@code expression} is {@code null}
      */
     public Expr parse(String expression) throws InvalidSyntaxException {
-        if (expression == null) throw new IllegalArgumentException("The expression cannot be null");
+        if (expression == null) {
+            throw new IllegalArgumentException("The expression cannot be null");
+        }
 
         try {
             return parseFilter(new State(expression));
@@ -98,13 +101,16 @@ public final class Parser {
 
             state.eatWhitespace();
 
-            if (state.peek() == ')') break;
+            if (state.peek() == ')') {
+                break;
+            }
 
             expression = parseFilter(state);
         }
 
-        if (result.isEmpty())
+        if (result.isEmpty()) {
             throw new InvalidSyntaxException("Empty & expression", state.getExpression());
+        }
 
         return new And(result.toArray(new Expr[result.size()]));
     }
@@ -119,13 +125,16 @@ public final class Parser {
 
             state.eatWhitespace();
 
-            if (state.peek() == ')') break;
+            if (state.peek() == ')') {
+                break;
+            }
 
             expression = parseFilter(state);
         }
 
-        if (result.isEmpty())
+        if (result.isEmpty()) {
             throw new InvalidSyntaxException("Empty | expression", state.getExpression());
+        }
 
         return new Or(result.toArray(new Expr[result.size()]));
     }
@@ -133,8 +142,9 @@ public final class Parser {
     Not parseNot(State state) throws InvalidSyntaxException {
         Expr expression = parseFilter(state);
 
-        if (expression == null)
+        if (expression == null) {
             throw new InvalidSyntaxException("Empty ! expression", state.getExpression());
+        }
 
         return new Not(expression);
     }
@@ -230,12 +240,15 @@ public final class Parser {
         }
 
         public void eatWhitespace() {
-            while (Character.isWhitespace(expression.charAt(pointer))) pointer++;
+            while (Character.isWhitespace(expression.charAt(pointer))) {
+                pointer++;
+            }
         }
 
         public void eat(String pattern) throws InvalidSyntaxException {
-            if (!expression.startsWith(pattern, pointer))
+            if (!expression.startsWith(pattern, pointer)) {
                 throw new InvalidSyntaxException("Expected '" + pattern + "'", expression);
+            }
             pointer += pattern.length();
         }
 
@@ -250,10 +263,13 @@ public final class Parser {
         public String eatAttribute() throws InvalidSyntaxException {
             int start = pointer;
 
-            while (isValidAttributeChar(expression.charAt(pointer))) pointer++;
+            while (isValidAttributeChar(expression.charAt(pointer))) {
+                pointer++;
+            }
 
-            if (start == pointer)
+            if (start == pointer) {
                 throw new InvalidSyntaxException("Invalid attribute name", expression);
+            }
 
             return expression.substring(start, pointer);
         }

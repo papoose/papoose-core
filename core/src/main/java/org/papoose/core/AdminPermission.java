@@ -214,8 +214,12 @@ public final class AdminPermission extends BasicPermission {
     }
 
     private static short convertActions(String actions) {
-        if (actions == null) return ALL_BIT;
-        if ("*".equals(actions)) return ALL_BIT;
+        if (actions == null) {
+            return ALL_BIT;
+        }
+        if ("*".equals(actions)) {
+            return ALL_BIT;
+        }
 
         short result = 0;
 
@@ -258,9 +262,13 @@ public final class AdminPermission extends BasicPermission {
      */
     @Override
     public boolean equals(Object obj) {
-        if (obj == this) return true;
+        if (obj == this) {
+            return true;
+        }
 
-        if (!(obj instanceof AdminPermission)) return false;
+        if (!(obj instanceof AdminPermission)) {
+            return false;
+        }
 
         AdminPermission that = (AdminPermission) obj;
 
@@ -297,35 +305,51 @@ public final class AdminPermission extends BasicPermission {
             builder.append(CLASS);
         }
         if ((EXECUTE_BIT & actions) > 0) {
-            if (builder.length() > 0) builder.append(",");
+            if (builder.length() > 0) {
+                builder.append(",");
+            }
             builder.append(EXECUTE);
         }
         if ((EXTENSIONLIFECYCLE_BIT & actions) > 0) {
-            if (builder.length() > 0) builder.append(",");
+            if (builder.length() > 0) {
+                builder.append(",");
+            }
             builder.append(EXTENSIONLIFECYCLE);
         }
         if ((LIFECYCLE_BIT & actions) > 0) {
-            if (builder.length() > 0) builder.append(",");
+            if (builder.length() > 0) {
+                builder.append(",");
+            }
             builder.append(LIFECYCLE);
         }
         if ((LISTENER_BIT & actions) > 0) {
-            if (builder.length() > 0) builder.append(",");
+            if (builder.length() > 0) {
+                builder.append(",");
+            }
             builder.append(LISTENER);
         }
         if ((METADATA_BIT & actions) > 0) {
-            if (builder.length() > 0) builder.append(",");
+            if (builder.length() > 0) {
+                builder.append(",");
+            }
             builder.append(METADATA);
         }
         if ((RESOLVE_BIT & actions) > 0) {
-            if (builder.length() > 0) builder.append(",");
+            if (builder.length() > 0) {
+                builder.append(",");
+            }
             builder.append(RESOLVE);
         }
         if ((RESOURCE_BIT & actions) > 0) {
-            if (builder.length() > 0) builder.append(",");
+            if (builder.length() > 0) {
+                builder.append(",");
+            }
             builder.append(RESOURCE);
         }
         if ((STARTLEVEL_BIT & actions) > 0) {
-            if (builder.length() > 0) builder.append(",");
+            if (builder.length() > 0) {
+                builder.append(",");
+            }
             builder.append(STARTLEVEL);
         }
 
@@ -358,7 +382,9 @@ public final class AdminPermission extends BasicPermission {
      */
     @Override
     public boolean implies(Permission p) {
-        if (!(p instanceof AdminPermission)) return false;
+        if (!(p instanceof AdminPermission)) {
+            return false;
+        }
 
         AdminPermission that = (AdminPermission) p;
         return true;

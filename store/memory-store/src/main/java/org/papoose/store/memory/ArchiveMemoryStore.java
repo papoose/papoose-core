@@ -91,7 +91,9 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
 
             assert this.codeSource != null;
 
-            for (String element : getBundleClassPath()) registerClassPathElement(element);
+            for (String element : getBundleClassPath()) {
+                registerClassPathElement(element);
+            }
         } catch (IOException ioe) {
             throw new BundleException("Unable to load jar file", ioe);
         }
@@ -103,7 +105,9 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
     }
 
     public ResourceLocation registerClassPathElement(String path) throws BundleException {
-        if (path2locations.containsKey(path)) return path2locations.get(path);
+        if (path2locations.containsKey(path)) {
+            return path2locations.get(path);
+        }
 
         ResourceLocation result = null;
         if (".".equals(path.trim())) {
@@ -133,9 +137,15 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
 
     public Enumeration<URL> findEntries(
             String path, String filePattern, boolean includeDirectory, boolean recurse) {
-        if (path.startsWith("/")) path = path.substring(1);
-        if (!path.endsWith("/") && path.length() > 1) path += "/";
-        if (filePattern == null) filePattern = "*";
+        if (path.startsWith("/")) {
+            path = path.substring(1);
+        }
+        if (!path.endsWith("/") && path.length() > 1) {
+            path += "/";
+        }
+        if (filePattern == null) {
+            filePattern = "*";
+        }
 
         if (path.length() == 0 && filePattern.length() == 0) {
             return Collections.enumeration(
@@ -147,7 +157,9 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         Object targets;
         try {
             targets = parseValue(filePattern);
-            if (targets == null) return null;
+            if (targets == null) {
+                return null;
+            }
         } catch (InvalidSyntaxException ise) {
             return null;
         }
@@ -160,8 +172,11 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
                     && (entryName.length() != path.length() || filePattern.length() == 0)) {
                 int count = 0;
                 entryName = entryName.substring(path.length());
-                for (int i = 0; i < entryName.length(); i++)
-                    if (entryName.charAt(i) == '/') count++;
+                for (int i = 0; i < entryName.length(); i++) {
+                    if (entryName.charAt(i) == '/') {
+                        count++;
+                    }
+                }
 
                 if (!zipEntry.isDirectory()) {
                     if (count == 0 && Util.match(targets, entryName)) {
@@ -212,10 +227,14 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
     public L18nResourceBundle getResourceBundle(Locale locale) {
         try {
             String path = this.getBundleLocalization();
-            if (path == null) path = "OSGI-INF/l10n/bundle";
+            if (path == null) {
+                path = "OSGI-INF/l10n/bundle";
+            }
             path += (locale != null ? "_" + locale : "") + ".properties";
             ZipEntry entry = getZipEntry(path);
-            if (entry != null) return new L18nResourceBundle(getInputStream(entry));
+            if (entry != null) {
+                return new L18nResourceBundle(getInputStream(entry));
+            }
         } catch (IOException ioe) {
         }
         return null;
@@ -236,13 +255,16 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
     }
 
     public InputStream getInputStreamForResource(int location, String path) throws IOException {
-        if (location < 0 || location >= resourceLocations.size())
+        if (location < 0 || location >= resourceLocations.size()) {
             throw new IOException("Resource location index is out of bounds");
+        }
 
         ResourceLocation resourceLocation = resourceLocations.get(location);
         ResourceHandle handle = resourceLocation.getResourceHandle(path);
 
-        if (handle == null) throw new IOException("Path does not correspond to a resource");
+        if (handle == null) {
+            throw new IOException("Path does not correspond to a resource");
+        }
 
         return handle.getInputStream();
     }
@@ -531,10 +553,14 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         for (ZipEntry zipEntry : zipEntries) {
             String name = zipEntry.getName();
 
-            if (name.equals(path)) return zipEntry;
+            if (name.equals(path)) {
+                return zipEntry;
+            }
 
             if (path.charAt(path.length() - 1) != '/') {
-                if (name.equals(path + "/")) return zipEntry;
+                if (name.equals(path + "/")) {
+                    return zipEntry;
+                }
             }
         }
         return null;

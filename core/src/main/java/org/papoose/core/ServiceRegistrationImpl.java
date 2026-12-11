@@ -53,8 +53,9 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
     @SuppressWarnings("rawtypes")
     public void setProperties(Dictionary properties) {
         ServiceRegistry pinnedRegistry = serviceRegistry.get();
-        if (pinnedRegistry == null)
+        if (pinnedRegistry == null) {
             throw new IllegalStateException("Papoose framework already removed");
+        }
 
         pinnedRegistry.lock(serviceId);
 
@@ -85,8 +86,9 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
                     this.properties.put(key, properties.get(key));
                 }
             }
-            if (this.properties.get(Constants.SERVICE_RANKING) == null)
+            if (this.properties.get(Constants.SERVICE_RANKING) == null) {
                 this.properties.put(Constants.SERVICE_RANKING, 0);
+            }
 
             pinnedRegistry.setProperties(serviceId, old);
         } finally {
@@ -97,8 +99,9 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
     /** {@inheritDoc} */
     public void unregister() {
         ServiceRegistry pinnedRegistry = serviceRegistry.get();
-        if (pinnedRegistry == null)
+        if (pinnedRegistry == null) {
             throw new IllegalStateException("Papoose framework already removed");
+        }
 
         pinnedRegistry.unregister(serviceId);
     }
@@ -120,7 +123,9 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
             List<String> keys = new ArrayList<>();
             Enumeration<String> enumeration = properties.keys();
 
-            while (enumeration.hasMoreElements()) keys.add(enumeration.nextElement());
+            while (enumeration.hasMoreElements()) {
+                keys.add(enumeration.nextElement());
+            }
 
             return keys.toArray(new String[keys.size()]);
         }
@@ -128,8 +133,9 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
         /** {@inheritDoc} */
         public Bundle getBundle() {
             ServiceRegistry pinnedRegistry = serviceRegistry.get();
-            if (pinnedRegistry == null)
+            if (pinnedRegistry == null) {
                 throw new IllegalStateException("Papoose framework already removed");
+            }
 
             return pinnedRegistry.getBundle(serviceId);
         }
@@ -137,8 +143,9 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
         /** {@inheritDoc} */
         public Bundle[] getUsingBundles() {
             ServiceRegistry pinnedRegistry = serviceRegistry.get();
-            if (pinnedRegistry == null)
+            if (pinnedRegistry == null) {
                 throw new IllegalStateException("Papoose framework already removed");
+            }
 
             return pinnedRegistry.getUsingBundles(serviceId);
         }
@@ -146,8 +153,9 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
         /** {@inheritDoc} */
         public boolean isAssignableTo(Bundle bundle, String className) {
             ServiceRegistry pinnedRegistry = serviceRegistry.get();
-            if (pinnedRegistry == null)
+            if (pinnedRegistry == null) {
                 throw new IllegalStateException("Papoose framework already removed");
+            }
 
             return pinnedRegistry.isAssignableTo(serviceId, bundle, className);
         }
@@ -167,13 +175,17 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
         public int compareTo(Object o) {
             ServiceReferenceImpl their = (ServiceReferenceImpl) o;
 
-            if (serviceId == their.getServiceId()) return 0;
+            if (serviceId == their.getServiceId()) {
+                return 0;
+            }
 
             Integer myRank = (Integer) getProperty(Constants.SERVICE_RANKING);
             Integer theirRank = (Integer) their.getProperty(Constants.SERVICE_RANKING);
             int result = myRank.compareTo(theirRank);
 
-            if (result != 0) return result;
+            if (result != 0) {
+                return result;
+            }
 
             return -(Long.valueOf(serviceId).compareTo(their.getServiceId()));
         }
@@ -181,17 +193,25 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
         @SuppressWarnings({"RedundantIfStatement"})
         @Override
         public boolean equals(Object o) {
-            if (this == o) return true;
-            if (!(o instanceof ServiceReferenceImpl)) return false;
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof ServiceReferenceImpl)) {
+                return false;
+            }
 
             ServiceReferenceImpl that = (ServiceReferenceImpl) o;
 
-            if (serviceId != that.getServiceId()) return false;
+            if (serviceId != that.getServiceId()) {
+                return false;
+            }
 
             ServiceRegistry myRegistry = serviceRegistry.get();
             ServiceRegistry theirRegistry = that.getServiceRegistry().get();
 
-            if (myRegistry != theirRegistry) return false;
+            if (myRegistry != theirRegistry) {
+                return false;
+            }
 
             return true;
         }

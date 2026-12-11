@@ -54,8 +54,9 @@ class ServiceRegistry {
 
     public void validate(long serviceId) {
         synchronized (lock) {
-            if (!serviceEntries.containsKey(serviceId))
+            if (!serviceEntries.containsKey(serviceId)) {
                 throw new IllegalStateException("Service removed");
+            }
         }
     }
 
@@ -85,15 +86,21 @@ class ServiceRegistry {
     }
 
     public boolean isAssignableTo(long serviceId, Bundle thatBundle, String className) {
-        if (!(thatBundle instanceof BundleController)) return false;
+        if (!(thatBundle instanceof BundleController)) {
+            return false;
+        }
 
         BundleController requestingBundleController = (BundleController) thatBundle;
 
-        if (requestingBundleController.getFramework() != framework) return false;
+        if (requestingBundleController.getFramework() != framework) {
+            return false;
+        }
 
         String packageName = className.substring(0, Math.max(0, className.lastIndexOf('.')));
 
-        if (packageName.startsWith("java.")) return true;
+        if (packageName.startsWith("java.")) {
+            return true;
+        }
 
         for (String delegate : framework.getBootDelegates()) {
             if ((delegate.endsWith(".")
@@ -105,10 +112,14 @@ class ServiceRegistry {
 
         synchronized (lock) {
             ServiceEntry serviceEntry = serviceEntries.get(serviceId);
-            if (serviceEntry == null) serviceEntry = removing.get();
+            if (serviceEntry == null) {
+                serviceEntry = removing.get();
+            }
             BundleController registeringBundleController = serviceEntry.getBundle();
 
-            if (registeringBundleController == requestingBundleController) return true;
+            if (registeringBundleController == requestingBundleController) {
+                return true;
+            }
 
             BundleClassLoader requestingClassLoader =
                     obtainSource(requestingBundleController, packageName);
@@ -119,11 +130,15 @@ class ServiceRegistry {
             if (requestingClassLoader == null && registeringClassLoader == null) {
                 try {
                     BundleClassLoader reqbcl = obtainClassLoader(requestingBundleController);
-                    if (reqbcl == null) return true;
+                    if (reqbcl == null) {
+                        return true;
+                    }
                     Class<?> reqc = reqbcl.delegateLoadClass(className);
 
                     BundleClassLoader regbcl = obtainClassLoader(registeringBundleController);
-                    if (regbcl == null) return true;
+                    if (regbcl == null) {
+                        return true;
+                    }
                     Class<?> regc = regbcl.delegateLoadClass(className);
 
                     return reqc == regc;
@@ -177,11 +192,15 @@ class ServiceRegistry {
     private static BundleClassLoader obtainSource(BundleController bundle, String packageName) {
         BundleClassLoader bundleClassLoader = obtainClassLoader(bundle);
 
-        if (bundleClassLoader == null) return null;
+        if (bundleClassLoader == null) {
+            return null;
+        }
 
         for (Wire wire : bundleClassLoader.getWires()) {
             for (String exportPackage : wire.getExportDescription().getPackageNames()) {
-                if (exportPackage.equals(packageName)) return wire.getBundleClassLoader();
+                if (exportPackage.equals(packageName)) {
+                    return wire.getBundleClassLoader();
+                }
             }
         }
 
@@ -189,8 +208,9 @@ class ServiceRegistry {
     }
 
     private static BundleClassLoader obtainClassLoader(BundleController bundle) {
-        if (bundle.getState() == Bundle.INSTALLED)
+        if (bundle.getState() == Bundle.INSTALLED) {
             bundle.getFramework().getBundleManager().resolve(bundle);
+        }
 
         Generation generation = bundle.getCurrentGeneration();
         BundleGeneration bundleGeneration;
@@ -293,7 +313,9 @@ class ServiceRegistry {
                         }
                     }
                 }
-                if (!found) continue;
+                if (!found) {
+                    continue;
+                }
 
                 boolean secure = true;
                 for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
@@ -304,7 +326,9 @@ class ServiceRegistry {
                         break;
                     }
                 }
-                if (!secure) continue;
+                if (!secure) {
+                    continue;
+                }
 
                 boolean assignable = true;
                 for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
@@ -313,9 +337,13 @@ class ServiceRegistry {
                         break;
                     }
                 }
-                if (!assignable) continue;
+                if (!assignable) {
+                    continue;
+                }
 
-                if (filter != null && !filter.match(p)) continue;
+                if (filter != null && !filter.match(p)) {
+                    continue;
+                }
 
                 result.add(reference);
             }
@@ -346,7 +374,9 @@ class ServiceRegistry {
                         }
                     }
                 }
-                if (!found) continue;
+                if (!found) {
+                    continue;
+                }
 
                 boolean secure = true;
                 for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
@@ -357,9 +387,13 @@ class ServiceRegistry {
                         break;
                     }
                 }
-                if (!secure) continue;
+                if (!secure) {
+                    continue;
+                }
 
-                if (expr != null && !expr.match(p)) continue;
+                if (expr != null && !expr.match(p)) {
+                    continue;
+                }
 
                 result.add(reference);
             }
@@ -369,9 +403,13 @@ class ServiceRegistry {
     }
 
     private static ServiceReference[] sortedReferences(List<ServiceReference> references) {
-        if (references.isEmpty()) return null;
+        if (references.isEmpty()) {
+            return null;
+        }
 
-        if (references.size() == 1) return references.toArray(new ServiceReference[1]);
+        if (references.size() == 1) {
+            return references.toArray(new ServiceReference[1]);
+        }
 
         SortedSet<ServiceReference> sorted =
                 new TreeSet<>(
@@ -381,7 +419,9 @@ class ServiceRegistry {
 
                             int result = -ranking1.compareTo(ranking2);
 
-                            if (result != 0) return result;
+                            if (result != 0) {
+                                return result;
+                            }
 
                             Long id1 = (Long) o1.getProperty(Constants.SERVICE_ID);
                             Long id2 = (Long) o2.getProperty(Constants.SERVICE_ID);
@@ -398,7 +438,9 @@ class ServiceRegistry {
             try {
                 ServiceReference[] references = getServiceReferences(bundleController, clazz, null);
 
-                if (references == null) return null;
+                if (references == null) {
+                    return null;
+                }
 
                 return references[0];
             } catch (InvalidSyntaxException neverHappens) {
@@ -408,7 +450,9 @@ class ServiceRegistry {
     }
 
     public Object getService(BundleController bundleController, ServiceReference sr) {
-        if (!(sr instanceof ServiceRegistrationImpl.ServiceReferenceImpl)) return null;
+        if (!(sr instanceof ServiceRegistrationImpl.ServiceReferenceImpl)) {
+            return null;
+        }
 
         ServiceRegistrationImpl.ServiceReferenceImpl serviceReference =
                 (ServiceRegistrationImpl.ServiceReferenceImpl) sr;
@@ -421,7 +465,9 @@ class ServiceRegistry {
                 se = e;
             }
         }
-        if (se != null) throw se;
+        if (se != null) {
+            throw se;
+        }
 
         ServiceEntry entry;
         BundleServiceReference reference;
@@ -429,12 +475,15 @@ class ServiceRegistry {
             //noinspection SuspiciousMethodCalls
             entry = serviceEntries.get(serviceReference.getServiceId());
 
-            if (entry == null) return null;
+            if (entry == null) {
+                return null;
+            }
 
             reference = entry.getUsingBundles().get(bundleController);
-            if (reference == null)
+            if (reference == null) {
                 entry.getUsingBundles()
                         .put(bundleController, reference = new BundleServiceReference());
+            }
 
             reference.increment();
         }
@@ -443,7 +492,9 @@ class ServiceRegistry {
         synchronized (reference) {
             Object service = entry.getService();
             if (service instanceof ServiceFactory) {
-                if (reference.getCount() > 1) return reference.getService();
+                if (reference.getCount() > 1) {
+                    return reference.getService();
+                }
 
                 try {
                     ServiceFactory factory = (ServiceFactory) service;
@@ -471,11 +522,15 @@ class ServiceRegistry {
             ServiceEntry entry =
                     serviceEntries.get(serviceReference.getProperty(Constants.SERVICE_ID));
 
-            if (entry == null) return false;
+            if (entry == null) {
+                return false;
+            }
 
             BundleServiceReference reference = entry.getUsingBundles().get(bundleController);
 
-            if (reference == null) return false;
+            if (reference == null) {
+                return false;
+            }
 
             reference.decrement();
 
@@ -497,7 +552,9 @@ class ServiceRegistry {
             for (ServiceEntry entry : serviceEntries.values()) {
                 BundleServiceReference reference = entry.getUsingBundles().get(bundleController);
 
-                if (reference == null) continue;
+                if (reference == null) {
+                    continue;
+                }
 
                 Object service = reference.getService();
                 if (service != null) {
@@ -515,7 +572,9 @@ class ServiceRegistry {
         synchronized (lock) {
             entry = serviceEntries.get(serviceId);
 
-            if (entry == null) return;
+            if (entry == null) {
+                return;
+            }
         }
 
         ServiceRegistrationImpl serviceRegistration = entry.getRegistration();
@@ -533,8 +592,9 @@ class ServiceRegistry {
             oldEntry = removing.get();
             removing.set(entry = serviceEntries.get(serviceId));
 
-            if (entry == null)
+            if (entry == null) {
                 throw new IllegalStateException("Service has already be unregistered");
+            }
 
             serviceEntries.remove(serviceId);
         }
@@ -611,7 +671,9 @@ class ServiceRegistry {
                     }
                 }
 
-                if (!found) throw new IllegalArgumentException();
+                if (!found) {
+                    throw new IllegalArgumentException();
+                }
             }
         }
     }

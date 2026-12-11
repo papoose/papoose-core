@@ -192,7 +192,9 @@ public abstract class ClassUtils {
      */
     public static Class<?> forName(String name, ClassLoader classLoader)
             throws ClassNotFoundException, LinkageError {
-        if (name == null) throw new IllegalArgumentException("Name must not be null");
+        if (name == null) {
+            throw new IllegalArgumentException("Name must not be null");
+        }
 
         Class<?> clazz = resolvePrimitiveClassName(name);
         if (clazz != null) {
@@ -292,7 +294,9 @@ public abstract class ClassUtils {
      * @return the user-defined class
      */
     public static Class<?> getUserClass(Object instance) {
-        if (instance == null) throw new IllegalArgumentException("Instance must not be null");
+        if (instance == null) {
+            throw new IllegalArgumentException("Instance must not be null");
+        }
         return getUserClass(instance.getClass());
     }
 
@@ -319,7 +323,9 @@ public abstract class ClassUtils {
      *     otherwise {@code false}
      */
     public static boolean isCacheSafe(Class<?> clazz, ClassLoader classLoader) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         ClassLoader target = clazz.getClassLoader();
         if (target == null) {
             return false;
@@ -345,8 +351,9 @@ public abstract class ClassUtils {
      * @throws IllegalArgumentException if the className is empty
      */
     public static String getShortName(String className) {
-        if (className == null || className.length() == 0)
+        if (className == null || className.length() == 0) {
             throw new IllegalArgumentException("Class name must not be empty");
+        }
         int lastDotIndex = className.lastIndexOf(PACKAGE_SEPARATOR);
         int nameEndIndex = className.indexOf(CGLIB_CLASS_SEPARATOR);
         if (nameEndIndex == -1) {
@@ -389,7 +396,9 @@ public abstract class ClassUtils {
      * @return the file name of the ".class" file
      */
     public static String getClassFileName(Class<?> clazz) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         String className = clazz.getName();
         int lastDotIndex = className.lastIndexOf(PACKAGE_SEPARATOR);
         return className.substring(lastDotIndex + 1) + CLASS_FILE_SUFFIX;
@@ -403,7 +412,9 @@ public abstract class ClassUtils {
      * @return the package name, or the empty String if the class is defined in the default package
      */
     public static String getPackageName(Class<?> clazz) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         String className = clazz.getName();
         int lastDotIndex = className.lastIndexOf(PACKAGE_SEPARATOR);
         return (lastDotIndex != -1 ? className.substring(0, lastDotIndex) : "");
@@ -417,7 +428,9 @@ public abstract class ClassUtils {
      * @return the qualified name of the class
      */
     public static String getQualifiedName(Class<?> clazz) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         if (clazz.isArray()) {
             return getQualifiedNameForArray(clazz);
         } else {
@@ -449,7 +462,9 @@ public abstract class ClassUtils {
      * @return the qualified name of the method
      */
     public static String getQualifiedMethodName(Method method) {
-        if (method == null) throw new IllegalArgumentException("Method must not be null");
+        if (method == null) {
+            throw new IllegalArgumentException("Method must not be null");
+        }
         return method.getDeclaringClass().getName() + "." + method.getName();
     }
 
@@ -510,7 +525,9 @@ public abstract class ClassUtils {
      * @see java.lang.Class#getConstructor
      */
     public static Constructor<?> getConstructorIfAvailable(Class<?> clazz, Class<?>[] paramTypes) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         try {
             return clazz.getConstructor(paramTypes);
         } catch (NoSuchMethodException ex) {
@@ -547,8 +564,12 @@ public abstract class ClassUtils {
      */
     public static Method getMethodIfAvailable(
             Class<?> clazz, String methodName, Class<?>[] paramTypes) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
-        if (methodName == null) throw new IllegalArgumentException("Method name must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
+        if (methodName == null) {
+            throw new IllegalArgumentException("Method name must not be null");
+        }
         try {
             return clazz.getMethod(methodName, paramTypes);
         } catch (NoSuchMethodException ex) {
@@ -565,8 +586,12 @@ public abstract class ClassUtils {
      * @return the number of methods with the given name
      */
     public static int getMethodCountForName(Class<?> clazz, String methodName) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
-        if (methodName == null) throw new IllegalArgumentException("Method name must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
+        if (methodName == null) {
+            throw new IllegalArgumentException("Method name must not be null");
+        }
         int count = 0;
         Method[] declaredMethods = clazz.getDeclaredMethods();
         for (int i = 0; i < declaredMethods.length; i++) {
@@ -594,8 +619,12 @@ public abstract class ClassUtils {
      * @return whether there is at least one method with the given name
      */
     public static boolean hasAtLeastOneMethodWithName(Class<?> clazz, String methodName) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
-        if (methodName == null) throw new IllegalArgumentException("Method name must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
+        if (methodName == null) {
+            throw new IllegalArgumentException("Method name must not be null");
+        }
         Method[] declaredMethods = clazz.getDeclaredMethods();
         for (int i = 0; i < declaredMethods.length; i++) {
             Method method = declaredMethods[i];
@@ -657,8 +686,12 @@ public abstract class ClassUtils {
      * @throws IllegalArgumentException if the method name is blank or the clazz is null
      */
     public static Method getStaticMethod(Class<?> clazz, String methodName, Class<?>[] args) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
-        if (methodName == null) throw new IllegalArgumentException("Method name must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
+        if (methodName == null) {
+            throw new IllegalArgumentException("Method name must not be null");
+        }
         try {
             Method method = clazz.getDeclaredMethod(methodName, args);
             if ((method.getModifiers() & Modifier.STATIC) != 0) {
@@ -677,7 +710,9 @@ public abstract class ClassUtils {
      * @return whether the given class is a primitive wrapper class
      */
     public static boolean isPrimitiveWrapper(Class<?> clazz) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         return primitiveWrapperTypeMap.containsKey(clazz);
     }
 
@@ -690,7 +725,9 @@ public abstract class ClassUtils {
      * @return whether the given class is a primitive or primitive wrapper class
      */
     public static boolean isPrimitiveOrWrapper(Class<?> clazz) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         return (clazz.isPrimitive() || isPrimitiveWrapper(clazz));
     }
 
@@ -702,7 +739,9 @@ public abstract class ClassUtils {
      * @return whether the given class is a primitive array class
      */
     public static boolean isPrimitiveArray(Class<?> clazz) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         return (clazz.isArray() && clazz.getComponentType().isPrimitive());
     }
 
@@ -714,7 +753,9 @@ public abstract class ClassUtils {
      * @return whether the given class is a primitive wrapper array class
      */
     public static boolean isPrimitiveWrapperArray(Class<?> clazz) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         return (clazz.isArray() && isPrimitiveWrapper(clazz.getComponentType()));
     }
 
@@ -729,10 +770,12 @@ public abstract class ClassUtils {
      * @see "TypeUtils#isAssignable"
      */
     public static boolean isAssignable(Class<?> lhsType, Class<?> rhsType) {
-        if (lhsType == null)
+        if (lhsType == null) {
             throw new IllegalArgumentException("Left-hand side type must not be null");
-        if (rhsType == null)
+        }
+        if (rhsType == null) {
             throw new IllegalArgumentException("Right-hand side type must not be null");
+        }
         return (lhsType.isAssignableFrom(rhsType)
                 || lhsType.equals(primitiveWrapperTypeMap.get(rhsType)));
     }
@@ -747,7 +790,9 @@ public abstract class ClassUtils {
      * @return if the type is assignable from the value
      */
     public static boolean isAssignableValue(Class<?> type, Object value) {
-        if (type == null) throw new IllegalArgumentException("Type must not be null");
+        if (type == null) {
+            throw new IllegalArgumentException("Type must not be null");
+        }
         return (value != null ? isAssignable(type, value.getClass()) : !type.isPrimitive());
     }
 
@@ -788,8 +833,9 @@ public abstract class ClassUtils {
      * @see java.lang.Class#getResource
      */
     public static String addResourcePathToPackagePath(Class<?> clazz, String resourceName) {
-        if (resourceName == null)
+        if (resourceName == null) {
             throw new IllegalArgumentException("Resource name side type must not be null");
+        }
         if (!resourceName.startsWith("/")) {
             return classPackageAsResourcePath(clazz) + "/" + resourceName;
         }
@@ -871,7 +917,9 @@ public abstract class ClassUtils {
      * @return all interfaces that the given instance implements as array
      */
     public static Class<?>[] getAllInterfaces(Object instance) {
-        if (instance == null) throw new IllegalArgumentException("Instance must not be null");
+        if (instance == null) {
+            throw new IllegalArgumentException("Instance must not be null");
+        }
         return getAllInterfacesForClass(instance.getClass());
     }
 
@@ -900,7 +948,9 @@ public abstract class ClassUtils {
      * @return all interfaces that the given object implements as array
      */
     public static Class<?>[] getAllInterfacesForClass(Class<?> clazz, ClassLoader classLoader) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         if (clazz.isInterface()) {
             return new Class<?>[] {clazz};
         }
@@ -927,7 +977,9 @@ public abstract class ClassUtils {
      */
     public static Set<Class<?>> getAllInterfacesAsSet(Object instance) {
 
-        if (instance == null) throw new IllegalArgumentException("Instance must not be null");
+        if (instance == null) {
+            throw new IllegalArgumentException("Instance must not be null");
+        }
         return getAllInterfacesForClassAsSet(instance.getClass());
     }
 
@@ -957,7 +1009,9 @@ public abstract class ClassUtils {
      */
     public static Set<Class<?>> getAllInterfacesForClassAsSet(
             Class<?> clazz, ClassLoader classLoader) {
-        if (clazz == null) throw new IllegalArgumentException("Class must not be null");
+        if (clazz == null) {
+            throw new IllegalArgumentException("Class must not be null");
+        }
         if (clazz.isInterface()) {
             return Collections.singleton(clazz);
         }
@@ -987,8 +1041,12 @@ public abstract class ClassUtils {
      */
     public static Class<?> createCompositeInterface(
             Class<?>[] interfaces, ClassLoader classLoader) {
-        if (interfaces == null) throw new IllegalArgumentException("Interfaces must not be empty");
-        if (classLoader == null) throw new IllegalArgumentException("ClassLoader must not be null");
+        if (interfaces == null) {
+            throw new IllegalArgumentException("Interfaces must not be empty");
+        }
+        if (classLoader == null) {
+            throw new IllegalArgumentException("ClassLoader must not be null");
+        }
         return Proxy.getProxyClass(classLoader, interfaces);
     }
 

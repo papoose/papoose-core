@@ -391,8 +391,12 @@ public class ServiceTest extends BaseTest {
         boolean sfound = false;
         boolean tfound = false;
         for (Bundle bundle : sreference.getUsingBundles()) {
-            if (context.getBundle() == bundle) sfound = true;
-            if (tb == bundle) tfound = true;
+            if (context.getBundle() == bundle) {
+                sfound = true;
+            }
+            if (tb == bundle) {
+                tfound = true;
+            }
         }
         assertTrue("System bundle is using", sfound);
         assertTrue("Test bundle is using", tfound);
@@ -400,8 +404,12 @@ public class ServiceTest extends BaseTest {
         sfound = false;
         tfound = false;
         for (Bundle bundle : treference.getUsingBundles()) {
-            if (context.getBundle() == bundle) sfound = true;
-            if (tb == bundle) tfound = true;
+            if (context.getBundle() == bundle) {
+                sfound = true;
+            }
+            if (tb == bundle) {
+                tfound = true;
+            }
         }
         assertTrue("System bundle is using", sfound);
         assertTrue("Test bundle is using", tfound);

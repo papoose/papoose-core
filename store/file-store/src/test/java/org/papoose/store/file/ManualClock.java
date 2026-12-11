@@ -14,7 +14,9 @@ public class ManualClock extends Clock {
     private volatile Instant instant;
 
     public ManualClock(Instant instant) {
-        if (instant == null) throw new IllegalArgumentException("Instant cannot be null");
+        if (instant == null) {
+            throw new IllegalArgumentException("Instant cannot be null");
+        }
 
         this.instant = instant;
     }

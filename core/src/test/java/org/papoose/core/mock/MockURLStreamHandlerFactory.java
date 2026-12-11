@@ -29,9 +29,15 @@ public class MockURLStreamHandlerFactory implements URLStreamHandlerFactory {
     }
 
     public URLStreamHandler createURLStreamHandler(String protocol) {
-        if ("resource".equals(protocol)) return new MockURLStreamHandler();
-        if ("codesource".equals(protocol)) return new MockURLStreamHandler();
-        if ("entry".equals(protocol)) return new MockURLStreamHandler();
+        if ("resource".equals(protocol)) {
+            return new MockURLStreamHandler();
+        }
+        if ("codesource".equals(protocol)) {
+            return new MockURLStreamHandler();
+        }
+        if ("entry".equals(protocol)) {
+            return new MockURLStreamHandler();
+        }
 
         String name = PREFIX + "." + protocol + ".Handler";
         try {
@@ -52,7 +58,9 @@ public class MockURLStreamHandlerFactory implements URLStreamHandlerFactory {
             synchronized (providers) {
                 for (MockURLStreamHandlerProvider provider : providers) {
                     URLConnection connection = provider.openConnection(url);
-                    if (connection != null) return connection;
+                    if (connection != null) {
+                        return connection;
+                    }
                 }
                 throw new IOException("No providers could handle the URL " + url);
             }

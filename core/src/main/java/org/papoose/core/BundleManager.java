@@ -115,8 +115,9 @@ public class BundleManager {
 
         BundleController bundle;
         try {
-            if (!installedBundles.containsKey(bundleId))
+            if (!installedBundles.containsKey(bundleId)) {
                 throw new IOException("Unable to find bundle " + bundleId);
+            }
 
             bundle = installedBundles.get(bundleId);
         } finally {
@@ -124,7 +125,9 @@ public class BundleManager {
         }
 
         Generation generation = (bundle != null ? bundle.getGenerations().get(generationId) : null);
-        if (generation != null) return generation.getArchiveStore().getInputStreamForCodeSource();
+        if (generation != null) {
+            return generation.getArchiveStore().getInputStreamForCodeSource();
+        }
 
         throw new IOException(
                 "Unable to find archive store generation "
@@ -155,8 +158,9 @@ public class BundleManager {
 
         BundleController bundle;
         try {
-            if (!installedBundles.containsKey(bundleId))
+            if (!installedBundles.containsKey(bundleId)) {
                 throw new IOException("Unable to find bundle " + bundleId);
+            }
 
             bundle = installedBundles.get(bundleId);
         } finally {
@@ -164,7 +168,9 @@ public class BundleManager {
         }
 
         Generation generation = (bundle != null ? bundle.getGenerations().get(generationId) : null);
-        if (generation != null) return generation.getArchiveStore().getInputStreamForEntry(path);
+        if (generation != null) {
+            return generation.getArchiveStore().getInputStreamForEntry(path);
+        }
 
         throw new IOException(
                 "Unable to find archive store generation "
@@ -196,8 +202,9 @@ public class BundleManager {
 
         BundleController bundle;
         try {
-            if (!installedBundles.containsKey(bundleId))
+            if (!installedBundles.containsKey(bundleId)) {
                 throw new IOException("Unable to find bundle " + bundleId);
+            }
 
             bundle = installedBundles.get(bundleId);
         } finally {
@@ -205,8 +212,9 @@ public class BundleManager {
         }
 
         Generation generation = (bundle != null ? bundle.getGenerations().get(generationId) : null);
-        if (generation != null)
+        if (generation != null) {
             return generation.getArchiveStore().getInputStreamForResource(location, path);
+        }
 
         throw new IOException(
                 "Unable to find archive store generation "
@@ -256,8 +264,9 @@ public class BundleManager {
         }
 
         try {
-            if (locations.containsKey(Constants.SYSTEM_BUNDLE_LOCATION))
+            if (locations.containsKey(Constants.SYSTEM_BUNDLE_LOCATION)) {
                 throw new BundleException("System bundle already installed");
+            }
 
             final long systemBundleId = 0;
             try {
@@ -267,12 +276,13 @@ public class BundleManager {
                         new SystemBundleController(framework, bundleStore, version);
 
                 NameVersionKey key = new NameVersionKey(systemBundle.getSymbolicName(), version);
-                if (nameVersions.containsKey(key))
+                if (nameVersions.containsKey(key)) {
                     throw new BundleException(
                             "Bundle already registered with name "
                                     + key.getSymbolicName()
                                     + " and version "
                                     + key.getVersion());
+                }
 
                 BundleUtils.insertSystemClassLoader(
                         framework, (BundleGeneration) systemBundle.getCurrentGeneration());
@@ -343,7 +353,9 @@ public class BundleManager {
         BundleController bundle;
 
         try {
-            if (locations.containsKey(location)) return locations.get(location);
+            if (locations.containsKey(location)) {
+                return locations.get(location);
+            }
 
             long bundleId = bundleCounter.incrementAndGet();
 
@@ -379,8 +391,9 @@ public class BundleManager {
                 bundle.setCurrentGeneration(generation);
 
                 SecurityUtils.checkAdminPermission(bundle, AdminPermission.LIFECYCLE);
-                if (generation instanceof ExtensionGeneration)
+                if (generation instanceof ExtensionGeneration) {
                     SecurityUtils.checkAdminPermission(bundle, AdminPermission.EXTENSIONLIFECYCLE);
+                }
 
                 nameVersions.put(key, generation);
                 locations.put(location, bundle);
@@ -434,14 +447,18 @@ public class BundleManager {
      *     {@link BundleException}.
      */
     public boolean resolve(Bundle target) {
-        if (target.getState() != Bundle.INSTALLED) return false;
+        if (target.getState() != Bundle.INSTALLED) {
+            return false;
+        }
 
         try {
             BundleController bundleController = (BundleController) target;
             Set<Solution> solutions =
                     framework.getResolver().resolve(bundleController.getCurrentGeneration());
 
-            if (solutions.isEmpty()) return false;
+            if (solutions.isEmpty()) {
+                return false;
+            }
 
             for (Solution solution : solutions) {
                 finishResolution(solution);
@@ -475,7 +492,9 @@ public class BundleManager {
             Set<Solution> solutions =
                     framework.getResolver().resolve(targetGeneration, importDescription);
 
-            if (solutions.isEmpty()) return null;
+            if (solutions.isEmpty()) {
+                return null;
+            }
 
             for (Solution solution : solutions) {
                 BundleGeneration solutionGeneration = solution.getBundle();
@@ -524,8 +543,9 @@ public class BundleManager {
         Set<ArchiveStore> archiveStores = new HashSet<>();
 
         archiveStores.add(currentStore);
-        for (FragmentGeneration fragment : solution.getFragments())
+        for (FragmentGeneration fragment : solution.getFragments()) {
             archiveStores.add(fragment.getArchiveStore());
+        }
 
         List<ResourceLocation> resourceLocations = new ArrayList<>();
 
@@ -535,10 +555,14 @@ public class BundleManager {
                 for (FragmentGeneration fragment : solution.getFragments()) {
                     resourceLocation = fragment.getArchiveStore().registerClassPathElement(element);
 
-                    if (resourceLocation != null) break;
+                    if (resourceLocation != null) {
+                        break;
+                    }
                 }
             }
-            if (resourceLocation != null) resourceLocations.add(resourceLocation);
+            if (resourceLocation != null) {
+                resourceLocations.add(resourceLocation);
+            }
         }
 
         for (FragmentGeneration fragment : solution.getFragments()) {
@@ -546,7 +570,9 @@ public class BundleManager {
 
             for (String element : archiveStore.getBundleClassPath()) {
                 ResourceLocation resourceLocation = archiveStore.registerClassPathElement(element);
-                if (resourceLocation != null) resourceLocations.add(resourceLocation);
+                if (resourceLocation != null) {
+                    resourceLocations.add(resourceLocation);
+                }
             }
 
             fragment.setHost(bundleGeneration);
@@ -590,8 +616,9 @@ public class BundleManager {
 
         for (BundleStore bundleStore : bundleStores) {
             try {
-                while (bundleCounter.get() < bundleStore.getBundleId())
+                while (bundleCounter.get() < bundleStore.getBundleId()) {
                     bundleCounter.incrementAndGet();
+                }
 
                 long bundleId = bundleStore.getBundleId();
 
@@ -616,12 +643,13 @@ public class BundleManager {
                                 archiveStore.getBundleSymbolicName(),
                                 archiveStore.getBundleVersion());
 
-                if (nameVersions.containsKey(key))
+                if (nameVersions.containsKey(key)) {
                     throw new BundleException(
                             "Bundle already registered with name "
                                     + key.getSymbolicName()
                                     + " and version "
                                     + key.getVersion());
+                }
 
                 nameVersions.put(key, generation);
                 locations.put(location, bundle);
@@ -681,15 +709,18 @@ public class BundleManager {
      */
     public void beginStart(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
-            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS))
+            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) {
                 throw new BundleException("Timeout waiting for bundle to start");
+            }
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Request to start interrupted", ie);
         }
 
         try {
-            if (bundleGeneration.getState() == Bundle.ACTIVE) return;
+            if (bundleGeneration.getState() == Bundle.ACTIVE) {
+                return;
+            }
 
             BundleController bundleController = bundleGeneration.getBundleController();
             ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
@@ -704,8 +735,9 @@ public class BundleManager {
             }
 
             if (bundleGeneration.getState() == Bundle.INSTALLED) {
-                if (!resolve(bundleGeneration.getBundleController()))
+                if (!resolve(bundleGeneration.getBundleController())) {
                     throw new BundleException("Unable to resolve bundle");
+                }
             }
 
             if (lazyActivationDescription.isLazyActivation()) {
@@ -717,7 +749,9 @@ public class BundleManager {
                     return;
                 }
 
-                if (options == Bundle.START_ACTIVATION_POLICY) return;
+                if (options == Bundle.START_ACTIVATION_POLICY) {
+                    return;
+                }
             }
 
             bundleGeneration.setState(Bundle.STARTING);
@@ -745,10 +779,13 @@ public class BundleManager {
      */
     public void performActivation(BundleGeneration bundleGeneration) throws BundleException {
         try {
-            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS))
+            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) {
                 throw new BundleException("Timeout waiting for bundle to start");
+            }
 
-            if (bundleGeneration.getState() != Bundle.STARTING) return;
+            if (bundleGeneration.getState() != Bundle.STARTING) {
+                return;
+            }
 
             final BundleController bundleController = bundleGeneration.getBundleController();
             ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
@@ -765,11 +802,12 @@ public class BundleManager {
                     Class<?> bundleActivatorClass =
                             bundleGeneration.getClassLoader().loadClass(bundleActivatorClassName);
 
-                    if (bundleActivatorClass == null)
+                    if (bundleActivatorClass == null) {
                         throw new BundleException(
                                 "Bundle activator class "
                                         + bundleActivatorClassName
                                         + " not found");
+                    }
 
                     final BundleActivator bundleActivator =
                             (BundleActivator) bundleActivatorClass.newInstance();
@@ -841,8 +879,9 @@ public class BundleManager {
      */
     public void beginStop(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
-            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS))
+            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) {
                 throw new BundleException("Timeout waiting for bundle to stop");
+            }
 
             BundleController bundleController = bundleGeneration.getBundleController();
 
@@ -850,7 +889,9 @@ public class BundleManager {
                 bundleController.setAutostart(AutostartSetting.STOPPED);
             }
 
-            if (bundleGeneration.getState() != Bundle.ACTIVE) return;
+            if (bundleGeneration.getState() != Bundle.ACTIVE) {
+                return;
+            }
 
             bundleGeneration.setState(Bundle.STOPPING);
 
@@ -871,7 +912,9 @@ public class BundleManager {
 
             fireBundleEvent(new BundleEvent(BundleEvent.STOPPED, bundleController));
 
-            if (throwable != null) throw new BundleException("Errors stopping bundle", throwable);
+            if (throwable != null) {
+                throw new BundleException("Errors stopping bundle", throwable);
+            }
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Interrupted while waiting to stop bundle", ie);
@@ -922,8 +965,9 @@ public class BundleManager {
                 (BundleGeneration) bundleController.getCurrentGeneration();
 
         try {
-            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS))
+            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) {
                 throw new BundleException("Timeout waiting for bundle to start");
+            }
 
             if (bundleGeneration.getState() == Bundle.ACTIVE) {
                 try {
@@ -945,7 +989,9 @@ public class BundleManager {
                         break;
                     }
                 }
-                if (inUse) remove = false;
+                if (inUse) {
+                    remove = false;
+                }
             }
 
             for (Generation generation : unused) {
@@ -970,10 +1016,14 @@ public class BundleManager {
                 Set<NameVersionKey> keys = new HashSet<>();
                 for (Generation generation : bundleController.getGenerations().values()) {
                     for (Map.Entry<NameVersionKey, Generation> entry : nameVersions.entrySet()) {
-                        if (entry.getValue() == generation) keys.add(entry.getKey());
+                        if (entry.getValue() == generation) {
+                            keys.add(entry.getKey());
+                        }
                     }
                 }
-                for (NameVersionKey key : keys) nameVersions.remove(key);
+                for (NameVersionKey key : keys) {
+                    nameVersions.remove(key);
+                }
 
                 Long bundleId = null;
                 for (Map.Entry<Long, BundleController> entry : installedBundles.entrySet()) {
@@ -1105,15 +1155,18 @@ public class BundleManager {
 
         for (BundleController bundle : installedBundles.values()) {
             for (String clazz : classes) {
-                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET)))
+                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET))) {
                     continue;
+                }
 
-                if (bundle.getAllServiceListeners() != null)
+                if (bundle.getAllServiceListeners() != null) {
                     fireServiceEvent(event, bundle.getAllServiceListeners(), bundle);
+                }
 
                 if (bundle.getServiceListeners() != null) {
-                    if (reference.isAssignableTo(bundle, clazz))
+                    if (reference.isAssignableTo(bundle, clazz)) {
                         fireServiceEvent(event, bundle.getServiceListeners(), bundle);
+                    }
                 }
             }
         }
@@ -1150,17 +1203,22 @@ public class BundleManager {
 
         for (BundleController bundle : installedBundles.values()) {
             for (String clazz : classes) {
-                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET)))
+                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET))) {
                     continue;
+                }
 
-                if (bundle.getAllServiceListeners() != null)
+                if (bundle.getAllServiceListeners() != null) {
                     fireModifiedServiceEvent(
                             reference, old, bundle.getAllServiceListeners(), bundle);
+                }
 
-                if (!reference.isAssignableTo(bundle, clazz)) continue;
+                if (!reference.isAssignableTo(bundle, clazz)) {
+                    continue;
+                }
 
-                if (bundle.getServiceListeners() != null)
+                if (bundle.getServiceListeners() != null) {
                     fireModifiedServiceEvent(reference, old, bundle.getServiceListeners(), bundle);
+                }
             }
         }
     }
@@ -1246,13 +1304,19 @@ public class BundleManager {
 
         @Override
         public boolean equals(Object o) {
-            if (this == o) return true;
-            if (o == null || getClass() != o.getClass()) return false;
+            if (this == o) {
+                return true;
+            }
+            if (o == null || getClass() != o.getClass()) {
+                return false;
+            }
 
             NameVersionKey that = (NameVersionKey) o;
 
             //noinspection SimplifiableIfStatement
-            if (!symbolicName.equals(that.symbolicName)) return false;
+            if (!symbolicName.equals(that.symbolicName)) {
+                return false;
+            }
             return version.equals(that.version);
         }
 

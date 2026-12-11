@@ -42,7 +42,9 @@ public class FileUtils {
      * @return the result of {@link File#mkdirs()} for the last directory
      */
     public static boolean buildDirectories(File root, String path, char regex) {
-        for (String directory : path.split(String.valueOf(regex))) root = new File(root, directory);
+        for (String directory : path.split(String.valueOf(regex))) {
+            root = new File(root, directory);
+        }
         return root.mkdirs();
     }
 
@@ -55,7 +57,9 @@ public class FileUtils {
      * @return the file that the root and the elements identify
      */
     public static File buildPath(File root, Object... elements) {
-        for (Object element : elements) root = new File(root, element.toString());
+        for (Object element : elements) {
+            root = new File(root, element.toString());
+        }
         return root;
     }
 
@@ -71,8 +75,12 @@ public class FileUtils {
 
         try {
             if (!isSymlink(file) && file.isDirectory()) {
-                if (LOGGER.isLoggable(Level.FINE)) LOGGER.fine(file + " is a directory");
-                for (File f : file.listFiles()) result &= delete(f);
+                if (LOGGER.isLoggable(Level.FINE)) {
+                    LOGGER.fine(file + " is a directory");
+                }
+                for (File f : file.listFiles()) {
+                    result &= delete(f);
+                }
             }
         } catch (IOException e) {
             LOGGER.log(Level.WARNING, "Unable to test if file is symlink: " + file, e);
@@ -108,7 +116,9 @@ public class FileUtils {
      * @throws IOException if an IO error occurs while checking the file
      */
     public static boolean isSymlink(File file) throws IOException {
-        if (file == null) throw new IllegalArgumentException("File must not be null");
+        if (file == null) {
+            throw new IllegalArgumentException("File must not be null");
+        }
 
         File fileInCanonicalDir;
         if (file.getParent() == null) {

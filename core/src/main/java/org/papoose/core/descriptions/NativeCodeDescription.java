@@ -90,8 +90,12 @@ public class NativeCodeDescription implements Comparable<NativeCodeDescription> 
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
 
         NativeCodeDescription that = (NativeCodeDescription) o;
 
@@ -108,11 +112,15 @@ public class NativeCodeDescription implements Comparable<NativeCodeDescription> 
     public int compareTo(NativeCodeDescription that) {
         int result = 0;
 
-        if (getOsVersion() != null && that.getOsVersion() != null)
+        if (getOsVersion() != null && that.getOsVersion() != null) {
             result = getOsVersion().compareTo(that.getOsVersion());
-        if (result == 0 && getLanguage() != null && that.getLanguage() != null)
+        }
+        if (result == 0 && getLanguage() != null && that.getLanguage() != null) {
             result = getLanguage().compareTo(that.getLanguage());
-        if (result == 0) result = ordinal - that.ordinal;
+        }
+        if (result == 0) {
+            result = ordinal - that.ordinal;
+        }
         return result;
     }
 

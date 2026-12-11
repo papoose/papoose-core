@@ -26,7 +26,9 @@ class UrlStreamHandlerHolder implements Comparable<UrlStreamHandlerHolder> {
     }
 
     public int compareTo(UrlStreamHandlerHolder holder) {
-        if (service instanceof URLStreamHandlerNotFound) return -1;
+        if (service instanceof URLStreamHandlerNotFound) {
+            return -1;
+        }
         return rank.compareTo(holder.rank);
     }
 }

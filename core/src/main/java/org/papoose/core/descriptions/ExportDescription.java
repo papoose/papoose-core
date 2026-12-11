@@ -34,9 +34,12 @@ public class ExportDescription {
      *     null}
      */
     public ExportDescription(Set<String> packageNames, Map<String, Object> parameters) {
-        if (packageNames == null)
+        if (packageNames == null) {
             throw new IllegalArgumentException("Package names cannot be null");
-        if (parameters == null) throw new IllegalArgumentException("Parameters cannot be null");
+        }
+        if (parameters == null) {
+            throw new IllegalArgumentException("Parameters cannot be null");
+        }
 
         this.packageNames = Collections.unmodifiableSet(packageNames);
         this.parameters = Collections.unmodifiableMap(parameters);
@@ -145,18 +148,33 @@ public class ExportDescription {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
 
         ExportDescription that = (ExportDescription) o;
 
-        if (referenceCount != that.referenceCount) return false;
-        if (exclude != null ? !exclude.equals(that.exclude) : that.exclude != null) return false;
-        if (include != null ? !include.equals(that.include) : that.include != null) return false;
-        if (mandatory != null ? !mandatory.equals(that.mandatory) : that.mandatory != null)
+        if (referenceCount != that.referenceCount) {
             return false;
-        if (!packageNames.equals(that.packageNames)) return false;
-        if (!parameters.equals(that.parameters)) return false;
+        }
+        if (exclude != null ? !exclude.equals(that.exclude) : that.exclude != null) {
+            return false;
+        }
+        if (include != null ? !include.equals(that.include) : that.include != null) {
+            return false;
+        }
+        if (mandatory != null ? !mandatory.equals(that.mandatory) : that.mandatory != null) {
+            return false;
+        }
+        if (!packageNames.equals(that.packageNames)) {
+            return false;
+        }
+        if (!parameters.equals(that.parameters)) {
+            return false;
+        }
         return !(uses != null ? !uses.equals(that.uses) : that.uses != null);
     }
 
@@ -177,46 +195,68 @@ public class ExportDescription {
         StringBuilder builder = new StringBuilder();
 
         for (String pkg : packageNames) {
-            if (builder.length() > 0) builder.append(";");
+            if (builder.length() > 0) {
+                builder.append(";");
+            }
             builder.append(pkg);
         }
         if (!uses.isEmpty()) {
             int count = 0;
             builder.append(";uses:=");
             for (String name : uses) {
-                if (count++ > 0) builder.append(",");
+                if (count++ > 0) {
+                    builder.append(",");
+                }
                 builder.append(name);
             }
         }
         if (!mandatory.isEmpty()) {
             int count = 0;
             builder.append(";mandatory:=");
-            if (mandatory.size() > 1) builder.append("\"");
+            if (mandatory.size() > 1) {
+                builder.append("\"");
+            }
             for (String name : mandatory) {
-                if (count++ > 0) builder.append(",");
+                if (count++ > 0) {
+                    builder.append(",");
+                }
                 builder.append(name);
             }
-            if (mandatory.size() > 1) builder.append("\"");
+            if (mandatory.size() > 1) {
+                builder.append("\"");
+            }
         }
         if (!include.isEmpty()) {
             int count = 0;
             builder.append(";include:=");
-            if (include.size() > 1) builder.append("\"");
+            if (include.size() > 1) {
+                builder.append("\"");
+            }
             for (String[] name : include) {
-                if (count++ > 0) builder.append(",");
+                if (count++ > 0) {
+                    builder.append(",");
+                }
                 builder.append(Util.encodeName(name));
             }
-            if (include.size() > 1) builder.append("\"");
+            if (include.size() > 1) {
+                builder.append("\"");
+            }
         }
         if (!exclude.isEmpty()) {
             int count = 0;
             builder.append(";exclude:=");
-            if (exclude.size() > 1) builder.append("\"");
+            if (exclude.size() > 1) {
+                builder.append("\"");
+            }
             for (String[] name : exclude) {
-                if (count++ > 0) builder.append(",");
+                if (count++ > 0) {
+                    builder.append(",");
+                }
                 builder.append(Util.encodeName(name));
             }
-            if (exclude.size() > 1) builder.append("\"");
+            if (exclude.size() > 1) {
+                builder.append("\"");
+            }
         }
         if (!parameters.isEmpty()) {
             for (Map.Entry<String, Object> entry : parameters.entrySet()) {

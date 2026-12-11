@@ -234,7 +234,9 @@ class SystemArchiveStore implements ArchiveStore {
     }
 
     public int compareTo(ArchiveStore o) {
-        if (!(o instanceof SystemArchiveStore)) return 1;
+        if (!(o instanceof SystemArchiveStore)) {
+            return 1;
+        }
         return 0;
     }
 }

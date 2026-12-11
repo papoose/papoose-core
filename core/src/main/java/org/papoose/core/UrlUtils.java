@@ -41,7 +41,9 @@ public class UrlUtils {
      */
     public static URL generateCodeSourceUrl(
             String frameworkName, long bundleId, String path, int generation) {
-        if (path.length() == 0 || path.charAt(0) != '/') path = "/" + path;
+        if (path.length() == 0 || path.charAt(0) != '/') {
+            path = "/" + path;
+        }
 
         URL result = null;
         try {
@@ -83,7 +85,9 @@ public class UrlUtils {
      */
     public static URL generateEntryUrl(
             String frameworkName, long bundleId, String path, int generation) {
-        if (path.length() == 0 || path.charAt(0) != '/') path = "/" + path;
+        if (path.length() == 0 || path.charAt(0) != '/') {
+            path = "/" + path;
+        }
 
         URL result = null;
         try {
@@ -109,7 +113,9 @@ public class UrlUtils {
      */
     public static URL generateResourceUrl(
             String frameworkName, long bundleId, String path, int generation, int location) {
-        if (path.length() == 0 || path.charAt(0) != '/') path = "/" + path;
+        if (path.length() == 0 || path.charAt(0) != '/') {
+            path = "/" + path;
+        }
 
         URL result = null;
         try {
@@ -144,23 +150,33 @@ public class UrlUtils {
         try {
             Papoose framework = Papoose.getFramework(url.getHost());
 
-            if (framework == null) throw new MalformedURLException("Invalid format");
+            if (framework == null) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             String userInfo = url.getUserInfo();
 
-            if (userInfo == null) throw new MalformedURLException("Invalid format");
+            if (userInfo == null) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             String[] parts = userInfo.trim().split(":");
 
-            if (parts.length != 2) throw new MalformedURLException("Invalid format");
+            if (parts.length != 2) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             long bundleId = Long.parseLong(parts[0]);
 
-            if (bundleId < 0) throw new MalformedURLException("Invalid format");
+            if (bundleId < 0) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             int generation = Integer.parseInt(parts[1]);
 
-            if (generation < 0) throw new MalformedURLException("Invalid format");
+            if (generation < 0) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             return new CodesourceUrlConnection(
                     url, framework.getBundleManager(), bundleId, generation);
@@ -185,23 +201,33 @@ public class UrlUtils {
         try {
             Papoose framework = Papoose.getFramework(url.getHost());
 
-            if (framework == null) throw new MalformedURLException("Invalid format");
+            if (framework == null) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             String userInfo = url.getUserInfo();
 
-            if (userInfo == null) throw new MalformedURLException("Invalid format");
+            if (userInfo == null) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             String[] parts = userInfo.trim().split(":");
 
-            if (parts.length != 2) throw new MalformedURLException("Invalid format");
+            if (parts.length != 2) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             long bundleId = Long.parseLong(parts[0]);
 
-            if (bundleId < 0) throw new MalformedURLException("Invalid format");
+            if (bundleId < 0) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             int generation = Integer.parseInt(parts[1]);
 
-            if (generation < 0) throw new MalformedURLException("Invalid format");
+            if (generation < 0) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             return new EntryUrlConnection(url, framework.getBundleManager(), bundleId, generation);
         } catch (NumberFormatException nfe) {
@@ -226,23 +252,33 @@ public class UrlUtils {
         try {
             Papoose framework = Papoose.getFramework(url.getHost());
 
-            if (framework == null) throw new MalformedURLException("Invalid format");
+            if (framework == null) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             String userInfo = url.getUserInfo();
 
-            if (userInfo == null) throw new MalformedURLException("Invalid format");
+            if (userInfo == null) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             String[] parts = userInfo.trim().split(":");
 
-            if (parts.length != 2) throw new MalformedURLException("Invalid format");
+            if (parts.length != 2) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             long bundleId = Long.parseLong(parts[0]);
 
-            if (bundleId < 0) throw new MalformedURLException("Invalid format");
+            if (bundleId < 0) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             int generation = Integer.parseInt(parts[1]);
 
-            if (generation < 0) throw new MalformedURLException("Invalid format");
+            if (generation < 0) {
+                throw new MalformedURLException("Invalid format");
+            }
 
             int location = url.getPort();
 

@@ -23,8 +23,11 @@ public class ContentHandlerFactoryImplTest {
 
     @After
     public void restoreProperty() {
-        if (saved == null) System.clearProperty(PROPERTY);
-        else System.setProperty(PROPERTY, saved);
+        if (saved == null) {
+            System.clearProperty(PROPERTY);
+        } else {
+            System.setProperty(PROPERTY, saved);
+        }
     }
 
     @Test

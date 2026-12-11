@@ -63,8 +63,9 @@ public class BundleUtils {
         Set<ArchiveStore> archiveStores = new HashSet<>();
 
         archiveStores.add(currentStore);
-        for (FragmentGeneration fragment : bundle.getFragments())
+        for (FragmentGeneration fragment : bundle.getFragments()) {
             archiveStores.add(fragment.getArchiveStore());
+        }
 
         List<ResourceLocation> resourceLocations = new ArrayList<>();
 
@@ -74,10 +75,14 @@ public class BundleUtils {
                 for (FragmentGeneration fragment : bundle.getFragments()) {
                     resourceLocation = fragment.getArchiveStore().registerClassPathElement(element);
 
-                    if (resourceLocation != null) break;
+                    if (resourceLocation != null) {
+                        break;
+                    }
                 }
             }
-            if (resourceLocation != null) resourceLocations.add(resourceLocation);
+            if (resourceLocation != null) {
+                resourceLocations.add(resourceLocation);
+            }
         }
 
         // todo: do we have any fragments?
@@ -86,7 +91,9 @@ public class BundleUtils {
 
             for (String element : archiveStore.getBundleClassPath()) {
                 ResourceLocation resourceLocation = archiveStore.registerClassPathElement(element);
-                if (resourceLocation != null) resourceLocations.add(resourceLocation);
+                if (resourceLocation != null) {
+                    resourceLocations.add(resourceLocation);
+                }
             }
         }
 
@@ -111,8 +118,9 @@ public class BundleUtils {
                                 className.substring(0, Math.max(0, className.lastIndexOf('.')));
 
                         for (String exportedPackage : getExportedPackages()) {
-                            if (exportedPackage.equals(packageName))
+                            if (exportedPackage.equals(packageName)) {
                                 return getParent().loadClass(className);
+                            }
                         }
 
                         throw new ClassNotFoundException();
@@ -138,10 +146,11 @@ public class BundleUtils {
      */
     public static void processNativeCodeDescriptions(Papoose framework, ArchiveStore archiveStore)
             throws BundleException {
-        if (!archiveStore.getBundleNativeCodeList().isEmpty())
+        if (!archiveStore.getBundleNativeCodeList().isEmpty()) {
             archiveStore.assignNativeCodeDescriptions(
                     resolveNativeCodeDependencies(
                             framework, archiveStore.getBundleNativeCodeList()));
+        }
     }
 
     /**
@@ -159,14 +168,17 @@ public class BundleUtils {
         if (!bundleExecutionEnvironment.isEmpty()) {
             String string =
                     (String) framework.getProperty(Constants.FRAMEWORK_EXECUTIONENVIRONMENT);
-            if (string == null)
+            if (string == null) {
                 throw new BundleException(Constants.FRAMEWORK_EXECUTIONENVIRONMENT + " not set");
+            }
             String[] environments = string.split(",");
 
             nextRequirement:
             for (String requirement : bundleExecutionEnvironment) {
                 for (String environment : environments) {
-                    if (requirement.equals(environment)) continue nextRequirement;
+                    if (requirement.equals(environment)) {
+                        continue nextRequirement;
+                    }
                 }
                 throw new BundleException("Missing required execution environment: " + requirement);
             }
@@ -200,17 +212,22 @@ public class BundleUtils {
             if (description.getExtension() == null) {
                 return new FragmentGeneration(bundle, archiveStore);
             } else {
-                if (!archiveStore.getImportDescriptions().isEmpty())
+                if (!archiveStore.getImportDescriptions().isEmpty()) {
                     throw new BundleException("Extension bundles cannot import packages");
-                if (!archiveStore.getRequireDescriptions().isEmpty())
+                }
+                if (!archiveStore.getRequireDescriptions().isEmpty()) {
                     throw new BundleException("Extension bundles cannot require other bundles");
-                if (!archiveStore.getBundleNativeCodeList().isEmpty())
+                }
+                if (!archiveStore.getBundleNativeCodeList().isEmpty()) {
                     throw new BundleException("Extension bundles cannot load native code");
-                if (!archiveStore.getDynamicDescriptions().isEmpty())
+                }
+                if (!archiveStore.getDynamicDescriptions().isEmpty()) {
                     throw new BundleException(
                             "Extension bundles cannot dynamically import packages");
-                if (archiveStore.getBundleActivatorClass() != null)
+                }
+                if (archiveStore.getBundleActivatorClass() != null) {
                     throw new BundleException("Extension bundles cannot have a bundle activator");
+                }
 
                 if (archiveStore.getFragmentDescription().getExtension() == Extension.FRAMEWORK) {
                     return new FrameworkExtensionGeneration(bundle, archiveStore);
@@ -219,10 +236,11 @@ public class BundleUtils {
                             (BootClasspathManager)
                                     framework.getProperty(
                                             BootClasspathManager.BOOT_CLASSPATH_MANAGER);
-                    if (manager == null || !manager.isSupported())
+                    if (manager == null || !manager.isSupported()) {
                         throw new BundleException(
                                 "Boot classpath extensions not supported in this framework"
                                         + " configuration");
+                    }
 
                     return new BootClassExtensionGeneration(bundle, archiveStore);
                 }
@@ -265,8 +283,9 @@ public class BundleUtils {
                                     .equals(parameters.get(key))) {
                         continue nextDescription;
                     } else if ("osversion".equals(key)) {
-                        if (!osVersionRange.includes(description.getOsVersion()))
+                        if (!osVersionRange.includes(description.getOsVersion())) {
                             continue nextDescription;
+                        }
                     } else if ("language".equals(key)
                             && !framework
                                     .getProperty(Constants.FRAMEWORK_LANGUAGE)
@@ -279,8 +298,9 @@ public class BundleUtils {
                                             framework
                                                     .getParser()
                                                     .parse((String) parameters.get(key)));
-                            if (!selectionFilter.match(framework.getProperties()))
+                            if (!selectionFilter.match(framework.getProperties())) {
                                 continue nextDescription;
+                            }
                         } catch (InvalidSyntaxException ise) {
                             throw new BundleException("Invalid selection filter", ise);
                         }

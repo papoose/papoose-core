@@ -33,6 +33,8 @@ public class ResetableLatch {
      */
     public void await(long milliseconds) throws InterruptedException {
         CountDownLatch latch = reference.get();
-        if (latch != null) latch.await(milliseconds, TimeUnit.MILLISECONDS);
+        if (latch != null) {
+            latch.await(milliseconds, TimeUnit.MILLISECONDS);
+        }
     }
 }

@@ -68,13 +68,21 @@ public class LazyActivationDescription {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
 
         LazyActivationDescription that = (LazyActivationDescription) o;
 
-        if (lazyActivation != that.lazyActivation) return false;
-        if (exclude != null ? !exclude.equals(that.exclude) : that.exclude != null) return false;
+        if (lazyActivation != that.lazyActivation) {
+            return false;
+        }
+        if (exclude != null ? !exclude.equals(that.exclude) : that.exclude != null) {
+            return false;
+        }
         return !(include != null ? !include.equals(that.include) : that.include != null);
     }
 

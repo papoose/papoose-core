@@ -25,7 +25,9 @@ class URLStreamHandlerFactoryImpl implements URLStreamHandlerFactory {
         if (handler == null) {
             String packagePrefixList = System.getProperty("java.protocol.handler.pkgs", "");
 
-            if (packagePrefixList.length() != 0) packagePrefixList += "|";
+            if (packagePrefixList.length() != 0) {
+                packagePrefixList += "|";
+            }
 
             packagePrefixList += "sun.net.www.protocol";
 
