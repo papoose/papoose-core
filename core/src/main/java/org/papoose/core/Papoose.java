@@ -1152,7 +1152,7 @@ public final class Papoose {
         }
     }
 
-    private final class Stopping implements State {
+    private static final class Stopping implements State {
         public void init() throws PapooseException {}
 
         public void start() throws PapooseException {}
@@ -1171,7 +1171,7 @@ public final class Papoose {
         }
     }
 
-    private final class Invalid implements State {
+    private static final class Invalid implements State {
         public void init() throws PapooseException {
             throw new PapooseException("Framework is in an invalid state");
         }

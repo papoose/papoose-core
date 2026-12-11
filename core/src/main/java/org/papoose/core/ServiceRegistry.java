@@ -417,7 +417,7 @@ class ServiceRegistry {
                             Integer ranking1 = (Integer) o1.getProperty(Constants.SERVICE_RANKING);
                             Integer ranking2 = (Integer) o2.getProperty(Constants.SERVICE_RANKING);
 
-                            int result = -ranking1.compareTo(ranking2);
+                            int result = ranking2.compareTo(ranking1);
 
                             if (result != 0) {
                                 return result;
@@ -609,8 +609,9 @@ class ServiceRegistry {
                                     ServiceEvent.UNREGISTERING,
                                     serviceRegistration.getReference()));
 
-            for (BundleController bundle : bundles.keySet()) {
-                BundleServiceReference bsr = bundles.get(bundle);
+            for (Map.Entry<BundleController, BundleServiceReference> using : bundles.entrySet()) {
+                BundleController bundle = using.getKey();
+                BundleServiceReference bsr = using.getValue();
                 Object service = bsr.getService();
                 if (service != null) {
                     ServiceFactory factory = (ServiceFactory) entry.getService();

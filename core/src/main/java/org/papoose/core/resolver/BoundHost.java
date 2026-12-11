@@ -285,8 +285,9 @@ public class BoundHost extends UnResolved implements CandidateBundle {
             }
         }
 
-        for (String packageName : descriptions.keySet()) {
-            for (ImportDescription description : descriptions.get(packageName)) {
+        for (Map.Entry<String, List<ImportDescription>> byPackage : descriptions.entrySet()) {
+            String packageName = byPackage.getKey();
+            for (ImportDescription description : byPackage.getValue()) {
                 imports.add(new ImportDescriptionWrapper(packageName, description));
             }
         }

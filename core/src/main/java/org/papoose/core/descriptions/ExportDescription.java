@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** TODO: Make immutable */
 public class ExportDescription {
@@ -22,7 +23,7 @@ public class ExportDescription {
     private List<String> mandatory = Collections.emptyList();
     private List<String[]> include = Collections.emptyList();
     private List<String[]> exclude = Collections.emptyList();
-    private volatile int referenceCount = 0;
+    private final AtomicInteger referenceCount = new AtomicInteger();
 
     /**
      * Creates a description of one package export entry. The description keeps unmodifiable views
@@ -129,12 +130,12 @@ public class ExportDescription {
 
     /** Adds one to the reference count of this export. */
     public void incrementReferenceCount() {
-        referenceCount++;
+        referenceCount.incrementAndGet();
     }
 
     /** Subtracts one from the reference count of this export. */
     public void decrementReferenceCount() {
-        referenceCount--;
+        referenceCount.decrementAndGet();
     }
 
     /**
@@ -143,7 +144,7 @@ public class ExportDescription {
      * @return the reference count of this export
      */
     public int getReferenceCount() {
-        return referenceCount;
+        return referenceCount.get();
     }
 
     @Override
@@ -157,7 +158,7 @@ public class ExportDescription {
 
         ExportDescription that = (ExportDescription) o;
 
-        if (referenceCount != that.referenceCount) {
+        if (referenceCount.get() != that.referenceCount.get()) {
             return false;
         }
         if (exclude != null ? !exclude.equals(that.exclude) : that.exclude != null) {
@@ -186,7 +187,7 @@ public class ExportDescription {
         result = 31 * result + (mandatory != null ? mandatory.hashCode() : 0);
         result = 31 * result + (include != null ? include.hashCode() : 0);
         result = 31 * result + (exclude != null ? exclude.hashCode() : 0);
-        result = 31 * result + referenceCount;
+        result = 31 * result + referenceCount.get();
         return result;
     }
 

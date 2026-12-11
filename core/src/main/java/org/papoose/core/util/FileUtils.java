@@ -78,8 +78,11 @@ public class FileUtils {
                 if (LOGGER.isLoggable(Level.FINE)) {
                     LOGGER.fine(file + " is a directory");
                 }
-                for (File f : file.listFiles()) {
-                    result &= delete(f);
+                File[] children = file.listFiles();
+                if (children != null) {
+                    for (File f : children) {
+                        result &= delete(f);
+                    }
                 }
             }
         } catch (IOException e) {

@@ -188,7 +188,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
                 return result;
             }
 
-            return -(Long.valueOf(serviceId).compareTo(their.getServiceId()));
+            return Long.compare(their.getServiceId(), serviceId);
         }
 
         @SuppressWarnings({"RedundantIfStatement"})

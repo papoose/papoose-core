@@ -271,16 +271,17 @@ public class BundleUtils {
             nextDescription:
             for (NativeCodeDescription description : bundleNativeCodeList) {
                 Map<String, Object> parameters = description.getParameters();
-                for (String key : parameters.keySet()) {
+                for (Map.Entry<String, Object> parameter : parameters.entrySet()) {
+                    String key = parameter.getKey();
                     if ("osname".equals(key)
                             && !framework
                                     .getProperty(Constants.FRAMEWORK_OS_NAME)
-                                    .equals(parameters.get(key))) {
+                                    .equals(parameter.getValue())) {
                         continue nextDescription;
                     } else if ("processor".equals(key)
                             && !framework
                                     .getProperty(Constants.FRAMEWORK_PROCESSOR)
-                                    .equals(parameters.get(key))) {
+                                    .equals(parameter.getValue())) {
                         continue nextDescription;
                     } else if ("osversion".equals(key)) {
                         if (!osVersionRange.includes(description.getOsVersion())) {
@@ -297,7 +298,7 @@ public class BundleUtils {
                                     new DefaultFilter(
                                             framework
                                                     .getParser()
-                                                    .parse((String) parameters.get(key)));
+                                                    .parse((String) parameter.getValue()));
                             if (!selectionFilter.match(framework.getProperties())) {
                                 continue nextDescription;
                             }
