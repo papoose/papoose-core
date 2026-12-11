@@ -39,7 +39,7 @@ public class RequiredBundleImpl implements RequiredBundle {
         this.symbolicName = symbolicName;
         this.version = version;
         this.bundle = bundle;
-        this.requiringBundles = requiringBundles;
+        this.requiringBundles = requiringBundles.clone();
     }
 
     /** {@inheritDoc} */

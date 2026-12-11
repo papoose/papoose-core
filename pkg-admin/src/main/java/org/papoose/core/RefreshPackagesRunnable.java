@@ -27,18 +27,17 @@ public class RefreshPackagesRunnable implements Runnable {
      * Creates a runnable for a package refresh.
      *
      * @param framework the framework that holds the bundles
-     * @param bundles the bundles to refresh
+     * @param bundles the bundles to refresh. A {@code null} value is the same as an empty array.
      */
     public RefreshPackagesRunnable(Papoose framework, Bundle[] bundles) {
         assert framework != null;
-        assert bundles != null;
 
         this.framework = framework;
-        this.bundles = bundles;
+        this.bundles = bundles == null ? new Bundle[0] : bundles.clone();
 
         if (LOGGER.isLoggable(Level.CONFIG)) {
             LOGGER.config("framework: " + framework);
-            LOGGER.config("bundles#: " + bundles.length);
+            LOGGER.config("bundles#: " + this.bundles.length);
         }
     }
 

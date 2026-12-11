@@ -275,7 +275,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
                     SecurityUtils.getCertificates(archiveBytes, getFramework().getTrustManager());
         }
 
-        return certificates;
+        return certificates == null ? null : certificates.clone();
     }
 
     public void close() {}

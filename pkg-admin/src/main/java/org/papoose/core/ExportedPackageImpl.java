@@ -43,7 +43,7 @@ public class ExportedPackageImpl implements ExportedPackage, Comparable<Exported
         this.name = name;
         this.version = version;
         this.exportingBundle = exportingBundle;
-        this.importingBundles = importingBundles;
+        this.importingBundles = importingBundles.clone();
     }
 
     /** {@inheritDoc} */
