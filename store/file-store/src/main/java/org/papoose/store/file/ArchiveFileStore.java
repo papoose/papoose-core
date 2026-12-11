@@ -258,6 +258,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
                 return new L18nResourceBundle(archive.getInputStream(entry));
             }
         } catch (IOException ioe) {
+            // The localization resource cannot be read. The method returns null.
         }
         return null;
     }
@@ -304,6 +305,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
         try {
             archive.close();
         } catch (IOException ioe) {
+            // A failure to close the archive is not reported.
         }
     }
 

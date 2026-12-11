@@ -53,6 +53,7 @@ class URLStreamHandlerFactoryImpl implements URLStreamHandlerFactory {
                         handler = (URLStreamHandler) clazz.newInstance();
                     }
                 } catch (ReflectiveOperationException | ClassCastException ignore) {
+                    // This package prefix has no usable handler class.
                 }
             }
         }

@@ -130,6 +130,8 @@ public class AttributeUtils {
                         try {
                             result = resourceBundle.getString(result);
                         } catch (MissingResourceException ignore) {
+                            // The resource bundle has no entry for the key. The result stays the
+                            // key text.
                         }
                     }
                 }

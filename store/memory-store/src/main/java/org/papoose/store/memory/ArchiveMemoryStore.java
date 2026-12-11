@@ -236,6 +236,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
                 return new L18nResourceBundle(getInputStream(entry));
             }
         } catch (IOException ioe) {
+            // The localization resource cannot be read. The method returns null.
         }
         return null;
     }

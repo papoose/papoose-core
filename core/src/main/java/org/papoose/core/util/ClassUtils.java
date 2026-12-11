@@ -698,6 +698,7 @@ public abstract class ClassUtils {
                 return method;
             }
         } catch (NoSuchMethodException ex) {
+            // The class has no declared method with this name and these parameter types.
         }
         return null;
     }

@@ -146,6 +146,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                 try {
                     return getParent().loadClass(className);
                 } catch (ClassNotFoundException doNothing) {
+                    // The boot delegation parent does not have the class.
                 }
             }
         }
@@ -318,6 +319,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                     return wire.getBundleClassLoader().delegateLoadClass(className);
                 }
             } catch (ClassNotFoundException doNothing) {
+                // The required bundle does not provide the class.
             }
         }
 
@@ -325,6 +327,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
             try {
                 return findClass(location, className);
             } catch (ClassNotFoundException doNothing) {
+                // This bundle class path location does not contain the class.
             }
         }
 

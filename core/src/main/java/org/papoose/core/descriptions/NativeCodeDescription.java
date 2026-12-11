@@ -70,6 +70,7 @@ public class NativeCodeDescription implements Comparable<NativeCodeDescription> 
             try {
                 osVersion = Version.parseVersion((String) parameters.get("osversion"));
             } catch (IllegalArgumentException doNothing) {
+                // The osversion parameter is not a valid version. The OS version stays null.
             }
         }
         return osVersion;
