@@ -109,15 +109,6 @@
         <Method name="bundleChanged"/>
     </Match>
 
-    <!-- Open defects. Fix the code and remove the entry. -->
-
-    <!-- The directory resource handles of the archive stores are created with a null entry,
-         and getName on them throws a NullPointerException. -->
-    <Match>
-        <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE"/>
-        <Class name="~org\.papoose\.store\.(file\.ArchiveFileStore|memory\.ArchiveMemoryStore)\$BundleDirectoryResourceLocation"/>
-    </Match>
-
     <!-- Another person is fixing these classes. Remove each entry when that fix lands. -->
     <Match>
         <Bug pattern="DLS_DEAD_LOCAL_STORE"/>

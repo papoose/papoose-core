@@ -322,7 +322,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
                 for (ZipEntry jarEntry : zipEntries) {
                     if (jarEntry.getName().startsWith(entryName)) {
                         return new BundleDirectoryResourceHandle(
-                                entry,
+                                new ZipEntry(entryName),
                                 UrlUtils.generateResourceUrl(
                                         archiveFileStore.getFrameworkName(),
                                         archiveFileStore.getBundleId(),

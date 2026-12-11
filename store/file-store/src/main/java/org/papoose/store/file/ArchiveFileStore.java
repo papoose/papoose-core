@@ -352,7 +352,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
                 while (enumeration.hasMoreElements()) {
                     if (enumeration.nextElement().getName().startsWith(entryName)) {
                         return new BundleDirectoryResourceHandle(
-                                entry,
+                                new ZipEntry(entryName),
                                 UrlUtils.generateResourceUrl(
                                         archiveFileStore.getFrameworkName(),
                                         archiveFileStore.getBundleId(),
