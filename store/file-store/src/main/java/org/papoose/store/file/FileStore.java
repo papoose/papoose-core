@@ -162,7 +162,12 @@ public class FileStore implements Store {
         File bundlesRoot = new File(root, BUNDLES_DIR);
         List<BundleStore> result = new ArrayList<>();
 
-        for (String bundleId : bundlesRoot.list()) {
+        String[] bundleIds = bundlesRoot.list();
+        if (bundleIds == null) {
+            throw new FatalError("Unable to list the bundle stores in " + bundlesRoot);
+        }
+
+        for (String bundleId : bundleIds) {
             if (LOGGER.isLoggable(Level.FINEST)) {
                 LOGGER.finest("Loading bundle id " + bundleId);
             }
@@ -170,7 +175,7 @@ public class FileStore implements Store {
             try {
                 result.add(
                         new BundleFileStore(
-                                new File(bundlesRoot, bundleId), Long.valueOf(bundleId), clock));
+                                new File(bundlesRoot, bundleId), Long.parseLong(bundleId), clock));
             } catch (BundleException be) {
                 LOGGER.log(
                         Level.WARNING,
@@ -210,7 +215,7 @@ public class FileStore implements Store {
             throw new BundleException("Invalid bundle id " + bundleId);
         }
         if (location == null) {
-            throw new BundleException("Invalid location " + location);
+            throw new BundleException("Invalid location null");
         }
 
         File bundleRoot = FileUtils.buildPath(root, BUNDLES_DIR, bundleId);
@@ -347,8 +352,8 @@ public class FileStore implements Store {
     }
 
     private void load() {
-        try {
-            properties.load(new FileInputStream(new File(this.root, PROPERTIES_FILE)));
+        try (FileInputStream in = new FileInputStream(new File(this.root, PROPERTIES_FILE))) {
+            properties.load(in);
         } catch (IOException ioe) {
             LOGGER.log(Level.SEVERE, "Unable to load bundle store state", ioe);
             throw new FatalError("Unable to save bundle store state", ioe);
@@ -356,10 +361,8 @@ public class FileStore implements Store {
     }
 
     private void save() {
-        try {
-            properties.store(
-                    new FileOutputStream(new File(this.root, PROPERTIES_FILE)),
-                    " bundle store state");
+        try (FileOutputStream out = new FileOutputStream(new File(this.root, PROPERTIES_FILE))) {
+            properties.store(out, " bundle store state");
         } catch (IOException ioe) {
             LOGGER.log(Level.SEVERE, "Unable to save bundle store state", ioe);
             throw new FatalError("Unable to save bundle store state", ioe);

@@ -156,14 +156,17 @@ class BundleFileStore implements BundleStore {
         Properties properties = new Properties();
         properties.setProperty(LOCATION_KEY, location);
         properties.setProperty(AUTOSTART_KEY, setting.toString());
-        properties.store(
-                new FileOutputStream(new File(bundleRoot, "bundle.properties")),
-                " bundle id: " + bundleId + " location: " + location);
+        try (FileOutputStream out =
+                new FileOutputStream(new File(bundleRoot, "bundle.properties"))) {
+            properties.store(out, " bundle id: " + bundleId + " location: " + location);
+        }
     }
 
     private Properties load() throws IOException {
         Properties properties = new Properties();
-        properties.load(new FileInputStream(new File(bundleRoot, "bundle.properties")));
+        try (FileInputStream in = new FileInputStream(new File(bundleRoot, "bundle.properties"))) {
+            properties.load(in);
+        }
         return properties;
     }
 }
