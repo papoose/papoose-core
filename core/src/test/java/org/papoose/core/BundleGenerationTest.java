@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: the original author or authors
+// SPDX-License-Identifier: Apache-2.0
+
+package org.papoose.core;
+
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+import org.osgi.framework.Bundle;
+
+/** Tests {@link BundleGeneration}. */
+public class BundleGenerationTest {
+    @Test
+    public void isResolvedIsFalseOnlyForInstalledAndUninstalled() {
+        assertResolved(Bundle.UNINSTALLED, false);
+        assertResolved(Bundle.INSTALLED, false);
+        assertResolved(Bundle.RESOLVED, true);
+        assertResolved(Bundle.STARTING, true);
+        assertResolved(Bundle.STOPPING, true);
+        assertResolved(Bundle.ACTIVE, true);
+    }
+
+    private static void assertResolved(int state, boolean expected) {
+        BundleGeneration generation = new BundleGeneration(null, null);
+        generation.setState(state);
+
+        assertEquals("state " + state, expected, generation.isResolved());
+    }
+}

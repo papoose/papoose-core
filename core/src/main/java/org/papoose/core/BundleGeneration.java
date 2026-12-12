@@ -38,12 +38,14 @@ public class BundleGeneration extends Generation {
     }
 
     /**
-     * Tells if the state of this generation is {@code INSTALLED} or {@code UNINSTALLED}.
+     * Tells if this generation is resolved. A generation is resolved if its state is {@code
+     * RESOLVED}, {@code STARTING}, {@code STOPPING} or {@code ACTIVE}.
      *
-     * @return {@code true} if the state is {@code INSTALLED} or {@code UNINSTALLED}
+     * @return {@code true} if the generation is resolved
      */
     public boolean isResolved() {
-        return (getState() & (Bundle.UNINSTALLED | Bundle.INSTALLED)) != 0;
+        return (getState() & (Bundle.RESOLVED | Bundle.STARTING | Bundle.STOPPING | Bundle.ACTIVE))
+                != 0;
     }
 
     /**
