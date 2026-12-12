@@ -121,7 +121,7 @@ public class AdminPermissionTest {
     }
 
     @Test
-    public void eachActionIsReportedAlone() {
+    public void eachActionIsReportedWithTheActionsThatItImplies() {
         String[] actions = {
             AdminPermission.CLASS,
             AdminPermission.EXECUTE,
@@ -135,8 +135,24 @@ public class AdminPermissionTest {
         };
 
         for (String action : actions) {
-            assertEquals(action, new AdminPermission("*", action).getActions());
+            String expected = action;
+            if (AdminPermission.CLASS.equals(action) || AdminPermission.EXECUTE.equals(action)) {
+                expected = action + "," + AdminPermission.RESOLVE;
+            } else if (AdminPermission.RESOURCE.equals(action)) {
+                expected = AdminPermission.RESOLVE + "," + action;
+            }
+
+            assertEquals(expected, new AdminPermission("*", action).getActions());
         }
+    }
+
+    @Test
+    public void classExecuteAndResourceImplyResolve() {
+        AdminPermission resolve = new AdminPermission("*", AdminPermission.RESOLVE);
+
+        assertTrue(new AdminPermission("*", AdminPermission.CLASS).implies(resolve));
+        assertTrue(new AdminPermission("*", AdminPermission.EXECUTE).implies(resolve));
+        assertTrue(new AdminPermission("*", AdminPermission.RESOURCE).implies(resolve));
     }
 
     @Test
@@ -148,7 +164,7 @@ public class AdminPermissionTest {
     }
 
     @Test
-    public void permissionDoesNotImplyAnActionThatSharesNoNameWithIt() {
+    public void eachActionImpliesOnlyItselfAndTheActionsThatItImplies() {
         String[] actions = {
             AdminPermission.CLASS,
             AdminPermission.EXECUTE,
@@ -162,10 +178,19 @@ public class AdminPermissionTest {
         };
 
         for (String granted : actions) {
+            boolean grantsResolve =
+                    AdminPermission.CLASS.equals(granted)
+                            || AdminPermission.EXECUTE.equals(granted)
+                            || AdminPermission.RESOURCE.equals(granted);
+
             for (String requested : actions) {
+                boolean implied =
+                        granted.equals(requested)
+                                || (grantsResolve && AdminPermission.RESOLVE.equals(requested));
+
                 assertEquals(
                         granted + " implies " + requested,
-                        granted.equals(requested),
+                        implied,
                         new AdminPermission("*", granted)
                                 .implies(new AdminPermission("*", requested)));
             }
