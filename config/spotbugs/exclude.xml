@@ -111,7 +111,7 @@
 
     <!-- Another person is fixing these classes. Remove each entry when that fix lands. -->
     <Match>
-        <Bug pattern="DM_BOXED_PRIMITIVE_FOR_COMPARE,NS_DANGEROUS_NON_SHORT_CIRCUIT"/>
+        <Bug pattern="NS_DANGEROUS_NON_SHORT_CIRCUIT"/>
         <Class name="org.papoose.core.AbstractArchiveStore"/>
     </Match>
     <Match>

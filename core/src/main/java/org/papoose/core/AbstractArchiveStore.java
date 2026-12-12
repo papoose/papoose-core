@@ -234,7 +234,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         if (!(o instanceof AbstractArchiveStore)) {
             return 1;
         }
-        return Long.valueOf(bundleId).compareTo(((AbstractArchiveStore) o).getBundleId());
+        return Long.compare(bundleId, ((AbstractArchiveStore) o).getBundleId());
     }
 
     @Override
