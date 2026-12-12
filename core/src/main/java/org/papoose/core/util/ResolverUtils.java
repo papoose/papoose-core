@@ -229,7 +229,8 @@ public class ResolverUtils {
      *
      * @param targetImport the import to match
      * @param checkPoint the check point of the resolver
-     * @return the exports that contain the package of the import
+     * @return the exports that contain the package of the import, in the order of the exporter
+     *     preferences of the OSGi core specification, section 3.7
      */
     public static List<ExportDescriptionWrapper> collectEligibleExportsFromUsed(
             ImportDescriptionWrapper targetImport, CheckPoint checkPoint) {
@@ -251,6 +252,9 @@ public class ResolverUtils {
                 }
             }
         }
+
+        results.sort(ResolverUtils::compareExportPreference);
+
         return results;
     }
 
@@ -260,7 +264,8 @@ public class ResolverUtils {
      *
      * @param targetImport the import to match
      * @param checkPoint the check point of the resolver
-     * @return the exports that contain the package of the import
+     * @return the exports that contain the package of the import, in the order of the exporter
+     *     preferences of the OSGi core specification, section 3.7
      */
     public static List<ExportDescriptionWrapper> collectEligibleExportsFromUnused(
             ImportDescriptionWrapper targetImport, CheckPoint checkPoint) {
@@ -297,6 +302,8 @@ public class ResolverUtils {
             }
         }
 
+        results.sort(ResolverUtils::compareExportPreference);
+
         return results;
     }
 
@@ -307,7 +314,8 @@ public class ResolverUtils {
      *
      * @param targetImport the import to match
      * @param checkPoint the check point of the resolver
-     * @return the exports that contain the package of the import
+     * @return the exports that contain the package of the import, in the order of the exporter
+     *     preferences of the OSGi core specification, section 3.7
      */
     public static List<ExportDescriptionWrapper> collectEligibleExportsFromUnresolved(
             ImportDescriptionWrapper targetImport, CheckPoint checkPoint) {
@@ -328,7 +336,49 @@ public class ResolverUtils {
             }
         }
 
+        results.sort(ResolverUtils::compareExportPreference);
+
         return results;
+    }
+
+    /**
+     * Compares two exports by the exporter preferences of the OSGi core specification, section 3.7.
+     * An export of a resolved exporter comes first. Then an export with a higher version comes
+     * first. Then an export of an exporter with a lower bundle id comes first.
+     *
+     * @param first the first export
+     * @param second the second export
+     * @return a negative number if the first export comes first, a positive number if the second
+     *     export comes first, or zero if the two exports have the same position
+     */
+    private static int compareExportPreference(
+            ExportDescriptionWrapper first, ExportDescriptionWrapper second) {
+        int result = Boolean.compare(isUnresolvedExporter(first), isUnresolvedExporter(second));
+        if (result != 0) {
+            return result;
+        }
+
+        Version firstVersion = exportVersion(first);
+        Version secondVersion = exportVersion(second);
+        result = secondVersion.compareTo(firstVersion);
+        if (result != 0) {
+            return result;
+        }
+
+        return Long.compare(exporterBundleId(first), exporterBundleId(second));
+    }
+
+    private static boolean isUnresolvedExporter(ExportDescriptionWrapper wrapper) {
+        return !(wrapper.getCandidate() instanceof Resolved);
+    }
+
+    private static long exporterBundleId(ExportDescriptionWrapper wrapper) {
+        return wrapper.getCandidate().getGeneration().getBundleId();
+    }
+
+    private static Version exportVersion(ExportDescriptionWrapper wrapper) {
+        return (Version)
+                wrapper.getExportDescription().getParameters().get(Constants.VERSION_ATTRIBUTE);
     }
 
     private ResolverUtils() {}

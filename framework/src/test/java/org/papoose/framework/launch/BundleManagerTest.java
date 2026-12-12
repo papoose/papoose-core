@@ -19,7 +19,9 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.jar.Attributes;
 import java.util.jar.JarOutputStream;
@@ -30,6 +32,7 @@ public class BundleManagerTest {
     private static final String EXPORTER_LOCATION = "test:exporter";
     private static final String IMPORTER_LOCATION = "test:importer";
     private static final String SHARED_PACKAGE = "com.acme.shared";
+    private static final int EXPORTER_COUNT = 8;
 
     private Framework framework;
     private BundleContext context;
@@ -86,6 +89,64 @@ public class BundleManagerTest {
         first.start();
 
         assertEquals(Bundle.ACTIVE, first.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void importWiresToExporterWithHighestVersion() throws Exception {
+        List<Bundle> exporters = new ArrayList<>();
+        for (int version = 1; version <= EXPORTER_COUNT; version++) {
+            exporters.add(installExporter("v" + version, version + ".0.0"));
+        }
+        Bundle importer = context.installBundle(IMPORTER_LOCATION, importerJar());
+
+        importer.start();
+
+        assertOnlyResolved(exporters, exporters.get(EXPORTER_COUNT - 1));
+    }
+
+    @Test(timeout = 60000)
+    public void importWiresToExporterWithLowestBundleId() throws Exception {
+        List<Bundle> exporters = new ArrayList<>();
+        for (int index = 1; index <= EXPORTER_COUNT; index++) {
+            exporters.add(installExporter("id" + index, "1.0.0"));
+        }
+        Bundle importer = context.installBundle(IMPORTER_LOCATION, importerJar());
+
+        importer.start();
+
+        assertOnlyResolved(exporters, exporters.get(0));
+    }
+
+    @Test(timeout = 60000)
+    public void importWiresToResolvedExporter() throws Exception {
+        Bundle resolved = installExporter("resolved", "1.0.0");
+        resolved.start();
+        List<Bundle> unresolved = new ArrayList<>();
+        for (int version = 2; version <= EXPORTER_COUNT; version++) {
+            unresolved.add(installExporter("unresolved" + version, version + ".0.0"));
+        }
+        Bundle importer = context.installBundle(IMPORTER_LOCATION, importerJar());
+
+        importer.start();
+
+        for (Bundle exporter : unresolved) {
+            assertEquals(exporter.getSymbolicName(), Bundle.INSTALLED, exporter.getState());
+        }
+    }
+
+    private Bundle installExporter(String name, String version) throws Exception {
+        Manifest manifest = manifest("org.papoose.test.exporter." + name);
+        manifest.getMainAttributes()
+                .putValue("Export-Package", SHARED_PACKAGE + ";version=" + version);
+
+        return context.installBundle("test:exporter:" + name, jar(manifest));
+    }
+
+    private static void assertOnlyResolved(List<Bundle> exporters, Bundle expected) {
+        for (Bundle exporter : exporters) {
+            int state = exporter == expected ? Bundle.RESOLVED : Bundle.INSTALLED;
+            assertEquals(exporter.getSymbolicName(), state, exporter.getState());
+        }
     }
 
     private static InputStream exporterImporterJar(String name) throws IOException {
