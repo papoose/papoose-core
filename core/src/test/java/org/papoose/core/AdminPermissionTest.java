@@ -15,6 +15,8 @@ import org.papoose.core.mock.MockBundleStore;
 import org.papoose.core.mock.MockStore;
 
 import java.security.BasicPermission;
+import java.security.PermissionCollection;
+import java.security.Permissions;
 import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.PriorityBlockingQueue;
@@ -195,6 +197,48 @@ public class AdminPermissionTest {
                                 .implies(new AdminPermission("*", requested)));
             }
         }
+    }
+
+    @Test
+    public void collectionImpliesABundleThatAnAddedPermissionMatches() {
+        AdminPermission granted = new AdminPermission("(id=1)", AdminPermission.EXECUTE);
+        PermissionCollection collection = granted.newPermissionCollection();
+        collection.add(granted);
+
+        assertTrue(collection.implies(new AdminPermission(bundle(1), AdminPermission.EXECUTE)));
+        assertFalse(collection.implies(new AdminPermission(bundle(2), AdminPermission.EXECUTE)));
+        assertFalse(collection.implies(new AdminPermission(bundle(1), AdminPermission.LIFECYCLE)));
+    }
+
+    @Test
+    public void permissionsObjectImpliesABundleThatAnAddedPermissionMatches() {
+        Permissions permissions = new Permissions();
+        permissions.add(new AdminPermission("(id=1)", AdminPermission.EXECUTE));
+
+        assertTrue(permissions.implies(new AdminPermission(bundle(1), AdminPermission.EXECUTE)));
+        assertFalse(permissions.implies(new AdminPermission(bundle(2), AdminPermission.EXECUTE)));
+    }
+
+    @Test
+    public void collectionListsTheAddedPermissions() {
+        AdminPermission granted = new AdminPermission("(id=1)", AdminPermission.EXECUTE);
+        PermissionCollection collection = granted.newPermissionCollection();
+        collection.add(granted);
+
+        assertEquals(granted, collection.elements().nextElement());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void collectionRejectsAPermissionOfAnotherType() {
+        new AdminPermission().newPermissionCollection().add(new BasicPermission("x") {});
+    }
+
+    @Test(expected = SecurityException.class)
+    public void readOnlyCollectionRejectsAnAdd() {
+        PermissionCollection collection = new AdminPermission().newPermissionCollection();
+        collection.setReadOnly();
+
+        collection.add(new AdminPermission());
     }
 
     private BundleController bundle(long id) {

@@ -11,7 +11,6 @@ import java.security.AccessController;
 import java.security.BasicPermission;
 import java.security.Permission;
 import java.security.PermissionCollection;
-import java.security.Permissions;
 import java.security.PrivilegedAction;
 import java.util.Dictionary;
 import java.util.Hashtable;
@@ -422,6 +421,6 @@ public final class AdminPermission extends BasicPermission {
      */
     @Override
     public PermissionCollection newPermissionCollection() {
-        return new Permissions();
+        return new AdminPermissionCollection();
     }
 }
