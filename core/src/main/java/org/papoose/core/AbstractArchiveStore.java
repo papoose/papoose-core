@@ -422,7 +422,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                     parameters.put(
                             "bundle-version",
                             VersionRange.parseVersionRange(
-                                    (String) parameters.get("bundle-veriosn")));
+                                    (String) parameters.get("bundle-version")));
                 } else {
                     parameters.put("bundle-version", DynamicDescription.DEFAULT_VERSION_RANGE);
                 }
@@ -484,7 +484,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                 try {
                     fragmentDescription.setVersionRange(
                             VersionRange.parseVersionRange(
-                                    (String) parameters.get("bundle-verison")));
+                                    (String) parameters.get("bundle-version")));
                 } catch (IllegalArgumentException e) {
                     throw new BundleException("Illegal value for extension parameter", e);
                 }
@@ -566,7 +566,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                     parameters.put(
                             "bundle-version",
                             VersionRange.parseVersionRange(
-                                    (String) parameters.get("bundle-veriosn")));
+                                    (String) parameters.get("bundle-version")));
                 } else {
                     parameters.put("bundle-version", ImportDescription.DEFAULT_VERSION_RANGE);
                 }
@@ -632,7 +632,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                     parameters.put(
                             "bundle-version",
                             VersionRange.parseVersionRange(
-                                    (String) parameters.get("bundle-verison")));
+                                    (String) parameters.get("bundle-version")));
                 } else {
                     parameters.put("bundle-version", RequireDescription.DEFAULT_VERSION_RANGE);
                 }
