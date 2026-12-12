@@ -134,6 +134,21 @@ public class BundleManagerTest {
         }
     }
 
+    @Test(timeout = 60000)
+    public void importDoesNotWireToUninstalledExporterOfUninstalledImporter() throws Exception {
+        Bundle oldExporter = installExporter("old", "1.0.0");
+        Bundle oldImporter = context.installBundle(IMPORTER_LOCATION, importerJar());
+        oldImporter.start();
+        oldImporter.uninstall();
+        oldExporter.uninstall();
+        Bundle newExporter = installExporter("new", "1.0.0");
+        Bundle newImporter = context.installBundle(IMPORTER_LOCATION, importerJar());
+
+        newImporter.start();
+
+        assertEquals(Bundle.RESOLVED, newExporter.getState());
+    }
+
     private Bundle installExporter(String name, String version) throws Exception {
         Manifest manifest = manifest("org.papoose.test.exporter." + name);
         manifest.getMainAttributes()

@@ -947,7 +947,9 @@ public class BundleManager {
     /**
      * Uninstalls a bundle. If the current generation is {@code ACTIVE}, the method stops it first.
      * A failure of the stop gives a framework {@code ERROR} event. The method tells the resolver to
-     * remove each generation that has no export with a reference count above 0.
+     * remove each generation that has no export with a reference count above 0. For each such
+     * generation, the method subtracts one from the reference count of each export that a wire of
+     * the generation uses.
      *
      * <p>If no generation has such an export, the method removes the bundle from this bundle
      * manager and from the store. The method then sets the state to {@code UNINSTALLED} and fires
@@ -995,6 +997,7 @@ public class BundleManager {
 
             for (Generation generation : unused) {
                 framework.getResolver().removed(generation);
+                releaseWires(generation);
             }
 
             // Uninstall always removes the location and the name and version of the bundle. It
@@ -1049,6 +1052,21 @@ public class BundleManager {
             throw new BundleException("Interrupted while waiting to start bundle", ie);
         } finally {
             bundleGeneration.getLock().writeLock().unlock();
+        }
+    }
+
+    private static void releaseWires(Generation generation) {
+        if (!(generation instanceof BundleGeneration)) {
+            return;
+        }
+
+        BundleClassLoader classLoader = ((BundleGeneration) generation).getClassLoader();
+        if (classLoader == null) {
+            return;
+        }
+
+        for (Wire wire : classLoader.getWires()) {
+            wire.getExportDescription().decrementReferenceCount();
         }
     }
 
