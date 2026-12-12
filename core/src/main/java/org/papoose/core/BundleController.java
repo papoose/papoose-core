@@ -57,11 +57,11 @@ public class BundleController implements Bundle {
     private final BundleStore bundleStore;
     private final Map<Integer, Generation> generations = new HashMap<>();
     private Executor serialExecutor;
-    private volatile Set<BundleListener> bundleListeners;
-    private volatile Set<SynchronousBundleListener> syncBundleListeners;
-    private volatile Set<FrameworkListener> frameworkListeners;
-    private volatile Set<ServiceListenerWithFilter> serviceListeners;
-    private volatile Set<ServiceListenerWithFilter> allServiceListeners;
+    private final Set<BundleListener> bundleListeners = new CopyOnWriteArraySet<>();
+    private final Set<SynchronousBundleListener> syncBundleListeners = new CopyOnWriteArraySet<>();
+    private final Set<FrameworkListener> frameworkListeners = new CopyOnWriteArraySet<>();
+    private final Set<ServiceListenerWithFilter> serviceListeners = new CopyOnWriteArraySet<>();
+    private final Set<ServiceListenerWithFilter> allServiceListeners = new CopyOnWriteArraySet<>();
     private volatile BundleContextProxy bundleContext;
     private volatile Generation currentGeneration;
     private volatile BundleActivator bundleActivator;
@@ -755,70 +755,28 @@ public class BundleController implements Bundle {
     }
 
     void addBundleListener(BundleListener bundleListener) {
-        lock.writeLock().lock();
-
-        try {
-            if (bundleListener instanceof SynchronousBundleListener) {
-                if (syncBundleListeners == null) {
-                    syncBundleListeners = new CopyOnWriteArraySet<>();
-                }
-
-                syncBundleListeners.add((SynchronousBundleListener) bundleListener);
-            } else {
-                if (bundleListeners == null) {
-                    bundleListeners = new CopyOnWriteArraySet<>();
-                }
-
-                bundleListeners.add(bundleListener);
-            }
-        } finally {
-            lock.writeLock().unlock();
+        if (bundleListener instanceof SynchronousBundleListener) {
+            syncBundleListeners.add((SynchronousBundleListener) bundleListener);
+        } else {
+            bundleListeners.add(bundleListener);
         }
     }
 
     @SuppressWarnings({"SuspiciousMethodCalls"})
     void removeBundleListener(BundleListener bundleListener) {
-        lock.writeLock().lock();
-
-        try {
-            if (bundleListener instanceof SynchronousBundleListener) {
-                if (syncBundleListeners != null) {
-                    syncBundleListeners.remove(bundleListener);
-                }
-            } else {
-                if (bundleListeners != null) {
-                    bundleListeners.remove(bundleListener);
-                }
-            }
-        } finally {
-            lock.writeLock().unlock();
+        if (bundleListener instanceof SynchronousBundleListener) {
+            syncBundleListeners.remove(bundleListener);
+        } else {
+            bundleListeners.remove(bundleListener);
         }
     }
 
     void addFrameworkListener(FrameworkListener frameworkListener) {
-        lock.writeLock().lock();
-
-        try {
-            if (frameworkListeners == null) {
-                frameworkListeners = new CopyOnWriteArraySet<>();
-            }
-
-            frameworkListeners.add(frameworkListener);
-        } finally {
-            lock.writeLock().unlock();
-        }
+        frameworkListeners.add(frameworkListener);
     }
 
     void removeFrameworkListener(FrameworkListener frameworkListener) {
-        lock.writeLock().lock();
-
-        try {
-            if (frameworkListeners != null) {
-                frameworkListeners.remove(frameworkListener);
-            }
-        } finally {
-            lock.writeLock().unlock();
-        }
+        frameworkListeners.remove(frameworkListener);
     }
 
     void addServiceListener(ServiceListener serviceListener) {
@@ -826,82 +784,32 @@ public class BundleController implements Bundle {
     }
 
     void addServiceListener(ServiceListener serviceListener, Filter filter) {
-        lock.writeLock().lock();
+        Set<ServiceListenerWithFilter> listeners =
+                serviceListener instanceof AllServiceListener
+                        ? allServiceListeners
+                        : serviceListeners;
 
-        try {
-            if (serviceListener instanceof AllServiceListener) {
-                if (allServiceListeners == null) {
-                    allServiceListeners = new CopyOnWriteArraySet<>();
-                }
-
-                if (!allServiceListeners.add(
-                        new ServiceListenerWithFilter(serviceListener, filter))) {
-                    LOGGER.warning(
-                            "Listener collided with previously registered listener with filter "
-                                    + filter);
-                }
-            } else {
-                if (serviceListeners == null) {
-                    serviceListeners = new CopyOnWriteArraySet<>();
-                }
-
-                if (!serviceListeners.add(new ServiceListenerWithFilter(serviceListener, filter))) {
-                    LOGGER.warning(
-                            "Listener collided with previously registered listener with filter "
-                                    + filter);
-                }
-            }
-        } finally {
-            lock.writeLock().unlock();
+        if (!listeners.add(new ServiceListenerWithFilter(serviceListener, filter))) {
+            LOGGER.warning(
+                    "Listener collided with previously registered listener with filter " + filter);
         }
     }
 
     void removeServiceListener(ServiceListener serviceListener) {
-        lock.writeLock().lock();
-
-        try {
-            if (serviceListener instanceof AllServiceListener) {
-                if (allServiceListeners != null) {
-                    allServiceListeners.remove(new ServiceListenerWithFilter(serviceListener));
-                }
-            } else {
-                if (serviceListeners != null) {
-                    serviceListeners.remove(new ServiceListenerWithFilter(serviceListener));
-                }
-            }
-
-            if (serviceListeners != null) {
-                serviceListeners.remove(
-                        new ServiceListenerWithFilter(serviceListener, DefaultFilter.TRUE));
-            }
-        } finally {
-            lock.writeLock().unlock();
+        if (serviceListener instanceof AllServiceListener) {
+            allServiceListeners.remove(new ServiceListenerWithFilter(serviceListener));
+        } else {
+            serviceListeners.remove(new ServiceListenerWithFilter(serviceListener));
         }
+
+        serviceListeners.remove(new ServiceListenerWithFilter(serviceListener, DefaultFilter.TRUE));
     }
 
     void clearListeners() {
-        lock.writeLock().lock();
-
-        try {
-            if (syncBundleListeners != null) {
-                syncBundleListeners.clear();
-            }
-            if (bundleListeners != null) {
-                bundleListeners.clear();
-            }
-
-            if (frameworkListeners != null) {
-                frameworkListeners.clear();
-            }
-
-            if (serviceListeners != null) {
-                serviceListeners.clear();
-            }
-            if (allServiceListeners != null) {
-                allServiceListeners.clear();
-            }
-        } finally {
-            lock.writeLock().unlock();
-        }
+        syncBundleListeners.clear();
+        bundleListeners.clear();
+        frameworkListeners.clear();
+        serviceListeners.clear();
+        allServiceListeners.clear();
     }
 }

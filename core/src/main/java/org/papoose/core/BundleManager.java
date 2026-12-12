@@ -15,7 +15,6 @@ import org.osgi.framework.FrameworkListener;
 import org.osgi.framework.ServiceEvent;
 import org.osgi.framework.ServicePermission;
 import org.osgi.framework.ServiceReference;
-import org.osgi.framework.SynchronousBundleListener;
 import org.osgi.framework.Version;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.descriptions.ImportDescription;
@@ -1066,15 +1065,11 @@ public class BundleManager {
         Collection<BundleController> bundles = installedBundles.values();
 
         for (BundleController bundle : bundles) {
-            Set<SynchronousBundleListener> syncBundleListeners = bundle.getSyncBundleListeners();
-            if (syncBundleListeners != null) {
-                for (BundleListener listener : syncBundleListeners) {
-                    try {
-                        SecurityUtils.bundleChanged(listener, event, framework.getAcc());
-                    } catch (Throwable throwable) {
-                        fireFrameworkEvent(
-                                new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
-                    }
+            for (BundleListener listener : bundle.getSyncBundleListeners()) {
+                try {
+                    SecurityUtils.bundleChanged(listener, event, framework.getAcc());
+                } catch (Throwable throwable) {
+                    fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
                 }
             }
         }
@@ -1085,24 +1080,21 @@ public class BundleManager {
                                 | BundleEvent.STOPPING))
                 == 0) {
             for (final BundleController bundle : bundles) {
-                Set<BundleListener> bundleListeners = bundle.getBundleListeners();
-                if (bundleListeners != null) {
-                    for (final BundleListener listener : bundleListeners) {
-                        bundle.getSerialExecutor()
-                                .execute(
-                                        () -> {
-                                            try {
-                                                SecurityUtils.bundleChanged(
-                                                        listener, event, framework.getAcc());
-                                            } catch (Throwable throwable) {
-                                                fireFrameworkEvent(
-                                                        new FrameworkEvent(
-                                                                FrameworkEvent.ERROR,
-                                                                bundle,
-                                                                throwable));
-                                            }
-                                        });
-                    }
+                for (final BundleListener listener : bundle.getBundleListeners()) {
+                    bundle.getSerialExecutor()
+                            .execute(
+                                    () -> {
+                                        try {
+                                            SecurityUtils.bundleChanged(
+                                                    listener, event, framework.getAcc());
+                                        } catch (Throwable throwable) {
+                                            fireFrameworkEvent(
+                                                    new FrameworkEvent(
+                                                            FrameworkEvent.ERROR,
+                                                            bundle,
+                                                            throwable));
+                                        }
+                                    });
                 }
             }
         }
@@ -1117,26 +1109,23 @@ public class BundleManager {
      */
     public void fireFrameworkEvent(final FrameworkEvent event) {
         for (final BundleController bundle : installedBundles.values()) {
-            Set<FrameworkListener> frameworkListeners = bundle.getFrameworkListeners();
-            if (frameworkListeners != null) {
-                for (final FrameworkListener listener : frameworkListeners) {
-                    bundle.getSerialExecutor()
-                            .execute(
-                                    () -> {
-                                        try {
-                                            SecurityUtils.frameworkEvent(
-                                                    listener, event, framework.getAcc());
-                                        } catch (Throwable throwable) {
-                                            if (event.getType() != FrameworkEvent.ERROR) {
-                                                fireFrameworkEvent(
-                                                        new FrameworkEvent(
-                                                                FrameworkEvent.ERROR,
-                                                                bundle,
-                                                                throwable));
-                                            }
+            for (final FrameworkListener listener : bundle.getFrameworkListeners()) {
+                bundle.getSerialExecutor()
+                        .execute(
+                                () -> {
+                                    try {
+                                        SecurityUtils.frameworkEvent(
+                                                listener, event, framework.getAcc());
+                                    } catch (Throwable throwable) {
+                                        if (event.getType() != FrameworkEvent.ERROR) {
+                                            fireFrameworkEvent(
+                                                    new FrameworkEvent(
+                                                            FrameworkEvent.ERROR,
+                                                            bundle,
+                                                            throwable));
                                         }
-                                    });
-                }
+                                    }
+                                });
             }
         }
     }
@@ -1160,14 +1149,10 @@ public class BundleManager {
                     continue;
                 }
 
-                if (bundle.getAllServiceListeners() != null) {
-                    fireServiceEvent(event, bundle.getAllServiceListeners(), bundle);
-                }
+                fireServiceEvent(event, bundle.getAllServiceListeners(), bundle);
 
-                if (bundle.getServiceListeners() != null) {
-                    if (reference.isAssignableTo(bundle, clazz)) {
-                        fireServiceEvent(event, bundle.getServiceListeners(), bundle);
-                    }
+                if (reference.isAssignableTo(bundle, clazz)) {
+                    fireServiceEvent(event, bundle.getServiceListeners(), bundle);
                 }
             }
         }
@@ -1201,18 +1186,13 @@ public class BundleManager {
                     continue;
                 }
 
-                if (bundle.getAllServiceListeners() != null) {
-                    fireModifiedServiceEvent(
-                            reference, old, bundle.getAllServiceListeners(), bundle);
-                }
+                fireModifiedServiceEvent(reference, old, bundle.getAllServiceListeners(), bundle);
 
                 if (!reference.isAssignableTo(bundle, clazz)) {
                     continue;
                 }
 
-                if (bundle.getServiceListeners() != null) {
-                    fireModifiedServiceEvent(reference, old, bundle.getServiceListeners(), bundle);
-                }
+                fireModifiedServiceEvent(reference, old, bundle.getServiceListeners(), bundle);
             }
         }
     }
