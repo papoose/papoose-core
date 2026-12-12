@@ -111,10 +111,6 @@
 
     <!-- Another person is fixing these classes. Remove each entry when that fix lands. -->
     <Match>
-        <Bug pattern="NS_DANGEROUS_NON_SHORT_CIRCUIT"/>
-        <Class name="org.papoose.core.AbstractArchiveStore"/>
-    </Match>
-    <Match>
         <Bug pattern="EQ_COMPARETO_USE_OBJECT_EQUALS"/>
         <Class name="org.papoose.core.SystemArchiveStore"/>
     </Match>

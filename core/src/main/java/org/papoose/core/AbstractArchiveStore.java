@@ -724,7 +724,8 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
 
         if (values.size() == 1) {
             return values.get(0);
-        } else if (values.size() == 2 & values.get(0).length() == 0
+        } else if (values.size() == 2
+                && values.get(0).length() == 0
                 && values.get(1).length() == 0) {
             return null;
         } else {
