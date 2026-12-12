@@ -1181,13 +1181,6 @@ public class BundleManager {
                 fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
             }
         }
-        for (final ServiceListenerWithFilter listener : listeners) {
-            try {
-                SecurityUtils.serviceEvent(listener, event, framework.getAcc());
-            } catch (Throwable throwable) {
-                fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
-            }
-        }
     }
 
     /**
@@ -1237,13 +1230,6 @@ public class BundleManager {
             Dictionary<String, Object> old,
             Set<ServiceListenerWithFilter> listeners,
             Bundle bundle) {
-        for (final ServiceListenerWithFilter listener : listeners) {
-            try {
-                SecurityUtils.modifiedServiceEvent(listener, reference, old, framework.getAcc());
-            } catch (Throwable throwable) {
-                fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
-            }
-        }
         for (final ServiceListenerWithFilter listener : listeners) {
             try {
                 SecurityUtils.modifiedServiceEvent(listener, reference, old, framework.getAcc());
