@@ -4,6 +4,7 @@
 package org.papoose.core;
 
 import org.osgi.framework.Bundle;
+import org.osgi.framework.Constants;
 import org.osgi.framework.Filter;
 import org.osgi.framework.InvalidSyntaxException;
 
@@ -199,24 +200,42 @@ public final class AdminPermission extends BasicPermission {
         final Dictionary<String, Object> dictionary = new Hashtable<>();
         this.target = dictionary;
 
-        final BundleController bundleController = (BundleController) bundle;
+        PrivilegedAction<Void> putSignerAndLocation =
+                () -> {
+                    Object signer = obtainSigner(bundle);
+                    String location = obtainLocation(bundle);
+                    dictionary.put("signer", signer);
+                    dictionary.put("location", location);
+                    return null;
+                };
         if (System.getSecurityManager() != null) {
-            AccessController.doPrivileged(
-                    (PrivilegedAction<Void>)
-                            () -> {
-                                dictionary.put("signer", obtainSigner(bundleController));
-                                return null;
-                            });
+            AccessController.doPrivileged(putSignerAndLocation);
         } else {
-            dictionary.put("signer", obtainSigner(bundleController));
+            putSignerAndLocation.run();
         }
         dictionary.put("id", bundle.getBundleId());
-        dictionary.put("location", bundleController.getBundleStore().getLocation());
         dictionary.put("name", bundle.getSymbolicName());
     }
 
-    private static Object obtainSigner(BundleController bundleController) {
+    private static Object obtainSigner(Bundle bundle) {
         return new Object(); // TODO: Implement this method.
+    }
+
+    /**
+     * Returns the location of the bundle. When a security manager is installed, the {@code
+     * getLocation} method of a {@code BundleController} or of the Papoose framework creates an
+     * {@code AdminPermission} for the bundle. This method does not call {@code getLocation} for
+     * these bundles.
+     */
+    private static String obtainLocation(Bundle bundle) {
+        if (bundle instanceof BundleController) {
+            return ((BundleController) bundle).getBundleStore().getLocation();
+        }
+        if (bundle.getBundleId() == 0) {
+            return Constants.SYSTEM_BUNDLE_LOCATION;
+        }
+
+        return bundle.getLocation();
     }
 
     private static short convertActions(String actions) {

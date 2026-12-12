@@ -10,7 +10,10 @@ import static org.junit.Assert.assertTrue;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.Constants;
 import org.papoose.core.mock.MockArchiveStore;
+import org.papoose.core.mock.MockBundle;
 import org.papoose.core.mock.MockBundleStore;
 import org.papoose.core.mock.MockStore;
 
@@ -239,6 +242,51 @@ public class AdminPermissionTest {
         collection.setReadOnly();
 
         collection.add(new AdminPermission());
+    }
+
+    @Test
+    public void filterPermissionImpliesASystemBundleThatIsNotABundleController() {
+        Bundle bundle =
+                new MockBundle() {
+                    @Override
+                    public String getLocation() {
+                        throw new UnsupportedOperationException();
+                    }
+
+                    @Override
+                    public String getSymbolicName() {
+                        return "mock.system";
+                    }
+                };
+
+        assertTrue(
+                new AdminPermission("(location=" + Constants.SYSTEM_BUNDLE_LOCATION + ")", "*")
+                        .implies(new AdminPermission(bundle, AdminPermission.EXECUTE)));
+    }
+
+    @Test
+    public void filterPermissionImpliesABundleThatIsNotABundleController() {
+        Bundle bundle =
+                new MockBundle() {
+                    @Override
+                    public long getBundleId() {
+                        return 2;
+                    }
+
+                    @Override
+                    public String getLocation() {
+                        return "mock:other";
+                    }
+
+                    @Override
+                    public String getSymbolicName() {
+                        return "mock.other";
+                    }
+                };
+
+        assertTrue(
+                new AdminPermission("(&(id=2)(location=mock:other)(name=mock.other))", "*")
+                        .implies(new AdminPermission(bundle, AdminPermission.EXECUTE)));
     }
 
     private BundleController bundle(long id) {
