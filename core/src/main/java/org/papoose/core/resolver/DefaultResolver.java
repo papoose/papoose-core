@@ -548,8 +548,9 @@ public class DefaultResolver implements Resolver {
 
                             if (result != null) {
                                 if (importExportOverlap) {
-                                    result.getResolving()
-                                            .removeExport(targetImport.getPackageName());
+                                    BoundHost importer =
+                                            result.findBoundHost(checkPoint.getResolving());
+                                    importer.removeExport(targetImport.getPackageName());
                                 }
                                 return result;
                             }
@@ -583,10 +584,11 @@ public class DefaultResolver implements Resolver {
 
                                 if (result != null) {
                                     if (importExportOverlap) {
+                                        BoundHost importer =
+                                                result.findBoundHost(checkPoint.getResolving());
                                         assertTrue(
-                                                result.getResolving()
-                                                        .removeExport(
-                                                                targetImport.getPackageName()));
+                                                importer.removeExport(
+                                                        targetImport.getPackageName()));
                                     }
                                     return result;
                                 }
@@ -608,9 +610,10 @@ public class DefaultResolver implements Resolver {
 
                             if (result != null) {
                                 if (importExportOverlap) {
+                                    BoundHost importer =
+                                            result.findBoundHost(checkPoint.getResolving());
                                     assertTrue(
-                                            result.getResolving()
-                                                    .removeExport(targetImport.getPackageName()));
+                                            importer.removeExport(targetImport.getPackageName()));
                                 }
                                 return result;
                             }
@@ -640,9 +643,10 @@ public class DefaultResolver implements Resolver {
 
                             if (result != null) {
                                 if (importExportOverlap) {
+                                    BoundHost importer =
+                                            result.findBoundHost(checkPoint.getResolving());
                                     assertTrue(
-                                            result.getResolving()
-                                                    .removeExport(targetImport.getPackageName()));
+                                            importer.removeExport(targetImport.getPackageName()));
                                 }
                                 return result;
                             }

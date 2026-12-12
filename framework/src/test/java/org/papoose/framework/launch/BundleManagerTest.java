@@ -67,6 +67,35 @@ public class BundleManagerTest {
         assertEquals(Bundle.INSTALLED, reinstalled.getState());
     }
 
+    @Test(timeout = 60000)
+    public void startOfImporterResolvesUnresolvedExporter() throws Exception {
+        Bundle exporter = context.installBundle(EXPORTER_LOCATION, exporterJar());
+        Bundle importer = context.installBundle(IMPORTER_LOCATION, importerJar());
+
+        importer.start();
+
+        assertEquals(Bundle.ACTIVE, importer.getState());
+        assertEquals(Bundle.RESOLVED, exporter.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void startOfBundleThatExportsAndImportsResolvesWithUnresolvedPeer() throws Exception {
+        Bundle first = context.installBundle("test:first", exporterImporterJar("first"));
+        context.installBundle("test:second", exporterImporterJar("second"));
+
+        first.start();
+
+        assertEquals(Bundle.ACTIVE, first.getState());
+    }
+
+    private static InputStream exporterImporterJar(String name) throws IOException {
+        Manifest manifest = manifest("org.papoose.test." + name);
+        manifest.getMainAttributes().putValue("Export-Package", SHARED_PACKAGE);
+        manifest.getMainAttributes().putValue("Import-Package", SHARED_PACKAGE);
+
+        return jar(manifest);
+    }
+
     private static InputStream exporterJar() throws IOException {
         Manifest manifest = manifest("org.papoose.test.exporter");
         manifest.getMainAttributes().putValue("Export-Package", SHARED_PACKAGE);

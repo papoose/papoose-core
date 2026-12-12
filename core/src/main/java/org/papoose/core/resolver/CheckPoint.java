@@ -42,7 +42,9 @@ public class CheckPoint {
      * current bound host.
      *
      * @param generation the generation to resolve
-     * @param canonicalSet the candidates that start as unused
+     * @param canonicalSet the candidates that start as unused. It must contain the unbound
+     *     candidate for the generation. The constructor removes that candidate from the unused
+     *     candidates.
      * @throws IncompatibleException never. This constructor declares the exception but does not
      *     throw it.
      */
@@ -60,6 +62,9 @@ public class CheckPoint {
                 assertTrue(singletons.put(g.getSymbolicName(), candidate) == null);
             }
         }
+
+        // A candidate in the unresolved candidates is never in the unused candidates.
+        assertTrue(unused.remove(new UnBound(generation)));
     }
 
     /**
@@ -168,6 +173,28 @@ public class CheckPoint {
      */
     public BoundHost getResolving() {
         return resolving;
+    }
+
+    /**
+     * Returns the bound host of this check point that is equal to a candidate. The method examines
+     * the current bound host and the resolved bound hosts.
+     *
+     * @param candidate the candidate to find
+     * @return the bound host that is equal to the candidate, or {@code null} if no bound host is
+     *     equal to it
+     */
+    public BoundHost findBoundHost(Candidate candidate) {
+        if (candidate.equals(resolving)) {
+            return resolving;
+        }
+
+        for (BoundHost boundHost : resolved) {
+            if (candidate.equals(boundHost)) {
+                return boundHost;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -401,8 +428,9 @@ public class CheckPoint {
     /**
      * Creates a copy of this check point with a new current bound host for a host and its
      * fragments. If this check point has a current bound host, this method adds that bound host to
-     * the resolved bound hosts of the copy. This method moves the new bound host and its fragments
-     * from the unused candidates to the used candidate bundles.
+     * the resolved bound hosts of the copy. This method adds the new bound host to the used
+     * candidate bundles, and moves its fragments from the unused candidates to the used candidate
+     * bundles. The host must not be in the unused candidates.
      *
      * @param host the host bundle generation
      * @param fragments the fragment generations to bind to the host
@@ -426,7 +454,6 @@ public class CheckPoint {
 
         assertTrue(checkPoint.used.add(checkPoint.resolving));
 
-        assertTrue(checkPoint.unused.remove(checkPoint.resolving));
         for (FragmentGeneration fragmentGeneration : fragments) {
             assertTrue(checkPoint.unused.remove(new Candidate(fragmentGeneration)));
         }
