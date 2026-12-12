@@ -63,12 +63,15 @@ import java.util.Hashtable;
  * </ul>
  */
 public final class AdminPermission extends BasicPermission {
-    /** The {@code class} action. It covers {@code Bundle.loadClass}. */
+    /**
+     * The {@code class} action. It covers {@code Bundle.loadClass}. It implies the {@code resolve}
+     * action.
+     */
     public static final String CLASS = "class";
 
     /**
      * The {@code execute} action. It covers {@code Bundle.start}, {@code Bundle.stop} and {@code
-     * StartLevel.setBundleStartLevel}.
+     * StartLevel.setBundleStartLevel}. It implies the {@code resolve} action.
      */
     public static final String EXECUTE = "execute";
 
@@ -102,7 +105,10 @@ public final class AdminPermission extends BasicPermission {
      */
     public static final String RESOLVE = "resolve";
 
-    /** The {@code resource} action. It covers the resource and entry methods of {@code Bundle}. */
+    /**
+     * The {@code resource} action. It covers the resource and entry methods of {@code Bundle}. It
+     * implies the {@code resolve} action.
+     */
     public static final String RESOURCE = "resource";
 
     /**
@@ -230,9 +236,9 @@ public final class AdminPermission extends BasicPermission {
             token = token.trim();
 
             if (CLASS.equals(token)) {
-                result |= CLASS_BIT;
+                result |= CLASS_BIT | RESOLVE_BIT;
             } else if (EXECUTE.equals(token)) {
-                result |= EXECUTE_BIT;
+                result |= EXECUTE_BIT | RESOLVE_BIT;
             } else if (EXTENSIONLIFECYCLE.equals(token)) {
                 result |= EXTENSIONLIFECYCLE_BIT;
             }
@@ -245,7 +251,7 @@ public final class AdminPermission extends BasicPermission {
             } else if (RESOLVE.equals(token)) {
                 result |= RESOLVE_BIT;
             } else if (RESOURCE.equals(token)) {
-                result |= RESOURCE_BIT;
+                result |= RESOURCE_BIT | RESOLVE_BIT;
             } else if (STARTLEVEL.equals(token)) {
                 result |= STARTLEVEL_BIT;
             }
