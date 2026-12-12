@@ -34,6 +34,22 @@ public class AbstractArchiveStoreTest {
     }
 
     @Test
+    public void dynamicImportKeepsQuotedComma() throws Exception {
+        String range = "[1.0,2.0)";
+        Attributes headers =
+                headers(
+                        "DynamicImport-Package",
+                        "com.acme;version=\"" + range + "\",org.acme;version=\"" + range + "\"");
+
+        List<DynamicDescription> descriptions =
+                AbstractArchiveStore.obtainBundleDynamicImportList(headers);
+
+        assertEquals(2, descriptions.size());
+        Object version = descriptions.get(0).getParameters().get("version");
+        assertEquals(VersionRange.parseVersionRange(range), version);
+    }
+
+    @Test
     public void importReadsBundleVersion() throws Exception {
         Attributes headers =
                 headers(Constants.IMPORT_PACKAGE, "com.acme;bundle-version=\"" + RANGE + "\"");

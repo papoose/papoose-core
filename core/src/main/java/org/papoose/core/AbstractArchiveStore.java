@@ -400,7 +400,8 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         List<DynamicDescription> result = Collections.emptyList();
 
         if (headers.containsKey("DynamicImport-Package")) {
-            String[] dynamicDescriptions = headers.getValue("DynamicImport-Package").split(",");
+            String[] dynamicDescriptions =
+                    Util.split(headers.getValue("DynamicImport-Package"), ",");
             result = new ArrayList<>(dynamicDescriptions.length);
 
             for (String dynamicDescription : dynamicDescriptions) {
