@@ -80,7 +80,7 @@ class SystemArchiveStore implements ArchiveStore {
                             getBundleSymbolicName(),
                             getBundleVersion()));
         }
-        if (framework.getProperty(PapooseConstants.PAPOOSE_SERVICE_PACKAGE_ADMIN) != null) {
+        if (framework.getProperty(PapooseConstants.PAPOOSE_SERVICE_PERM_ADMIN) != null) {
             exportDescriptions.addAll(
                     AttributeUtils.parseBundleExportList(
                             "org.osgi.service.permissionadmin;version=1.2",
