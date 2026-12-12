@@ -214,10 +214,10 @@ public class SecurityUtils {
     }
 
     /**
-     * Runs a privileged exception action. If no security manager is installed, this method runs the
+     * Runs a privileged exception action. If a security manager is installed, this method runs the
      * action inside {@link AccessController#doPrivileged(PrivilegedExceptionAction,
-     * AccessControlContext)} with the given context. If a security manager is installed, this
-     * method runs the action directly.
+     * AccessControlContext)} with the given context. Otherwise, this method runs the action
+     * directly.
      *
      * @param <T> the result type of the action
      * @param action the action to run
@@ -228,13 +228,13 @@ public class SecurityUtils {
     public static <T> T doPrivilegedExceptionAction(
             PrivilegedExceptionAction<T> action, AccessControlContext context) throws Exception {
         if (System.getSecurityManager() == null) {
+            return action.run();
+        } else {
             try {
                 return AccessController.doPrivileged(action, context);
             } catch (PrivilegedActionException e) {
                 throw e.getException();
             }
-        } else {
-            return action.run();
         }
     }
 
