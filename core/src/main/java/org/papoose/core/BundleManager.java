@@ -998,33 +998,34 @@ public class BundleManager {
                 framework.getResolver().removed(generation);
             }
 
+            // Uninstall always removes the location and the name and version of the bundle. It
+            // keeps the bundle id and the bundle store while other bundles use its exports.
+            String location = null;
+            for (Map.Entry<String, BundleController> entry : locations.entrySet()) {
+                if (entry.getValue() == bundleController) {
+                    location = entry.getKey();
+                    break;
+                }
+            }
+            if (location != null) {
+                locations.remove(location);
+            } else {
+                assert false;
+            }
+
+            Set<NameVersionKey> keys = new HashSet<>();
+            for (Generation generation : bundleController.getGenerations().values()) {
+                for (Map.Entry<NameVersionKey, Generation> entry : nameVersions.entrySet()) {
+                    if (entry.getValue() == generation) {
+                        keys.add(entry.getKey());
+                    }
+                }
+            }
+            for (NameVersionKey key : keys) {
+                nameVersions.remove(key);
+            }
+
             if (remove) {
-                String location = null;
-                for (Map.Entry<String, BundleController> entry : locations.entrySet()) {
-                    if (entry.getValue() == bundleController) {
-                        location = entry.getKey();
-                        break;
-                    }
-                }
-                if (location != null) {
-                    locations.remove(location);
-                } else {
-                    assert false;
-                }
-
-                // todo: not sure this is correct
-                Set<NameVersionKey> keys = new HashSet<>();
-                for (Generation generation : bundleController.getGenerations().values()) {
-                    for (Map.Entry<NameVersionKey, Generation> entry : nameVersions.entrySet()) {
-                        if (entry.getValue() == generation) {
-                            keys.add(entry.getKey());
-                        }
-                    }
-                }
-                for (NameVersionKey key : keys) {
-                    nameVersions.remove(key);
-                }
-
                 Long bundleId = null;
                 for (Map.Entry<Long, BundleController> entry : installedBundles.entrySet()) {
                     if (entry.getValue() == bundleController) {
