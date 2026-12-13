@@ -109,10 +109,4 @@
         <Method name="bundleChanged"/>
     </Match>
 
-    <!-- Another person is fixing these classes. Remove each entry when that fix lands. -->
-    <Match>
-        <Bug pattern="EQ_COMPARETO_USE_OBJECT_EQUALS"/>
-        <Class name="org.papoose.core.SystemArchiveStore"/>
-    </Match>
-
 </FindBugsFilter>

@@ -31,7 +31,7 @@ import java.util.jar.Attributes;
  *
  * <p>A {@link Store} creates and loads archive stores.
  */
-public interface ArchiveStore extends Comparable<ArchiveStore> {
+public interface ArchiveStore {
     /**
      * Returns the name of the framework that owns this archive store.
      *

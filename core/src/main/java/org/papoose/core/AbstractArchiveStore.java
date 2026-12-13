@@ -230,14 +230,6 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     }
 
     @Override
-    public int compareTo(ArchiveStore o) {
-        if (!(o instanceof AbstractArchiveStore)) {
-            return 1;
-        }
-        return Long.compare(bundleId, ((AbstractArchiveStore) o).getBundleId());
-    }
-
-    @Override
     public int hashCode() {
         int result = (int) (bundleId ^ (bundleId >>> 32));
         result = 31 * result + generation;
