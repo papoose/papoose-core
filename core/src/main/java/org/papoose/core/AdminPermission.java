@@ -259,8 +259,7 @@ public final class AdminPermission extends BasicPermission {
                 result |= EXECUTE_BIT | RESOLVE_BIT;
             } else if (EXTENSIONLIFECYCLE.equals(token)) {
                 result |= EXTENSIONLIFECYCLE_BIT;
-            }
-            if (LIFECYCLE.equals(token)) {
+            } else if (LIFECYCLE.equals(token)) {
                 result |= LIFECYCLE_BIT;
             } else if (LISTENER.equals(token)) {
                 result |= LISTENER_BIT;
