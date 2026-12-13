@@ -21,11 +21,25 @@
         <Bug pattern="VSC_VULNERABLE_SECURITY_CHECK_METHODS"/>
     </Match>
 
-    <!-- The framework classes hand live references to their collaborators and to their
-         collections to each other. A defensive copy would change what callers see. Arrays that
-         the classes store or return are copied. -->
+    <!-- These classes hand live references to their collaborators to each other. BundleManager
+         and the resolver change the collections of BundleGeneration, BoundHost and CheckPoint
+         through their getters. The other classes return or keep an unmodifiable view or a copy. -->
     <Match>
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Or>
+            <Class name="~org\.papoose\.core\.(BundleClassLoader|BundleController|BundleGeneration|BundleManager|BundleProtectionDomain|ConditionalPermissionAdminImpl|DefaultStartManager|FragmentGeneration|Generation|PackageAdminImpl|Papoose|RefreshPackagesRunnable|ServiceRegistrationImpl(\$.*)?|StartLevelImpl|URLStreamHandlerServiceImpl|Wire)"/>
+            <Class name="~org\.papoose\.core\.protocols\.(codesource\.Codesource|entry\.Entry|resource\.Resource)UrlConnection"/>
+            <Class name="~org\.papoose\.core\.resolver\.(BoundHost|Candidate|CheckPoint|DefaultResolver|ExportDescriptionWrapper|ImportDescriptionWrapper)"/>
+            <And>
+                <Class name="org.papoose.core.AbstractArchiveStore"/>
+                <Method name="~getFramework|getFragmentDescription|getLazyActivationDescription"/>
+            </And>
+            <Class name="org.papoose.core.spi.Solution"/>
+            <Class name="org.papoose.event.EventAdminServiceFactory"/>
+            <Class name="~org\.papoose\.http\.(HttpManagedService|HttpManagedServiceFactory|HttpServiceImpl|JettyHttpServer|ServletConfigImpl)"/>
+            <Class name="~org\.papoose\.log\.(LogEntryImpl|LogReaderServiceImpl)"/>
+            <Class name="org.papoose.tck.bundles.servlet.TestServlet"/>
+        </Or>
     </Match>
 
     <!-- Servlet classes are serializable by inheritance. No code serializes them. -->

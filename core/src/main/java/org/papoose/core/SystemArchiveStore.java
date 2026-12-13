@@ -127,7 +127,7 @@ class SystemArchiveStore implements ArchiveStore {
     }
 
     public Attributes getAttributes() {
-        return attributes;
+        return new AttributesWrapper(attributes);
     }
 
     public String getBundleActivatorClass() {
@@ -159,7 +159,7 @@ class SystemArchiveStore implements ArchiveStore {
     }
 
     public List<ExportDescription> getExportDescriptions() {
-        return exportDescriptions;
+        return Collections.unmodifiableList(exportDescriptions);
     }
 
     public List<ImportDescription> getImportDescriptions() {

@@ -6,7 +6,9 @@ package org.papoose.core.descriptions;
 import org.osgi.framework.Version;
 import org.papoose.core.util.Util;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -67,65 +69,67 @@ public class ExportDescription {
     /**
      * Returns the package names of the {@code uses} directive.
      *
-     * @return the package names of the {@code uses} directive
+     * @return an unmodifiable set of the package names of the {@code uses} directive
      */
     public Set<String> getUses() {
         return uses;
     }
 
     void setUses(Set<String> uses) {
-        this.uses = uses;
+        this.uses = Collections.unmodifiableSet(new LinkedHashSet<>(uses));
     }
 
     /**
      * Returns the attribute names of the {@code mandatory} directive.
      *
-     * @return the attribute names of the {@code mandatory} directive
+     * @return an unmodifiable list of the attribute names of the {@code mandatory} directive
      */
     public List<String> getMandatory() {
         return mandatory;
     }
 
     void setMandatory(List<String> mandatory) {
-        this.mandatory = mandatory;
+        this.mandatory = Collections.unmodifiableList(new ArrayList<>(mandatory));
     }
 
     /**
      * Returns the class name patterns of the {@code include} directive. Each pattern is an array of
      * parts. An empty part marks the position of a {@code *} wildcard.
      *
-     * @return the class name patterns of the {@code include} directive
+     * @return an unmodifiable list of the class name patterns of the {@code include} directive
      */
     public List<String[]> getInclude() {
         return include;
     }
 
     /**
-     * Sets the class name patterns of the {@code include} directive.
+     * Sets the class name patterns of the {@code include} directive. The description keeps a copy
+     * of the list.
      *
      * @param include the class name patterns of the {@code include} directive
      */
     public void setInclude(List<String[]> include) {
-        this.include = include;
+        this.include = Collections.unmodifiableList(new ArrayList<>(include));
     }
 
     /**
      * Returns the class name patterns of the {@code exclude} directive. Each pattern is an array of
      * parts. An empty part marks the position of a {@code *} wildcard.
      *
-     * @return the class name patterns of the {@code exclude} directive
+     * @return an unmodifiable list of the class name patterns of the {@code exclude} directive
      */
     public List<String[]> getExclude() {
         return exclude;
     }
 
     /**
-     * Sets the class name patterns of the {@code exclude} directive.
+     * Sets the class name patterns of the {@code exclude} directive. The description keeps a copy
+     * of the list.
      *
      * @param exclude the class name patterns of the {@code exclude} directive
      */
     public void setExclude(List<String[]> exclude) {
-        this.exclude = exclude;
+        this.exclude = Collections.unmodifiableList(new ArrayList<>(exclude));
     }
 
     /** Adds one to the reference count of this export. */

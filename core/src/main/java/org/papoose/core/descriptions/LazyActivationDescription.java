@@ -4,6 +4,7 @@
 package org.papoose.core.descriptions;
 
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /** The {@code Bundle-ActivationPolicy} header of a bundle. */
@@ -33,37 +34,39 @@ public class LazyActivationDescription {
     /**
      * Returns the package names of the {@code include} directive.
      *
-     * @return the package names of the {@code include} directive
+     * @return an unmodifiable set of the package names of the {@code include} directive
      */
     public Set<String> getInclude() {
         return include;
     }
 
     /**
-     * Sets the package names of the {@code include} directive.
+     * Sets the package names of the {@code include} directive. The description keeps a copy of the
+     * set.
      *
      * @param include the package names of the {@code include} directive
      */
     public void setInclude(Set<String> include) {
-        this.include = include;
+        this.include = Collections.unmodifiableSet(new LinkedHashSet<>(include));
     }
 
     /**
      * Returns the package names of the {@code exclude} directive.
      *
-     * @return the package names of the {@code exclude} directive
+     * @return an unmodifiable set of the package names of the {@code exclude} directive
      */
     public Set<String> getExclude() {
         return exclude;
     }
 
     /**
-     * Sets the package names of the {@code exclude} directive.
+     * Sets the package names of the {@code exclude} directive. The description keeps a copy of the
+     * set.
      *
      * @param exclude the package names of the {@code exclude} directive
      */
     public void setExclude(Set<String> exclude) {
-        this.exclude = exclude;
+        this.exclude = Collections.unmodifiableSet(new LinkedHashSet<>(exclude));
     }
 
     @Override

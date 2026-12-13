@@ -4,7 +4,9 @@
 package org.papoose.core;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.After;
 import org.junit.Test;
@@ -42,17 +44,42 @@ public class SystemArchiveStoreTest {
         assertFalse(packages.contains(PERMISSION_ADMIN));
     }
 
-    private Set<String> exportedPackages(String serviceProperty) throws Exception {
-        Properties properties = new Properties();
-        properties.setProperty(serviceProperty, "true");
-        Papoose framework = new Papoose(new MockStore(), executor, properties);
+    @Test
+    public void getExportDescriptionsReturnsUnmodifiableList() throws Exception {
+        SystemArchiveStore store = store(PapooseConstants.PAPOOSE_SERVICE_PACKAGE_ADMIN);
 
-        SystemArchiveStore store = new SystemArchiveStore(framework, new Version(1, 0, 0));
+        try {
+            store.getExportDescriptions().clear();
+            fail("The list is modifiable");
+        } catch (UnsupportedOperationException expected) {
+            // The list is unmodifiable.
+        }
+    }
+
+    @Test
+    public void getAttributesReturnsCopy() throws Exception {
+        SystemArchiveStore store = store(PapooseConstants.PAPOOSE_SERVICE_PACKAGE_ADMIN);
+
+        store.getAttributes().putValue("X-Added", "value");
+
+        assertNull(store.getAttributes().getValue("X-Added"));
+    }
+
+    private Set<String> exportedPackages(String serviceProperty) throws Exception {
+        SystemArchiveStore store = store(serviceProperty);
 
         Set<String> packages = new HashSet<>();
         for (ExportDescription description : store.getExportDescriptions()) {
             packages.addAll(description.getPackageNames());
         }
         return packages;
+    }
+
+    private SystemArchiveStore store(String serviceProperty) throws Exception {
+        Properties properties = new Properties();
+        properties.setProperty(serviceProperty, "true");
+        Papoose framework = new Papoose(new MockStore(), executor, properties);
+
+        return new SystemArchiveStore(framework, new Version(1, 0, 0));
     }
 }

@@ -147,7 +147,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     }
 
     public Attributes getAttributes() {
-        return attributes;
+        return new AttributesWrapper(attributes);
     }
 
     public String getBundleActivatorClass() {
@@ -181,15 +181,15 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     }
 
     public List<String> getBundleClassPath() {
-        return bundleClassPath;
+        return Collections.unmodifiableList(bundleClassPath);
     }
 
     public List<NativeCodeDescription> getBundleNativeCodeList() {
-        return bundleNativeCodeList;
+        return Collections.unmodifiableList(bundleNativeCodeList);
     }
 
     public List<String> getBundleRequiredExecutionEnvironment() {
-        return bundleRequiredExecutionEnvironment;
+        return Collections.unmodifiableList(bundleRequiredExecutionEnvironment);
     }
 
     /**
@@ -202,19 +202,19 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     }
 
     public List<ExportDescription> getExportDescriptions() {
-        return bundleExportList;
+        return Collections.unmodifiableList(bundleExportList);
     }
 
     public List<ImportDescription> getImportDescriptions() {
-        return bundleImportList;
+        return Collections.unmodifiableList(bundleImportList);
     }
 
     public List<RequireDescription> getRequireDescriptions() {
-        return bundleRequireBundle;
+        return Collections.unmodifiableList(bundleRequireBundle);
     }
 
     public List<DynamicDescription> getDynamicDescriptions() {
-        return bundleDynamicImportList;
+        return Collections.unmodifiableList(bundleDynamicImportList);
     }
 
     public FragmentDescription getFragmentDescription() {
