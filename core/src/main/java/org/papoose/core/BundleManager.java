@@ -1149,11 +1149,12 @@ public class BundleManager {
     }
 
     /**
-     * Delivers a service event to the service listeners of the installed bundles. For each class
-     * name of the service, the method skips a bundle that does not have {@link
-     * ServicePermission#GET} for that class. The method gives the event to the listeners for all
-     * services of the bundle. The other service listeners of the bundle get the event only if the
-     * service reference is assignable to the bundle for that class.
+     * Delivers a service event to the service listeners of the installed bundles. The method skips
+     * a bundle in the {@code UNINSTALLED} state. For each class name of the service, the method
+     * skips a bundle that does not have {@link ServicePermission#GET} for that class. The method
+     * gives the event to the listeners for all services of the bundle. The other service listeners
+     * of the bundle get the event only if the service reference is assignable to the bundle for
+     * that class.
      *
      * @param event the service event
      */
@@ -1162,6 +1163,10 @@ public class BundleManager {
         String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
 
         for (BundleController bundle : installedBundles.values()) {
+            if (bundle.getState() == Bundle.UNINSTALLED) {
+                continue;
+            }
+
             for (String clazz : classes) {
                 if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET))) {
                     continue;
@@ -1199,6 +1204,10 @@ public class BundleManager {
         String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
 
         for (BundleController bundle : installedBundles.values()) {
+            if (bundle.getState() == Bundle.UNINSTALLED) {
+                continue;
+            }
+
             for (String clazz : classes) {
                 if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET))) {
                     continue;

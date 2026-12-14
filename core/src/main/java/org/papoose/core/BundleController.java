@@ -713,21 +713,21 @@ public class BundleController implements Bundle {
         return framework.getServiceRegistry().registerService(this, clazzes, service, properties);
     }
 
-    ServiceReference[] getServiceReferences(String clazz, String filter)
+    ServiceReference[] getServiceReferences(BundleContext context, String clazz, String filter)
             throws InvalidSyntaxException {
 
-        return framework.getServiceRegistry().getServiceReferences(this, clazz, filter);
+        return framework.getServiceRegistry().getServiceReferences(this, context, clazz, filter);
     }
 
-    ServiceReference[] getAllServiceReferences(String clazz, String filter)
+    ServiceReference[] getAllServiceReferences(BundleContext context, String clazz, String filter)
             throws InvalidSyntaxException {
 
-        return framework.getServiceRegistry().getAllServiceReferences(clazz, filter);
+        return framework.getServiceRegistry().getAllServiceReferences(context, clazz, filter);
     }
 
-    ServiceReference getServiceReference(String clazz) {
+    ServiceReference getServiceReference(BundleContext context, String clazz) {
 
-        return framework.getServiceRegistry().getServiceReference(this, clazz);
+        return framework.getServiceRegistry().getServiceReference(this, context, clazz);
     }
 
     Object getService(ServiceReference serviceReference) {

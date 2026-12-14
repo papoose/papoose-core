@@ -11,6 +11,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceRegistration;
 import org.osgi.framework.launch.Framework;
 import org.papoose.core.PapooseConstants;
 import org.papoose.core.PapooseFrameworkFactory;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
 import java.util.jar.Attributes;
@@ -147,6 +149,20 @@ public class BundleManagerTest {
         newImporter.start();
 
         assertEquals(Bundle.RESOLVED, newExporter.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void serviceEventsDoNotFailForUninstalledExporterInUse() throws Exception {
+        Bundle exporter = context.installBundle(EXPORTER_LOCATION, exporterJar());
+        Bundle importer = context.installBundle(IMPORTER_LOCATION, importerJar());
+        importer.start();
+        exporter.uninstall();
+        assertEquals(Bundle.UNINSTALLED, exporter.getState());
+
+        ServiceRegistration registration =
+                context.registerService(Runnable.class.getName(), (Runnable) () -> {}, null);
+        registration.setProperties(new Hashtable<String, Object>());
+        registration.unregister();
     }
 
     private Bundle installExporter(String name, String version) throws Exception {

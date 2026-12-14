@@ -121,16 +121,16 @@ class BundleContextProxy implements BundleContext {
 
     public ServiceReference[] getServiceReferences(String clazz, String filter)
             throws InvalidSyntaxException {
-        return getBundle().getServiceReferences(clazz, filter);
+        return getBundle().getServiceReferences(this, clazz, filter);
     }
 
     public ServiceReference[] getAllServiceReferences(String clazz, String filter)
             throws InvalidSyntaxException {
-        return getBundle().getAllServiceReferences(clazz, filter);
+        return getBundle().getAllServiceReferences(this, clazz, filter);
     }
 
     public ServiceReference getServiceReference(String clazz) {
-        return getBundle().getServiceReference(clazz);
+        return getBundle().getServiceReference(this, clazz);
     }
 
     public Object getService(ServiceReference serviceReference) {

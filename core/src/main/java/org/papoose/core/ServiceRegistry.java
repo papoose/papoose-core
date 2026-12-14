@@ -4,6 +4,7 @@
 package org.papoose.core;
 
 import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
 import org.osgi.framework.Constants;
 import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.InvalidSyntaxException;
@@ -12,6 +13,7 @@ import org.osgi.framework.ServiceFactory;
 import org.osgi.framework.ServicePermission;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
+import org.osgi.framework.hooks.service.FindHook;
 import org.papoose.core.filter.Expr;
 import org.papoose.core.util.ClassUtils;
 import org.papoose.core.util.SecurityUtils;
@@ -28,6 +30,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.function.Supplier;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /** */
@@ -37,6 +41,10 @@ class ServiceRegistry {
     private final Object lock = new Object();
     private final Map<Long, ServiceEntry> serviceEntries = new HashMap<>();
     private final ThreadLocal<ServiceEntry> removing = new ThreadLocal<>();
+
+    /** The service IDs of the find hooks that the current thread is calling. */
+    private final ThreadLocal<Set<Long>> callingFindHooks = ThreadLocal.withInitial(HashSet::new);
+
     private final Papoose framework;
     private long lastServiceId;
 
@@ -288,75 +296,95 @@ class ServiceRegistry {
     }
 
     public ServiceReference[] getServiceReferences(
-            BundleController bundleController, String clazz, String filterString)
+            BundleController bundleController,
+            BundleContext context,
+            String clazz,
+            String filterString)
             throws InvalidSyntaxException {
+        List<ServiceReference> result;
+
         synchronized (lock) {
-            DefaultFilter filter =
-                    (filterString == null
-                            ? null
-                            : new DefaultFilter(framework.getParser().parse(filterString)));
-            List<ServiceReference> result = new ArrayList<>();
-
-            for (ServiceEntry entry : serviceEntries.values()) {
-                ServiceRegistrationImpl registration = entry.getRegistration();
-                ServiceRegistrationImpl.ServiceReferenceImpl reference =
-                        (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
-                Dictionary<String, Object> p = reference.getProperties();
-
-                boolean found = true;
-                if (clazz != null) {
-                    found = false;
-                    for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
-                        if (objectClass.equals(clazz)) {
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-                if (!found) {
-                    continue;
-                }
-
-                boolean secure = true;
-                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
-                    try {
-                        SecurityUtils.checkServicePermission(objectClass, ServicePermission.GET);
-                    } catch (SecurityException e) {
-                        secure = false;
-                        break;
-                    }
-                }
-                if (!secure) {
-                    continue;
-                }
-
-                boolean assignable = true;
-                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
-                    if (!reference.isAssignableTo(bundleController, objectClass)) {
-                        assignable = false;
-                        break;
-                    }
-                }
-                if (!assignable) {
-                    continue;
-                }
-
-                if (filter != null && !filter.match(p)) {
-                    continue;
-                }
-
-                result.add(reference);
-            }
-
-            return sortedReferences(result);
+            result = findServiceReferences(bundleController, clazz, filterString);
         }
+
+        callFindHooks(context, clazz, filterString, false, result);
+
+        return sortedReferences(result);
     }
 
-    public ServiceReference[] getAllServiceReferences(String clazz, String filter)
+    /**
+     * Finds the references that match a find operation. The find hooks are not called. The caller
+     * must hold the registry lock.
+     */
+    private List<ServiceReference> findServiceReferences(
+            BundleController bundleController, String clazz, String filterString)
             throws InvalidSyntaxException {
+        DefaultFilter filter =
+                (filterString == null
+                        ? null
+                        : new DefaultFilter(framework.getParser().parse(filterString)));
+        List<ServiceReference> result = new ArrayList<>();
+
+        for (ServiceEntry entry : serviceEntries.values()) {
+            ServiceRegistrationImpl registration = entry.getRegistration();
+            ServiceRegistrationImpl.ServiceReferenceImpl reference =
+                    (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
+            Dictionary<String, Object> p = reference.getProperties();
+
+            boolean found = true;
+            if (clazz != null) {
+                found = false;
+                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
+                    if (objectClass.equals(clazz)) {
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            if (!found) {
+                continue;
+            }
+
+            boolean secure = true;
+            for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
+                try {
+                    SecurityUtils.checkServicePermission(objectClass, ServicePermission.GET);
+                } catch (SecurityException e) {
+                    secure = false;
+                    break;
+                }
+            }
+            if (!secure) {
+                continue;
+            }
+
+            boolean assignable = true;
+            for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
+                if (!reference.isAssignableTo(bundleController, objectClass)) {
+                    assignable = false;
+                    break;
+                }
+            }
+            if (!assignable) {
+                continue;
+            }
+
+            if (filter != null && !filter.match(p)) {
+                continue;
+            }
+
+            result.add(reference);
+        }
+
+        return result;
+    }
+
+    public ServiceReference[] getAllServiceReferences(
+            BundleContext context, String clazz, String filter) throws InvalidSyntaxException {
+        List<ServiceReference> result = new ArrayList<>();
+
         synchronized (lock) {
             Expr expr = (filter == null ? null : framework.getParser().parse(filter));
-            List<ServiceReference> result = new ArrayList<>();
 
             for (ServiceEntry entry : serviceEntries.values()) {
                 ServiceRegistrationImpl registration = entry.getRegistration();
@@ -397,9 +425,147 @@ class ServiceRegistry {
 
                 result.add(reference);
             }
-
-            return sortedReferences(result);
         }
+
+        callFindHooks(context, clazz, filter, true, result);
+
+        return sortedReferences(result);
+    }
+
+    /**
+     * Calls each registered find hook in the reverse {@code compareTo} order of their references. A
+     * hook can remove references from the result. A hook cannot add references to the result. The
+     * system bundle gets the service object of each hook once, and keeps it until the hook is
+     * unregistered. The framework does not call a hook that is unregistered before its call starts.
+     * If a hook throws an exception or an error, the framework logs it and calls the next hook. A
+     * {@link VirtualMachineError} or a {@link ThreadDeath} from a hook stops the find and goes to
+     * the caller. A find that a hook does on the same thread does not call the hooks that this
+     * thread is calling. It calls the other hooks. The caller must not hold the registry lock.
+     *
+     * @param context the bundle context of the bundle that does the find
+     * @param clazz the class name of the find, or {@code null}
+     * @param filter the filter string of the find, or {@code null}
+     * @param allServices {@code true} if the find includes the services that are not class
+     *     compatible with the bundle that does the find
+     * @param result the references that the find returns
+     */
+    private void callFindHooks(
+            BundleContext context,
+            String clazz,
+            String filter,
+            boolean allServices,
+            List<ServiceReference> result) {
+        List<HookEntry> hooks = findHooks(FindHook.class.getName());
+
+        if (hooks.isEmpty()) {
+            return;
+        }
+
+        BundleManager bundleManager = framework.getBundleManager();
+        BundleController systemBundle = bundleManager.getBundle(0);
+        ShrinkableCollection<ServiceReference> references = new ShrinkableCollection<>(result);
+
+        Set<Long> calling = callingFindHooks.get();
+
+        for (HookEntry hook : hooks) {
+            long serviceId = hook.getServiceId();
+            if (calling.contains(serviceId)) {
+                continue;
+            }
+
+            Object service = obtainHookService(systemBundle, hook);
+
+            calling.add(serviceId);
+            try {
+                if (service != null) {
+                    ((FindHook) service).find(context, clazz, filter, allServices, references);
+                }
+            } catch (VirtualMachineError | ThreadDeath e) {
+                throw e;
+            } catch (Throwable t) {
+                LOGGER.log(Level.WARNING, "Find hook failed", t);
+            } finally {
+                calling.remove(serviceId);
+            }
+        }
+    }
+
+    /**
+     * Gets the service object of a hook for the system bundle. Only the first call for a hook that
+     * gets an object calls {@link #obtainService}. The next calls return the same object. The
+     * framework keeps the object until the hook is unregistered. If the hook is unregistered or its
+     * {@link ServiceFactory} fails, the next call tries again. The caller must not hold the
+     * registry lock.
+     *
+     * @param systemBundle the system bundle
+     * @param hook the hook
+     * @return the service object, or {@code null} if the hook is unregistered or its {@link
+     *     ServiceFactory} fails
+     */
+    private Object obtainHookService(BundleController systemBundle, HookEntry hook) {
+        ServiceEntry entry = hook.getEntry();
+        Object hookService =
+                entry.getHookService(
+                        () -> {
+                            ServiceReference reference = hook.getReference();
+                            Object service = obtainService(systemBundle, reference);
+                            if (service == null) {
+                                // The use count holds no factory object. This call does not
+                                // call the factory.
+                                ungetService(systemBundle, reference);
+                                return null;
+                            }
+
+                            return service;
+                        });
+
+        synchronized (lock) {
+            if (serviceEntries.get(hook.getServiceId()) != entry) {
+                return null;
+            }
+        }
+
+        return hookService;
+    }
+
+    /**
+     * Finds the registered hooks of one hook class, in the reverse {@code compareTo} order of their
+     * references. The ranking and the service ID of each hook are read once, under the registry
+     * lock. A ranking that is not an {@code Integer} has the value 0.
+     *
+     * @param hookClass the class name of the hook
+     * @return the hooks, with the highest ranking first
+     */
+    private List<HookEntry> findHooks(String hookClass) {
+        List<HookEntry> hooks = new ArrayList<>();
+
+        synchronized (lock) {
+            for (ServiceEntry entry : serviceEntries.values()) {
+                ServiceReference reference = entry.getRegistration().getReference();
+                String[] objectClasses = (String[]) reference.getProperty(Constants.OBJECTCLASS);
+
+                if (Arrays.asList(objectClasses).contains(hookClass)) {
+                    Object rankingProperty = reference.getProperty(Constants.SERVICE_RANKING);
+                    int ranking =
+                            rankingProperty instanceof Integer ? (Integer) rankingProperty : 0;
+                    Long serviceId = (Long) reference.getProperty(Constants.SERVICE_ID);
+                    hooks.add(new HookEntry(entry, reference, ranking, serviceId));
+                }
+            }
+        }
+
+        hooks.sort(
+                (h1, h2) -> {
+                    int result = Integer.compare(h2.getRanking(), h1.getRanking());
+
+                    if (result != 0) {
+                        return result;
+                    }
+
+                    return Long.compare(h1.getServiceId(), h2.getServiceId());
+                });
+
+        return hooks;
     }
 
     private static ServiceReference[] sortedReferences(List<ServiceReference> references) {
@@ -433,20 +599,27 @@ class ServiceRegistry {
         return sorted.toArray(new ServiceReference[sorted.size()]);
     }
 
-    public ServiceReference getServiceReference(BundleController bundleController, String clazz) {
+    public ServiceReference getServiceReference(
+            BundleController bundleController, BundleContext context, String clazz) {
+        List<ServiceReference> found;
+
         synchronized (lock) {
             try {
-                ServiceReference[] references = getServiceReferences(bundleController, clazz, null);
-
-                if (references == null) {
-                    return null;
-                }
-
-                return references[0];
+                found = findServiceReferences(bundleController, clazz, null);
             } catch (InvalidSyntaxException neverHappens) {
                 return null;
             }
         }
+
+        callFindHooks(context, clazz, null, false, found);
+
+        ServiceReference[] references = sortedReferences(found);
+
+        if (references == null) {
+            return null;
+        }
+
+        return references[0];
     }
 
     public Object getService(BundleController bundleController, ServiceReference sr) {
@@ -469,6 +642,21 @@ class ServiceRegistry {
             throw se;
         }
 
+        return obtainService(bundleController, serviceReference);
+    }
+
+    /**
+     * Gets the service object of a reference for a bundle. This method does not check the
+     * permissions of the caller.
+     *
+     * @param bundleController the bundle that uses the service
+     * @param sr the reference of the service
+     * @return the service object, or {@code null} if the service is unregistered or its {@link
+     *     ServiceFactory} fails
+     */
+    private Object obtainService(BundleController bundleController, ServiceReference sr) {
+        ServiceRegistrationImpl.ServiceReferenceImpl serviceReference =
+                (ServiceRegistrationImpl.ServiceReferenceImpl) sr;
         ServiceEntry entry;
         BundleServiceReference reference;
         synchronized (lock) {
@@ -597,6 +785,7 @@ class ServiceRegistry {
             }
 
             serviceEntries.remove(serviceId);
+            entry.clearHookService();
         }
 
         try {
@@ -680,10 +869,12 @@ class ServiceRegistry {
     }
 
     private static class ServiceEntry {
+        private final Object lock = new Object();
         private final ServiceRegistrationImpl registration;
         private final BundleController bundle;
         private final Object service;
         private final Map<BundleController, BundleServiceReference> usingBundles = new HashMap<>();
+        private volatile Object hookService;
 
         private ServiceEntry(
                 ServiceRegistrationImpl registration, BundleController bundle, Object service) {
@@ -712,10 +903,67 @@ class ServiceRegistry {
             return usingBundles;
         }
 
+        /**
+         * Gets the hook service object of this entry. If the entry has no object, this method gets
+         * one from {@code ifAbsent} and keeps it if it is not {@code null}. {@code ifAbsent} is
+         * called with the lock of this entry held.
+         *
+         * @param ifAbsent gets the service object, or returns {@code null} if it cannot
+         * @return the service object, or {@code null} if {@code ifAbsent} returns {@code null}
+         */
+        Object getHookService(Supplier<Object> ifAbsent) {
+            synchronized (lock) {
+                if (hookService == null) {
+                    hookService = ifAbsent.get();
+                }
+
+                return hookService;
+            }
+        }
+
+        /**
+         * Removes the hook service object of this entry. This method does not take the lock of this
+         * entry. The lock order is the lock of an entry first, then the registry lock.
+         */
+        void clearHookService() {
+            hookService = null;
+        }
+
         @Override
         public String toString() {
             return Arrays.toString(
                     (String[]) registration.getReference().getProperty(Constants.OBJECTCLASS));
+        }
+    }
+
+    private static class HookEntry {
+        private final ServiceEntry entry;
+        private final ServiceReference reference;
+        private final int ranking;
+        private final long serviceId;
+
+        private HookEntry(
+                ServiceEntry entry, ServiceReference reference, int ranking, long serviceId) {
+            this.entry = entry;
+            this.reference = reference;
+            this.ranking = ranking;
+            this.serviceId = serviceId;
+        }
+
+        ServiceEntry getEntry() {
+            return entry;
+        }
+
+        public ServiceReference getReference() {
+            return reference;
+        }
+
+        public int getRanking() {
+            return ranking;
+        }
+
+        public long getServiceId() {
+            return serviceId;
         }
     }
 
