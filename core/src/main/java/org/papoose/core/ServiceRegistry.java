@@ -828,8 +828,11 @@ class ServiceRegistry {
     }
 
     /**
-     * Calls {@link ServiceFactory#ungetService} of the entry for the bundle. A {@code Throwable}
-     * from the factory does not go to the caller.
+     * Calls {@link ServiceFactory#ungetService} of the entry for the bundle. A {@link
+     * VirtualMachineError} or {@link ThreadDeath} from the factory goes to the caller. The method
+     * reports any other {@code Throwable} from the factory as a {@link FrameworkEvent} of type
+     * {@code ERROR} for the bundle, and does not give it to the caller. If the method cannot fire
+     * the event, it logs the {@code Throwable} as a warning. The caller can hold the registry lock.
      */
     private void releaseFactoryService(
             ServiceEntry entry, BundleController bundle, Object service) {
@@ -840,8 +843,17 @@ class ServiceRegistry {
             factory.ungetService(bundle, registration, service);
         } catch (VirtualMachineError | ThreadDeath e) {
             throw e;
-        } catch (Throwable ignored) {
-            // The specification requires the release to continue when the factory throws.
+        } catch (Throwable t) {
+            // The bundle manager calls the framework listeners on the executor of each bundle,
+            // not on this thread.
+            try {
+                framework
+                        .getBundleManager()
+                        .fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, t));
+            } catch (RuntimeException e) {
+                LOGGER.log(Level.WARNING, "ServiceFactory.ungetService failed", t);
+                LOGGER.log(Level.WARNING, "Unable to fire the framework ERROR event", e);
+            }
         }
     }
 
