@@ -742,8 +742,7 @@ class ServiceRegistry {
             if (reference.getCount() == 0) {
                 Object service = reference.getService();
                 if (service != null) {
-                    ServiceFactory factory = (ServiceFactory) entry.getService();
-                    factory.ungetService(bundleController, entry.getRegistration(), service);
+                    releaseFactoryService(entry, bundleController, service);
                 }
                 entry.getUsingBundles().remove(bundleController);
             }
@@ -820,12 +819,29 @@ class ServiceRegistry {
                 BundleServiceReference bsr = using.getValue();
                 Object service = bsr.getService();
                 if (service != null) {
-                    ServiceFactory factory = (ServiceFactory) entry.getService();
-                    factory.ungetService(bundle, entry.getRegistration(), service);
+                    releaseFactoryService(entry, bundle, service);
                 }
             }
         } finally {
             removing.set(oldEntry);
+        }
+    }
+
+    /**
+     * Calls {@link ServiceFactory#ungetService} of the entry for the bundle. A {@code Throwable}
+     * from the factory does not go to the caller.
+     */
+    private void releaseFactoryService(
+            ServiceEntry entry, BundleController bundle, Object service) {
+        ServiceFactory factory = (ServiceFactory) entry.getService();
+        ServiceRegistrationImpl registration = entry.getRegistration();
+
+        try {
+            factory.ungetService(bundle, registration, service);
+        } catch (VirtualMachineError | ThreadDeath e) {
+            throw e;
+        } catch (Throwable ignored) {
+            // The specification requires the release to continue when the factory throws.
         }
     }
 
