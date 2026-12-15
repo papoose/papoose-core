@@ -4,6 +4,7 @@ Papoose OSGi Framework
 
 [![Build](https://github.com/papoose/papoose-core/actions/workflows/build.yml/badge.svg)](https://github.com/papoose/papoose-core/actions/workflows/build.yml)
 [![Coverage Status](https://coveralls.io/repos/github/papoose/papoose-core/badge.svg?branch=master)](https://coveralls.io/github/papoose/papoose-core?branch=master)
+[![TCK coverage](https://img.shields.io/endpoint?url=https://papoose.github.io/papoose-tck/papoose-core/coverage.json)](https://github.com/papoose/papoose-tck/blob/gh-pages/papoose-core/STATUS.md)
 
 Papoose is an open source implementation of OSGi R4 Service Platform licensed under the Apache License 2.0.
 
