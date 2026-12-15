@@ -33,3 +33,25 @@ jobs:
           format: jacoco
           base-path: "'**/src/main/java'"
           fail-on-error: false
+
+      # The papoose-tck GitHub App must have write access to the contents of papoose-tck.
+      - name: Get a token for papoose-tck
+        id: tck-token
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.TCK_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TCK_APP_PRIVATE_KEY }}
+          owner: papoose
+          repositories: papoose-tck
+          permission-contents: write
+
+      - name: Start the TCK run in papoose-tck
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ steps.tck-token.outputs.token }}
+        run: >-
+          gh api repos/papoose/papoose-tck/dispatches
+          -f event_type=papoose-push
+          -f 'client_payload[repo]=papoose-core'
+          -f "client_payload[commit]=$GITHUB_SHA"
