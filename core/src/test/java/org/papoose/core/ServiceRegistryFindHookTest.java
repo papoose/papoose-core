@@ -361,6 +361,34 @@ public class ServiceRegistryFindHookTest {
     }
 
     @Test
+    public void findHookFactoryReleaseAtUnregisterSeesTheSystemBundleAsUser() throws Exception {
+        List<Bundle[]> users = new ArrayList<>();
+        FindHook hook = (hookContext, name, filter, allServices, references) -> {};
+        ServiceFactory factory =
+                new ServiceFactory() {
+                    @Override
+                    public Object getService(Bundle bundle, ServiceRegistration registration) {
+                        return hook;
+                    }
+
+                    @Override
+                    public void ungetService(
+                            Bundle bundle, ServiceRegistration registration, Object service) {
+                        ServiceReference reference = registration.getReference();
+                        users.add(reference.getUsingBundles());
+                    }
+                };
+        ServiceRegistration registration = context.registerService(FIND_HOOK, factory, null);
+        context.getServiceReferences(RUNNABLE, null);
+
+        registration.unregister();
+
+        Assert.assertEquals(1, users.size());
+        Assert.assertArrayEquals(new Bundle[] {context.getBundle()}, users.get(0));
+        Assert.assertNull(registration.getReference().getUsingBundles());
+    }
+
+    @Test
     public void findHookFactoryReleaseIsNotCalledUnderTheRegistryLock() throws Exception {
         List<Boolean> locked = new ArrayList<>();
         FindHook hook = (hookContext, name, filter, allServices, references) -> {};

@@ -80,10 +80,27 @@ class ServiceRegistry {
         }
     }
 
+    /**
+     * Gets the bundles that use a service. While this thread unregisters the service, this method
+     * returns the bundles that used the service before the unregistration.
+     *
+     * @param serviceId the service ID
+     * @return the bundles that use the service, or {@code null} if no bundle uses it or the service
+     *     is unregistered
+     */
     public Bundle[] getUsingBundles(long serviceId) {
         synchronized (lock) {
-            Map<BundleController, BundleServiceReference> map =
-                    serviceEntries.get(serviceId).getUsingBundles();
+            ServiceEntry entry = serviceEntries.get(serviceId);
+            if (entry == null) {
+                ServiceEntry unregistering = removing.get();
+                if (unregistering == null
+                        || unregistering.getRegistration().getServiceId() != serviceId) {
+                    return null;
+                }
+                entry = unregistering;
+            }
+
+            Map<BundleController, BundleServiceReference> map = entry.getUsingBundles();
 
             if (map.isEmpty()) {
                 return null;

@@ -44,6 +44,10 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
         this.serviceRegistry = new WeakReference<>(serviceRegistry);
     }
 
+    long getServiceId() {
+        return serviceId;
+    }
+
     /** {@inheritDoc} */
     public ServiceReference getReference() {
         return new ServiceReferenceImpl();
