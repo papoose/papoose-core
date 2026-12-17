@@ -30,6 +30,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -68,15 +70,27 @@ class ServiceRegistry {
         }
     }
 
+    /**
+     * Gets the bundle that registered a service. While this thread unregisters the service, this
+     * method returns the bundle that registered the service.
+     *
+     * @param serviceId the service ID
+     * @return the bundle that registered the service, or {@code null} if the service is
+     *     unregistered
+     */
     public Bundle getBundle(long serviceId) {
         synchronized (lock) {
             ServiceEntry entry = serviceEntries.get(serviceId);
-
-            if (entry != null) {
-                return entry.getBundle();
-            } else {
-                return null;
+            if (entry == null) {
+                ServiceEntry unregistering = removing.get();
+                if (unregistering == null
+                        || unregistering.getRegistration().getServiceId() != serviceId) {
+                    return null;
+                }
+                entry = unregistering;
             }
+
+            return entry.getBundle();
         }
     }
 
@@ -127,100 +141,221 @@ class ServiceRegistry {
             return true;
         }
 
+        ServiceEntry serviceEntry = findEntry(serviceId);
+
         for (String delegate : framework.getBootDelegates()) {
             if ((delegate.endsWith(".")
                             && packageName.regionMatches(0, delegate, 0, delegate.length() - 1))
                     || packageName.equals(delegate)) {
-                return true;
+                if (parentHasClass(serviceEntry, className)) {
+                    return true;
+                }
+
+                break;
             }
         }
 
+        if (serviceEntry == null) {
+            return false;
+        }
+
+        BundleController registeringBundleController = serviceEntry.getBundle();
+
+        if (registeringBundleController == requestingBundleController) {
+            return true;
+        }
+
+        return useSameSource(
+                requestingBundleController, registeringBundleController, packageName, className);
+    }
+
+    /**
+     * Finds the entry of a service. While this thread unregisters the service, this method returns
+     * the entry of that service.
+     *
+     * @param serviceId the service ID
+     * @return the entry, or {@code null} if the service is unregistered
+     */
+    private ServiceEntry findEntry(long serviceId) {
         synchronized (lock) {
-            ServiceEntry serviceEntry = serviceEntries.get(serviceId);
-            if (serviceEntry == null) {
-                serviceEntry = removing.get();
-            }
-            BundleController registeringBundleController = serviceEntry.getBundle();
-
-            if (registeringBundleController == requestingBundleController) {
-                return true;
+            ServiceEntry entry = serviceEntries.get(serviceId);
+            if (entry != null) {
+                return entry;
             }
 
-            BundleClassLoader requestingClassLoader =
-                    obtainSource(requestingBundleController, packageName);
-
-            BundleClassLoader registeringClassLoader =
-                    obtainSource(registeringBundleController, packageName);
-
-            if (requestingClassLoader == null && registeringClassLoader == null) {
-                try {
-                    BundleClassLoader reqbcl = obtainClassLoader(requestingBundleController);
-                    if (reqbcl == null) {
-                        return true;
-                    }
-                    Class<?> reqc = reqbcl.delegateLoadClass(className);
-
-                    BundleClassLoader regbcl = obtainClassLoader(registeringBundleController);
-                    if (regbcl == null) {
-                        return true;
-                    }
-                    Class<?> regc = regbcl.delegateLoadClass(className);
-
-                    return reqc == regc;
-                } catch (ClassNotFoundException e) {
-                    return true;
-                }
-            } else if (requestingClassLoader == null) {
-                if (obtainClassLoader(requestingBundleController) == registeringClassLoader) {
-                    return true;
-                } else {
-                    try {
-                        BundleClassLoader reqbcl = obtainClassLoader(requestingBundleController);
-                        Class<?> reqc = reqbcl.delegateLoadClass(className);
-                        try {
-                            BundleClassLoader regbcl =
-                                    obtainClassLoader(registeringBundleController);
-                            Class<?> regc = regbcl.delegateLoadClass(className);
-
-                            return reqc == regc;
-                        } catch (ClassNotFoundException e) {
-                            return false;
-                        }
-                    } catch (ClassNotFoundException e) {
-                        return true;
-                    }
-                }
-            } else if (registeringClassLoader == null) {
-                if (requestingClassLoader == obtainClassLoader(registeringBundleController)) {
-                    return true;
-                } else {
-                    try {
-                        BundleClassLoader regbcl = obtainClassLoader(registeringBundleController);
-                        Class<?> regc = regbcl.delegateLoadClass(className);
-                        try {
-                            Class<?> reqc = requestingClassLoader.delegateLoadClass(className);
-
-                            return reqc == regc;
-                        } catch (ClassNotFoundException e) {
-                            return false;
-                        }
-                    } catch (ClassNotFoundException e) {
-                        return true;
-                    }
-                }
-            } else {
-                return requestingClassLoader == registeringClassLoader;
+            ServiceEntry unregistering = removing.get();
+            if (unregistering != null
+                    && unregistering.getRegistration().getServiceId() == serviceId) {
+                return unregistering;
             }
+
+            return null;
         }
     }
 
-    private static BundleClassLoader obtainSource(BundleController bundle, String packageName) {
-        BundleClassLoader bundleClassLoader = obtainClassLoader(bundle);
+    /**
+     * Returns whether the parent class loader of the bundle class loaders can load a class. For a
+     * class name of the service, the method keeps the result while the service is registered. The
+     * method does not keep a result that comes from a {@link LinkageError}.
+     *
+     * @param serviceEntry the entry of the service, or {@code null} if the service is unregistered
+     * @param className the name of the class
+     * @return {@code true} if the parent class loader can load the class
+     */
+    private boolean parentHasClass(ServiceEntry serviceEntry, String className) {
+        boolean keep = serviceEntry != null && serviceEntry.hasClassName(className);
 
-        if (bundleClassLoader == null) {
-            return null;
+        if (keep) {
+            Boolean known = serviceEntry.getParentClasses().get(className);
+            if (known != null) {
+                return known;
+            }
         }
 
+        boolean found;
+        try {
+            framework.getClassLoader().loadClass(className);
+            found = true;
+        } catch (ClassNotFoundException e) {
+            found = false;
+        } catch (LinkageError e) {
+            // The parent class loader cannot link the class.
+            return false;
+        }
+
+        if (keep) {
+            serviceEntry.getParentClasses().put(className, found);
+        }
+
+        return found;
+    }
+
+    /**
+     * Returns whether two bundles use the same source for a class. The method loads classes, and
+     * the caller must not hold the registry lock. The method resolves no bundle and adds no wire.
+     *
+     * @param requester the bundle that asks for the service
+     * @param registrant the bundle that registered the service
+     * @param packageName the name of the package of the class
+     * @param className the name of the class
+     * @return {@code true} if the two bundles use the same source
+     */
+    private static boolean useSameSource(
+            BundleController requester,
+            BundleController registrant,
+            String packageName,
+            String className) {
+        BundleClassLoader requesterLoader = obtainClassLoader(requester);
+        // A bundle that is not resolved has no class loader and no source for the package.
+        if (requesterLoader == null) {
+            return false;
+        }
+
+        BundleClassLoader registrantLoader = obtainClassLoader(registrant);
+        if (registrantLoader == null) {
+            return true;
+        }
+
+        BundleClassLoader requesterSource = obtainSource(requesterLoader, packageName);
+        BundleClassLoader registrantSource = obtainSource(registrantLoader, packageName);
+
+        if (requesterSource != null && registrantSource != null) {
+            return requesterSource == registrantSource;
+        }
+
+        if (requesterSource == registrantLoader || registrantSource == requesterLoader) {
+            return true;
+        }
+
+        if (requesterSource == null) {
+            Class<?> requesterClass = loadWithoutDynamicImports(requesterLoader, className);
+            if (requesterClass == null) {
+                return dynamicSourceMatches(
+                        requesterLoader,
+                        registrantLoader,
+                        registrantSource,
+                        packageName,
+                        className);
+            }
+
+            Class<?> registrantClass = loadWithoutDynamicImports(registrantLoader, className);
+            if (registrantClass == null) {
+                return registrantSource == null;
+            }
+
+            return requesterClass == registrantClass;
+        }
+
+        Class<?> registrantClass = loadWithoutDynamicImports(registrantLoader, className);
+        if (registrantClass == null) {
+            return true;
+        }
+
+        Class<?> requesterClass = loadWithoutDynamicImports(requesterSource, className);
+
+        return requesterClass == registrantClass;
+    }
+
+    /**
+     * Returns whether a dynamic import of the requesting bundle gives the source that the
+     * registering bundle uses for a class. The requesting bundle has no wire for the package and
+     * cannot load the class without its dynamic imports.
+     *
+     * @param requesterLoader the class loader of the bundle that asks for the service
+     * @param registrantLoader the class loader of the bundle that registered the service
+     * @param registrantSource the class loader that exports the package to the registering bundle,
+     *     or {@code null} if the registering bundle has no wire for the package
+     * @param packageName the name of the package of the class
+     * @param className the name of the class
+     * @return {@code true} if no dynamic import gives a source, if the source is the registering
+     *     bundle, or if the source is the source that the registering bundle uses
+     */
+    private static boolean dynamicSourceMatches(
+            BundleClassLoader requesterLoader,
+            BundleClassLoader registrantLoader,
+            BundleClassLoader registrantSource,
+            String packageName,
+            String className) {
+        BundleGeneration dynamicSource = requesterLoader.findDynamicSource(packageName);
+        if (dynamicSource == null) {
+            return true;
+        }
+
+        if (registrantSource != null) {
+            return registrantSource.getBundleGeneration() == dynamicSource;
+        }
+
+        if (registrantLoader.getBundleGeneration() == dynamicSource) {
+            return true;
+        }
+
+        Class<?> registrantClass = loadWithoutDynamicImports(registrantLoader, className);
+        if (registrantClass == null) {
+            return true;
+        }
+
+        return registrantClass.getClassLoader() == dynamicSource.getClassLoader();
+    }
+
+    /**
+     * Loads a class with a bundle class loader. The method does not search the dynamic imports.
+     *
+     * @param classLoader the bundle class loader
+     * @param className the name of the class
+     * @return the class, or {@code null} if the class loader cannot find the class
+     */
+    private static Class<?> loadWithoutDynamicImports(
+            BundleClassLoader classLoader, String className) {
+        try {
+            return classLoader.delegateLoadClass(className, false);
+        } catch (ClassNotFoundException e) {
+            // The class loader cannot find the class.
+            return null;
+        }
+    }
+
+    private static BundleClassLoader obtainSource(
+            BundleClassLoader bundleClassLoader, String packageName) {
         for (Wire wire : bundleClassLoader.getWires()) {
             for (String exportPackage : wire.getExportDescription().getPackageNames()) {
                 if (exportPackage.equals(packageName)) {
@@ -233,10 +368,6 @@ class ServiceRegistry {
     }
 
     private static BundleClassLoader obtainClassLoader(BundleController bundle) {
-        if (bundle.getState() == Bundle.INSTALLED) {
-            bundle.getFramework().getBundleManager().resolve(bundle);
-        }
-
         Generation generation = bundle.getCurrentGeneration();
         BundleGeneration bundleGeneration;
 
@@ -245,6 +376,11 @@ class ServiceRegistry {
         } else if (generation instanceof FragmentGeneration) {
             FragmentGeneration fragmentGeneration = (FragmentGeneration) generation;
             bundleGeneration = fragmentGeneration.getHost();
+
+            // A fragment that is not resolved has no host.
+            if (bundleGeneration == null) {
+                return null;
+            }
         } else {
             return null;
         }
@@ -318,11 +454,8 @@ class ServiceRegistry {
             String clazz,
             String filterString)
             throws InvalidSyntaxException {
-        List<ServiceReference> result;
-
-        synchronized (lock) {
-            result = findServiceReferences(bundleController, clazz, filterString);
-        }
+        List<ServiceReference> result =
+                findServiceReferences(bundleController, clazz, filterString);
 
         callFindHooks(context, clazz, filterString, false, result);
 
@@ -330,8 +463,9 @@ class ServiceRegistry {
     }
 
     /**
-     * Finds the references that match a find operation. The find hooks are not called. The caller
-     * must hold the registry lock.
+     * Finds the references that match a find operation. The find hooks are not called. The method
+     * checks the references without the registry lock, and the caller must not hold that lock. The
+     * result has no reference of a service that was unregistered during the checks.
      */
     private List<ServiceReference> findServiceReferences(
             BundleController bundleController, String clazz, String filterString)
@@ -340,9 +474,14 @@ class ServiceRegistry {
                 (filterString == null
                         ? null
                         : new DefaultFilter(framework.getParser().parse(filterString)));
-        List<ServiceReference> result = new ArrayList<>();
+        List<ServiceEntry> matches = new ArrayList<>();
+        List<ServiceEntry> entries;
 
-        for (ServiceEntry entry : serviceEntries.values()) {
+        synchronized (lock) {
+            entries = new ArrayList<>(serviceEntries.values());
+        }
+
+        for (ServiceEntry entry : entries) {
             ServiceRegistrationImpl registration = entry.getRegistration();
             ServiceRegistrationImpl.ServiceReferenceImpl reference =
                     (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
@@ -390,7 +529,19 @@ class ServiceRegistry {
                 continue;
             }
 
-            result.add(reference);
+            matches.add(entry);
+        }
+
+        List<ServiceReference> result = new ArrayList<>();
+
+        synchronized (lock) {
+            for (ServiceEntry entry : matches) {
+                ServiceRegistrationImpl registration = entry.getRegistration();
+
+                if (serviceEntries.get(registration.getServiceId()) == entry) {
+                    result.add(registration.getReference());
+                }
+            }
         }
 
         return result;
@@ -620,12 +771,10 @@ class ServiceRegistry {
             BundleController bundleController, BundleContext context, String clazz) {
         List<ServiceReference> found;
 
-        synchronized (lock) {
-            try {
-                found = findServiceReferences(bundleController, clazz, null);
-            } catch (InvalidSyntaxException neverHappens) {
-                return null;
-            }
+        try {
+            found = findServiceReferences(bundleController, clazz, null);
+        } catch (InvalidSyntaxException neverHappens) {
+            return null;
         }
 
         callFindHooks(context, clazz, null, false, found);
@@ -919,6 +1068,10 @@ class ServiceRegistry {
         private final BundleController bundle;
         private final Object service;
         private final Map<BundleController, BundleServiceReference> usingBundles = new HashMap<>();
+
+        /** The results of the parent class loader for the class names of the service. */
+        private final ConcurrentMap<String, Boolean> parentClasses = new ConcurrentHashMap<>();
+
         private volatile Object hookService;
 
         private ServiceEntry(
@@ -946,6 +1099,23 @@ class ServiceRegistry {
 
         public Map<BundleController, BundleServiceReference> getUsingBundles() {
             return usingBundles;
+        }
+
+        ConcurrentMap<String, Boolean> getParentClasses() {
+            return parentClasses;
+        }
+
+        /**
+         * Returns whether a class name is a class name of the service.
+         *
+         * @param className the class name
+         * @return {@code true} if the service was registered under the class name
+         */
+        boolean hasClassName(String className) {
+            ServiceReference reference = registration.getReference();
+            String[] classNames = (String[]) reference.getProperty(Constants.OBJECTCLASS);
+
+            return Arrays.asList(classNames).contains(className);
         }
 
         /**

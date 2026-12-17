@@ -26,9 +26,9 @@ import java.security.cert.Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 
@@ -84,7 +84,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
 
         this.framework = framework;
         this.bundleGeneration = bundleGeneration;
-        this.wires = new HashSet<>(wires);
+        this.wires = new CopyOnWriteArraySet<>(wires);
         this.requiredBundles = requiredBundles;
         this.exportedPackages = exportedPackages == null ? null : exportedPackages.clone();
         this.dynamicImports = Collections.unmodifiableList(dynamicImports);
@@ -102,7 +102,8 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     }
 
     /**
-     * Returns the wires of this class loader.
+     * Returns the wires of this class loader. A thread can read the wires while a different thread
+     * adds a wire.
      *
      * @return an unmodifiable view of the wires
      */
@@ -246,7 +247,8 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                         ImportDescription importDescription =
                                 new ImportDescription(
                                         Collections.singleton(packageName),
-                                        dynamicDescription.getParameters());
+                                        dynamicDescription.getParameters(),
+                                        dynamicDescription.getDeclaredAttributes());
 
                         Wire wire =
                                 bundleController
@@ -299,8 +301,21 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
      * @return the class
      * @throws ClassNotFoundException if the method cannot find the class
      */
+    protected Class<?> delegateLoadClass(String className) throws ClassNotFoundException {
+        return delegateLoadClass(className, true);
+    }
+
+    /**
+     * Loads a class as {@link #delegateLoadClass(String)} does. If {@code searchDynamic} is {@code
+     * false}, the search stops before the dynamic imports and the method adds no wire.
+     *
+     * @param className the name of the class
+     * @param searchDynamic {@code true} to search the dynamic imports
+     * @return the class
+     * @throws ClassNotFoundException if the method cannot find the class
+     */
     @SuppressWarnings({"EmptyCatchBlock"})
-    protected synchronized Class<?> delegateLoadClass(String className)
+    protected synchronized Class<?> delegateLoadClass(String className, boolean searchDynamic)
             throws ClassNotFoundException {
         Class<?> clazz = findLoadedClass(className);
 
@@ -313,14 +328,14 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         String wireCheck = className.replace('.', '/');
         for (Wire wire : wires) {
             if (wire.validFor(wireCheck)) {
-                return wire.getBundleClassLoader().delegateLoadClass(className);
+                return wire.getBundleClassLoader().delegateLoadClass(className, searchDynamic);
             }
         }
 
         for (Wire wire : requiredBundles) {
             try {
                 if (wire.validFor(wireCheck)) {
-                    return wire.getBundleClassLoader().delegateLoadClass(className);
+                    return wire.getBundleClassLoader().delegateLoadClass(className, searchDynamic);
                 }
             } catch (ClassNotFoundException doNothing) {
                 // The required bundle does not provide the class.
@@ -341,6 +356,10 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
             }
         }
 
+        if (!searchDynamic) {
+            throw new ClassNotFoundException();
+        }
+
         for (DynamicDescription dynamicDescription : dynamicImports) {
             for (String packagePattern : dynamicDescription.getPackagePatterns()) {
                 if (packagePattern.length() == 0
@@ -350,7 +369,8 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                     ImportDescription importDescription =
                             new ImportDescription(
                                     Collections.singleton(packageName),
-                                    dynamicDescription.getParameters());
+                                    dynamicDescription.getParameters(),
+                                    dynamicDescription.getDeclaredAttributes());
 
                     Wire wire =
                             bundleController
@@ -369,6 +389,46 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         }
 
         throw new ClassNotFoundException();
+    }
+
+    /**
+     * Finds the bundle generation that a dynamic import of this bundle gives for a package. The
+     * method adds no wire and resolves no bundle.
+     *
+     * @param packageName the name of the package
+     * @return the bundle generation that exports the package, or {@code null} if this bundle
+     *     exports the package or if no dynamic import gives a wire for the package
+     */
+    BundleGeneration findDynamicSource(String packageName) {
+        for (String exportedPackage : exportedPackages) {
+            if (exportedPackage.equals(packageName)) {
+                return null;
+            }
+        }
+
+        BundleController bundleController = bundleGeneration.getBundleController();
+        BundleManager bundleManager = framework.getBundleManager();
+
+        for (DynamicDescription dynamicDescription : dynamicImports) {
+            for (String packagePattern : dynamicDescription.getPackagePatterns()) {
+                if (packagePattern.length() == 0
+                        || (packagePattern.endsWith(".") && packageName.startsWith(packagePattern))
+                        || packageName.equals(packagePattern)) {
+                    ImportDescription importDescription =
+                            new ImportDescription(
+                                    Collections.singleton(packageName),
+                                    dynamicDescription.getParameters(),
+                                    dynamicDescription.getDeclaredAttributes());
+                    Wire wire = bundleManager.findDynamicWire(bundleController, importDescription);
+
+                    if (wire != null) {
+                        return wire.getBundleGeneration();
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     private Class<?> findClass(final ResourceLocation location, final String className)

@@ -6,6 +6,7 @@ package org.papoose.core.spi;
 import org.apache.xbean.classloader.ResourceLocation;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Version;
+import org.papoose.core.FragmentAttachmentDirective;
 import org.papoose.core.L18nResourceBundle;
 import org.papoose.core.descriptions.DynamicDescription;
 import org.papoose.core.descriptions.ExportDescription;
@@ -83,6 +84,13 @@ public interface ArchiveStore {
      * @return true if the bundle is a singleton, false otherwise
      */
     boolean isSingleton();
+
+    /**
+     * Returns the {@code fragment-attachment} directive of the {@code Bundle-SymbolicName} header.
+     *
+     * @return the directive value. The default is {@link FragmentAttachmentDirective#ALWAYS}.
+     */
+    FragmentAttachmentDirective getFragmentAttachmentDirective();
 
     /**
      * Returns the URL of the {@code Bundle-UpdateLocation} manifest header.

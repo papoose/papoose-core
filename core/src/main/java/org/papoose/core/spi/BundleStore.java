@@ -62,4 +62,18 @@ public interface BundleStore {
      * @param setting the new autostart setting
      */
     void setAutoStart(AutostartSetting setting);
+
+    /**
+     * Marks the bundle as uninstalled. The mark is persistent. The framework uses it for a bundle
+     * whose bundle store stays because other bundles use its exports.
+     */
+    void markUninstalled();
+
+    /**
+     * Returns {@code true} if {@link #markUninstalled()} was called for this bundle store, also in
+     * an earlier launch of the framework.
+     *
+     * @return {@code true} if the bundle is marked as uninstalled
+     */
+    boolean isUninstalled();
 }

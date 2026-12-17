@@ -4,11 +4,19 @@
 package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.papoose.framework.launch.TestBundles.startIgnoringFailure;
+
+import com.acme.fixture.Marker;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceRegistration;
@@ -18,6 +26,7 @@ import org.papoose.core.PapooseFrameworkFactory;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -34,7 +43,10 @@ public class BundleManagerTest {
     private static final String EXPORTER_LOCATION = "test:exporter";
     private static final String IMPORTER_LOCATION = "test:importer";
     private static final String SHARED_PACKAGE = "com.acme.shared";
+    private static final String MARKER_PACKAGE = Marker.class.getPackage().getName();
     private static final int EXPORTER_COUNT = 8;
+
+    @Rule public final TemporaryFolder storage = new TemporaryFolder();
 
     private Framework framework;
     private BundleContext context;
@@ -149,6 +161,138 @@ public class BundleManagerTest {
         newImporter.start();
 
         assertEquals(Bundle.RESOLVED, newExporter.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void importerResolvesAgainstExporterUninstalledBeforeItsLastImporter() throws Exception {
+        Bundle exporter = context.installBundle(EXPORTER_LOCATION, exporterJar());
+        Bundle importer = context.installBundle(IMPORTER_LOCATION, importerJar());
+        exporter.start();
+        importer.start();
+        exporter.uninstall();
+        importer.uninstall();
+        Bundle newImporter = context.installBundle("test:new-importer", importerJar());
+
+        startIgnoringFailure(newImporter);
+
+        assertEquals(Bundle.ACTIVE, newImporter.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void uninstallOfLastImporterKeepsChainOfUninstalledExporters() throws Exception {
+        Manifest first = manifest("org.papoose.test.e0");
+        first.getMainAttributes().putValue("Export-Package", "com.acme.q");
+        Manifest second = manifest("org.papoose.test.e1");
+        second.getMainAttributes().putValue("Export-Package", "com.acme.p");
+        second.getMainAttributes().putValue("Import-Package", "com.acme.q");
+        Manifest third = manifest("org.papoose.test.i");
+        third.getMainAttributes().putValue("Import-Package", "com.acme.p");
+        Bundle e0 = context.installBundle("test:e0", jar(first));
+        Bundle e1 = context.installBundle("test:e1", jar(second));
+        Bundle importer = context.installBundle("test:i", jar(third));
+        e0.start();
+        e1.start();
+        importer.start();
+        e0.uninstall();
+        e1.uninstall();
+        importer.uninstall();
+        Manifest fourth = manifest("org.papoose.test.new");
+        fourth.getMainAttributes().putValue("Import-Package", "com.acme.q");
+        Bundle newImporter = context.installBundle("test:new", jar(fourth));
+
+        startIgnoringFailure(newImporter);
+
+        assertEquals(Bundle.ACTIVE, newImporter.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void uninstalledExporterInUseIsNotLoadedAfterRestart() throws Exception {
+        Framework fileFramework = TestBundles.startFrameworkWithServices(storage.getRoot());
+        BundleContext fileContext = fileFramework.getBundleContext();
+        Bundle exporter = fileContext.installBundle(EXPORTER_LOCATION, exporterJar());
+        Bundle importer = fileContext.installBundle(IMPORTER_LOCATION, importerJar());
+        importer.start();
+        exporter.uninstall();
+        fileFramework.stop();
+        fileFramework.waitForStop(0);
+
+        Framework restarted = TestBundles.startFrameworkWithServices(storage.getRoot());
+        try {
+            BundleContext restartedContext = restarted.getBundleContext();
+
+            assertNull(restartedContext.getBundle(exporter.getBundleId()));
+            assertNotNull(restartedContext.getBundle(importer.getBundleId()));
+        } finally {
+            restarted.stop();
+            restarted.waitForStop(0);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void uninstalledExporterInUseIsNotLoadedAtLaunchWithoutStop() throws Exception {
+        Framework first = TestBundles.startFrameworkWithServices(storage.getRoot());
+        try {
+            BundleContext firstContext = first.getBundleContext();
+            Bundle exporter = firstContext.installBundle(EXPORTER_LOCATION, exporterJar());
+            Bundle importer = firstContext.installBundle(IMPORTER_LOCATION, importerJar());
+            importer.start();
+            exporter.uninstall();
+
+            Framework second = TestBundles.startFrameworkWithServices(storage.getRoot());
+            try {
+                BundleContext secondContext = second.getBundleContext();
+
+                assertNull(secondContext.getBundle(exporter.getBundleId()));
+                assertNotNull(secondContext.getBundle(importer.getBundleId()));
+            } finally {
+                second.stop();
+                second.waitForStop(0);
+            }
+        } finally {
+            first.stop();
+            first.waitForStop(0);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void inPlaceRestartKeepsStoreOfUninstalledExporterInUse() throws Exception {
+        Framework fileFramework = TestBundles.startFrameworkWithServices(storage.getRoot());
+        try {
+            BundleContext fileContext = fileFramework.getBundleContext();
+            Manifest exporterManifest = manifest("org.papoose.test.exporter");
+            exporterManifest.getMainAttributes().putValue("Export-Package", MARKER_PACKAGE);
+            Manifest importerManifest = manifest("org.papoose.test.importer");
+            importerManifest.getMainAttributes().putValue("Import-Package", MARKER_PACKAGE);
+            Bundle exporter =
+                    fileContext.installBundle(
+                            EXPORTER_LOCATION, TestBundles.jar(exporterManifest, Marker.class));
+            Bundle importer = fileContext.installBundle(IMPORTER_LOCATION, jar(importerManifest));
+            importer.start();
+            exporter.uninstall();
+            fileFramework.stop();
+            fileFramework.waitForStop(0);
+
+            fileFramework.start();
+
+            File bundleStore =
+                    new File(storage.getRoot(), "papoose/bundles/" + exporter.getBundleId());
+            assertTrue(bundleStore.isDirectory());
+            assertNotNull(importer.loadClass(Marker.class.getName()));
+        } finally {
+            fileFramework.stop();
+            fileFramework.waitForStop(0);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void uninstallOfFragmentSetsUninstalled() throws Exception {
+        Manifest manifest = manifest("org.papoose.test.fragment");
+        manifest.getMainAttributes().putValue("Fragment-Host", "h");
+        Bundle fragment = context.installBundle("test:fragment", jar(manifest));
+
+        fragment.uninstall();
+
+        assertEquals(Bundle.UNINSTALLED, fragment.getState());
     }
 
     @Test(timeout = 60000)

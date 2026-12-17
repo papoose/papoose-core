@@ -56,12 +56,7 @@ public class CheckPoint {
         assertTrue(unResolved.add(new UnBound(generation)));
         assertTrue(unused.addAll(canonicalSet));
 
-        for (Candidate candidate : unused) {
-            Generation g = candidate.getGeneration();
-            if (g.getArchiveStore().isSingleton()) {
-                assertTrue(singletons.put(g.getSymbolicName(), candidate) == null);
-            }
-        }
+        collectResolvedSingletons();
 
         // A candidate in the unresolved candidates is never in the unused candidates.
         assertTrue(unused.remove(new UnBound(generation)));
@@ -76,8 +71,8 @@ public class CheckPoint {
      * @param bundleGeneration the bundle generation of the bound host
      * @param importDescription the import description that supplies the imports of the bound host
      * @param canonicalSet the candidates that start as unused
-     * @throws IncompatibleException if the bundle generation is a singleton and a candidate in the
-     *     canonical set is a singleton with the same symbolic name
+     * @throws IncompatibleException if the bundle generation is a singleton and a different
+     *     resolved generation in the canonical set is a singleton with the same symbolic name
      */
     public CheckPoint(
             BundleGeneration bundleGeneration,
@@ -90,12 +85,7 @@ public class CheckPoint {
 
         assertTrue(unused.addAll(canonicalSet));
 
-        for (Candidate candidate : unused) {
-            Generation g = candidate.getGeneration();
-            if (g.getArchiveStore().isSingleton()) {
-                assertTrue(singletons.put(g.getSymbolicName(), candidate) == null);
-            }
-        }
+        collectResolvedSingletons();
 
         try {
             resolving = new BoundHost(bundleGeneration, importDescription);
@@ -124,6 +114,15 @@ public class CheckPoint {
         }
 
         checkSingltonViolation(bundleGeneration);
+    }
+
+    private void collectResolvedSingletons() {
+        for (Candidate candidate : unused) {
+            Generation g = candidate.getGeneration();
+            if (candidate instanceof Resolved && g.getArchiveStore().isSingleton()) {
+                singletons.put(g.getSymbolicName(), candidate);
+            }
+        }
     }
 
     private Candidate findCandidate(BundleGeneration bundleGeneration) {
@@ -430,14 +429,15 @@ public class CheckPoint {
      * fragments. If this check point has a current bound host, this method adds that bound host to
      * the resolved bound hosts of the copy. This method adds the new bound host to the used
      * candidate bundles, and moves its fragments from the unused candidates to the used candidate
-     * bundles. The host must not be in the unused candidates.
+     * bundles. The host must not be in the unused candidates. A singleton host blocks each other
+     * singleton with the same symbolic name in the copy.
      *
      * @param host the host bundle generation
      * @param fragments the fragment generations to bind to the host
      * @return the new check point
      * @throws IncompatibleException if the host is incompatible with its fragments, or if the host
-     *     is a singleton and a candidate in this check point is a singleton with the same symbolic
-     *     name
+     *     is a singleton and a different resolved or bound generation in this check point is a
+     *     singleton with the same symbolic name
      */
     public CheckPoint newCheckPoint(BundleGeneration host, List<FragmentGeneration> fragments)
             throws IncompatibleException {
@@ -458,7 +458,11 @@ public class CheckPoint {
             assertTrue(checkPoint.unused.remove(new Candidate(fragmentGeneration)));
         }
 
-        checkSingltonViolation(host);
+        checkPoint.checkSingltonViolation(host);
+
+        if (host.getArchiveStore().isSingleton()) {
+            checkPoint.singletons.put(host.getSymbolicName(), checkPoint.resolving);
+        }
 
         return checkPoint;
     }
@@ -526,8 +530,12 @@ public class CheckPoint {
 
     private void checkSingltonViolation(BundleGeneration bundleGeneration)
             throws IncompatibleException {
-        if (bundleGeneration.getArchiveStore().isSingleton()
-                && singletons.containsKey(bundleGeneration.getSymbolicName())) {
+        if (!bundleGeneration.getArchiveStore().isSingleton()) {
+            return;
+        }
+
+        Candidate singleton = singletons.get(bundleGeneration.getSymbolicName());
+        if (singleton != null && singleton.getGeneration() != bundleGeneration) {
             throw new IncompatibleException(
                     "Singleton already exists for symbolic name "
                             + bundleGeneration.getSymbolicName());

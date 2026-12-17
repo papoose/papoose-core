@@ -25,6 +25,7 @@ class BundleTmpFileMemoryStore implements BundleStore {
     private final Clock clock;
     private long lastModified;
     private AutostartSetting setting;
+    private boolean uninstalled;
 
     BundleTmpFileMemoryStore(File bundleRoot, long bundleId, String location, Clock clock)
             throws BundleException {
@@ -85,5 +86,13 @@ class BundleTmpFileMemoryStore implements BundleStore {
 
     public void setAutoStart(AutostartSetting setting) {
         this.setting = setting;
+    }
+
+    public void markUninstalled() {
+        uninstalled = true;
+    }
+
+    public boolean isUninstalled() {
+        return uninstalled;
     }
 }

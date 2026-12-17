@@ -14,6 +14,7 @@ public class MockBundleStore implements BundleStore {
     private final long bundleId;
     private final String location;
     private volatile long lastModified;
+    private volatile boolean uninstalled;
 
     public MockBundleStore(long bundleId, String location) {
         this.bundleId = bundleId;
@@ -54,4 +55,12 @@ public class MockBundleStore implements BundleStore {
     }
 
     public void setAutoStart(AutostartSetting setting) {}
+
+    public void markUninstalled() {
+        uninstalled = true;
+    }
+
+    public boolean isUninstalled() {
+        return uninstalled;
+    }
 }

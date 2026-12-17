@@ -4,14 +4,18 @@
 package org.papoose.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import org.apache.xbean.classloader.ResourceLocation;
 import org.junit.Test;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Constants;
+import org.osgi.framework.Version;
 import org.papoose.core.descriptions.DynamicDescription;
+import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.descriptions.FragmentDescription;
 import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.descriptions.NativeCodeDescription;
@@ -22,9 +26,14 @@ import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.security.cert.Certificate;
+import java.util.Arrays;
 import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.jar.Attributes;
 
@@ -69,6 +78,17 @@ public class AbstractArchiveStoreTest {
 
         Object bundleVersion = descriptions.get(0).getParameters().get("bundle-version");
         assertEquals(VersionRange.parseVersionRange(RANGE), bundleVersion);
+    }
+
+    @Test
+    public void importSpecificationVersionDeclaresVersion() throws Exception {
+        Attributes headers =
+                headers(Constants.IMPORT_PACKAGE, "com.acme;specification-version=\"1.0\"");
+
+        List<ImportDescription> descriptions = AbstractArchiveStore.obtainBundleImportList(headers);
+
+        Set<String> declared = descriptions.get(0).getDeclaredAttributes();
+        assertTrue(declared.contains(Constants.VERSION_ATTRIBUTE));
     }
 
     @Test
@@ -119,6 +139,279 @@ public class AbstractArchiveStoreTest {
         assertUnmodifiable(store.getRequireDescriptions());
     }
 
+    @Test
+    public void manifestWithoutManifestVersionAndSymbolicNameIsAccepted() throws Exception {
+        TestArchiveStore store = new TestArchiveStore(legacyManifest());
+
+        assertNull(store.getBundleSymbolicName());
+        assertEquals(Version.emptyVersion, store.getBundleVersion());
+    }
+
+    @Test
+    public void legacyManifestWithInvalidVersionAndUpdateLocationIsAccepted() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.BUNDLE_VERSION, "Improper value");
+        manifest.putValue(Constants.BUNDLE_UPDATELOCATION, "www.example.org");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertEquals(Version.emptyVersion, store.getBundleVersion());
+        assertNull(store.getBundleUpdateLocation());
+    }
+
+    @Test(expected = BundleException.class)
+    public void symbolicNameWithIllegalCharacterIsRejected() throws Exception {
+        new TestArchiveStore(manifest("a b"));
+    }
+
+    @Test(expected = BundleException.class)
+    public void symbolicNameParameterWithoutValueIsRejected() throws Exception {
+        new TestArchiveStore(manifest("a.b;singleton"));
+    }
+
+    @Test(expected = BundleException.class)
+    public void symbolicNameParameterNameWithWhiteSpaceIsRejected() throws Exception {
+        new TestArchiveStore(manifest("a.b;x y=z"));
+    }
+
+    @Test(expected = BundleException.class)
+    public void symbolicNameUnquotedParameterValueWithWhiteSpaceIsRejected() throws Exception {
+        new TestArchiveStore(manifest("a.b;x=a b"));
+    }
+
+    @Test
+    public void symbolicNameQuotedParameterValueWithWhiteSpaceIsAccepted() throws Exception {
+        TestArchiveStore store = new TestArchiveStore(manifest("a.b;x=\"a b\""));
+
+        assertEquals("a.b", store.getBundleSymbolicName());
+    }
+
+    @Test
+    public void symbolicNameWithSurroundingWhiteSpaceIsTrimmed() throws Exception {
+        TestArchiveStore store = new TestArchiveStore(manifest("  a.b ; singleton:=true"));
+
+        assertEquals("a.b", store.getBundleSymbolicName());
+    }
+
+    @Test
+    public void symbolicNameReadsSingletonDirective() throws Exception {
+        TestArchiveStore store = new TestArchiveStore(manifest("a.b;singleton:=true"));
+
+        assertTrue(store.isSingleton());
+    }
+
+    @Test(expected = BundleException.class)
+    public void symbolicNameWithUnknownSingletonValueIsRejected() throws Exception {
+        new TestArchiveStore(manifest("a.b;singleton:=yes"));
+    }
+
+    @Test
+    public void symbolicNameReadsQuotedFragmentAttachmentNever() throws Exception {
+        TestArchiveStore store =
+                new TestArchiveStore(manifest("a.b;fragment-attachment:=\"never\""));
+
+        assertEquals(FragmentAttachmentDirective.NEVER, store.getFragmentAttachmentDirective());
+    }
+
+    @Test
+    public void symbolicNameReadsFragmentAttachmentResolveTime() throws Exception {
+        TestArchiveStore store =
+                new TestArchiveStore(manifest("a.b;fragment-attachment:=\"resolve-time\""));
+
+        assertEquals(
+                FragmentAttachmentDirective.RESOLVE_TIME, store.getFragmentAttachmentDirective());
+    }
+
+    @Test(expected = BundleException.class)
+    public void symbolicNameWithDuplicateDirectiveIsRejected() throws Exception {
+        new TestArchiveStore(
+                manifest("a.b;fragment-attachment:=\"always\";fragment-attachment:=\"never\""));
+    }
+
+    @Test
+    public void legacyManifestMapsExportAndImportHeaders() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.EXPORT_PACKAGE, "p;specification-version=1.2");
+        manifest.putValue(Constants.IMPORT_PACKAGE, "q;specification-version=1.0");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        ExportDescription export = store.getExportDescriptions().get(0);
+        assertEquals(new Version(1, 2, 0), export.getParameters().get(Constants.VERSION_ATTRIBUTE));
+        assertEquals(new HashSet<>(Arrays.asList("p", "q")), export.getUses());
+        Map<String, Object> imports = importVersions(store);
+        assertEquals(2, imports.size());
+        assertEquals(VersionRange.parseVersionRange("1.0"), imports.get("q"));
+        assertEquals(VersionRange.parseVersionRange("1.2"), imports.get("p"));
+    }
+
+    @Test
+    public void legacyImportSpecificationVersionBecomesVersion() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.IMPORT_PACKAGE, "q;specification-version=1.0");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertEquals(VersionRange.parseVersionRange("1.0"), importVersions(store).get("q"));
+    }
+
+    @Test
+    public void legacyExportSpecificationVersionBecomesVersion() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.EXPORT_PACKAGE, "p;specification-version=1.2");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        ExportDescription export = store.getExportDescriptions().get(0);
+        assertEquals(new Version(1, 2, 0), export.getParameters().get(Constants.VERSION_ATTRIBUTE));
+    }
+
+    @Test
+    public void legacyExportGetsUsesDirective() throws Exception {
+        Attributes legacy = legacyManifest();
+        legacy.putValue(Constants.EXPORT_PACKAGE, "p");
+        Attributes current = manifest("a.b");
+        current.putValue(Constants.EXPORT_PACKAGE, "p");
+
+        TestArchiveStore legacyStore = new TestArchiveStore(legacy);
+        TestArchiveStore currentStore = new TestArchiveStore(current);
+
+        assertFalse(legacyStore.getExportDescriptions().get(0).getUses().isEmpty());
+        assertTrue(currentStore.getExportDescriptions().get(0).getUses().isEmpty());
+    }
+
+    @Test
+    public void legacyExportUsesListsAllImportedAndExportedPackages() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.EXPORT_PACKAGE, "p, q");
+        manifest.putValue(Constants.IMPORT_PACKAGE, "r");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        Set<String> expected = new HashSet<>(Arrays.asList("p", "q", "r"));
+        for (ExportDescription export : store.getExportDescriptions()) {
+            assertEquals(expected, export.getUses());
+        }
+    }
+
+    @Test
+    public void legacyExportWithoutImportAddsImportWithExportVersion() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.EXPORT_PACKAGE, "p;specification-version=1.2");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertEquals(VersionRange.parseVersionRange("1.2"), importVersions(store).get("p"));
+    }
+
+    @Test
+    public void legacyExportWithImportDefinitionAddsNoImport() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.EXPORT_PACKAGE, "p");
+        manifest.putValue(Constants.IMPORT_PACKAGE, "p;specification-version=2.0");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertEquals(1, store.getImportDescriptions().size());
+        assertEquals(VersionRange.parseVersionRange("2.0"), importVersions(store).get("p"));
+    }
+
+    @Test(expected = BundleException.class)
+    public void legacyManifestWithExportDirectiveIsRejected() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.BUNDLE_SYMBOLICNAME, "a.b");
+        manifest.putValue(Constants.EXPORT_PACKAGE, "p;uses:=\"q\"");
+
+        new TestArchiveStore(manifest);
+    }
+
+    @Test(expected = BundleException.class)
+    public void legacyManifestWithImportDirectiveIsRejected() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.BUNDLE_SYMBOLICNAME, "a.b");
+        manifest.putValue(Constants.IMPORT_PACKAGE, "p;resolution:=optional");
+
+        new TestArchiveStore(manifest);
+    }
+
+    @Test(expected = BundleException.class)
+    public void legacyManifestWithSymbolicNameDirectiveIsRejected() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.BUNDLE_SYMBOLICNAME, "a.b;singleton:=true");
+
+        new TestArchiveStore(manifest);
+    }
+
+    @Test(expected = BundleException.class)
+    public void legacyManifestWithDynamicImportDirectiveIsRejected() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.BUNDLE_SYMBOLICNAME, "a.b");
+        manifest.putValue(Constants.DYNAMICIMPORT_PACKAGE, "p;x:=y");
+
+        new TestArchiveStore(manifest);
+    }
+
+    @Test
+    public void legacyManifestWithSymbolicNameAttributeIsAccepted() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.BUNDLE_SYMBOLICNAME, "a.b;x=y");
+        manifest.putValue(Constants.DYNAMICIMPORT_PACKAGE, "p;x=y");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertEquals("a.b", store.getBundleSymbolicName());
+    }
+
+    @Test
+    public void legacyManifestIgnoresRelease4Headers() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.FRAGMENT_HOST, "com.acme.host");
+        manifest.putValue(Constants.REQUIRE_BUNDLE, "com.acme.required");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, "lazy");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertNull(store.getFragmentDescription());
+        assertTrue(store.getRequireDescriptions().isEmpty());
+        assertFalse(store.isLazyActivationPolicy());
+    }
+
+    @Test
+    public void legacyManifestIgnoresInvalidRelease4Headers() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.FRAGMENT_HOST, "com.acme.host;bad");
+        manifest.putValue(Constants.REQUIRE_BUNDLE, "com.acme.required;bad");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, "eager");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertNull(store.getFragmentDescription());
+    }
+
+    private static Map<String, Object> importVersions(TestArchiveStore store) {
+        Map<String, Object> result = new HashMap<>();
+        for (ImportDescription description : store.getImportDescriptions()) {
+            for (String packageName : description.getPackageNames()) {
+                Object version = description.getParameters().get(Constants.VERSION_ATTRIBUTE);
+                assertNull(packageName, result.put(packageName, version));
+            }
+        }
+        return result;
+    }
+
+    private static Attributes legacyManifest() {
+        Attributes headers = new Attributes();
+        headers.put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        return headers;
+    }
+
+    private static Attributes manifest(String symbolicName) {
+        Attributes headers = new Attributes();
+        headers.putValue(Constants.BUNDLE_MANIFESTVERSION, "2");
+        headers.putValue(Constants.BUNDLE_SYMBOLICNAME, symbolicName);
+        return headers;
+    }
+
     private static void assertUnmodifiable(List<?> list) {
         try {
             list.clear();
@@ -136,10 +429,14 @@ public class AbstractArchiveStoreTest {
 
     private static final class TestArchiveStore extends AbstractArchiveStore {
         TestArchiveStore() throws BundleException {
-            super(null, 1, 0, manifest());
+            this(defaultManifest());
         }
 
-        private static Attributes manifest() {
+        TestArchiveStore(Attributes manifest) throws BundleException {
+            super(null, 1, 0, manifest);
+        }
+
+        private static Attributes defaultManifest() {
             Attributes headers = new Attributes();
             headers.putValue(Constants.BUNDLE_MANIFESTVERSION, "2");
             headers.putValue(Constants.BUNDLE_SYMBOLICNAME, "com.acme");

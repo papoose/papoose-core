@@ -424,12 +424,36 @@ public final class Util {
             boolean preventDuplicates,
             Set<String> paths)
             throws BundleException {
+        parseParameters(string, pojo, parameters, preventDuplicates, paths, new HashSet<>());
+    }
+
+    /**
+     * Parses a header clause into paths, attributes, and directives, and collects the directive
+     * names. This method parses the clause as {@link #parseParameters(String, Object, Map, boolean,
+     * Set)} does.
+     *
+     * @param string the header clause
+     * @param pojo the object that receives the directives through its setters
+     * @param parameters the map that receives the attributes
+     * @param preventDuplicates {@code true} to reject an attribute key that occurs more than once
+     * @param paths the set that receives the paths
+     * @param directiveNames an empty set that receives the name of each directive of the clause
+     * @throws BundleException if the header clause is not valid
+     */
+    public static void parseParameters(
+            String string,
+            Object pojo,
+            Map<String, Object> parameters,
+            boolean preventDuplicates,
+            Set<String> paths,
+            Set<String> directiveNames)
+            throws BundleException {
         assert string != null;
         assert pojo != null;
         assert parameters != null;
 
         Set<String> parameterKeys = new HashSet<>();
-        Set<String> argumentKeys = new HashSet<>();
+        Set<String> argumentKeys = directiveNames;
         State state = new State(string);
 
         while (true) {

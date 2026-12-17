@@ -21,21 +21,47 @@ public class ImportDescription {
 
     private final Set<String> packageNames;
     private final Map<String, Object> parameters;
+    private final Set<String> declaredAttributes;
     private Resolution resolution = Resolution.MANDATORY;
 
     /**
      * Creates a description of one package import entry. The description keeps unmodifiable views
-     * of the set and the map. The resolution starts as {@link Resolution#MANDATORY}.
+     * of the set and the map. The resolution starts as {@link Resolution#MANDATORY}. Each key of
+     * the parameters is a declared attribute.
      *
      * @param packageNames the names of the imported packages
      * @param parameters the parameters of the entry
      */
     public ImportDescription(Set<String> packageNames, Map<String, Object> parameters) {
+        this(packageNames, parameters, keysOf(parameters));
+    }
+
+    private static Set<String> keysOf(Map<String, Object> parameters) {
+        assert parameters != null;
+
+        return parameters.keySet();
+    }
+
+    /**
+     * Creates a description of one package import entry. The description keeps unmodifiable views
+     * of the sets and the map. The resolution starts as {@link Resolution#MANDATORY}.
+     *
+     * @param packageNames the names of the imported packages
+     * @param parameters the parameters of the entry
+     * @param declaredAttributes the names of the attributes that the entry specifies. A default
+     *     value that the framework adds to the parameters is not a declared attribute.
+     */
+    public ImportDescription(
+            Set<String> packageNames,
+            Map<String, Object> parameters,
+            Set<String> declaredAttributes) {
         assert packageNames != null;
         assert parameters != null;
+        assert declaredAttributes != null;
 
         this.packageNames = Collections.unmodifiableSet(packageNames);
         this.parameters = Collections.unmodifiableMap(parameters);
+        this.declaredAttributes = Collections.unmodifiableSet(declaredAttributes);
     }
 
     /**
@@ -54,6 +80,15 @@ public class ImportDescription {
      */
     public Map<String, Object> getParameters() {
         return parameters;
+    }
+
+    /**
+     * Returns the names of the attributes that this entry specifies.
+     *
+     * @return an unmodifiable set of attribute names
+     */
+    public Set<String> getDeclaredAttributes() {
+        return declaredAttributes;
     }
 
     /**

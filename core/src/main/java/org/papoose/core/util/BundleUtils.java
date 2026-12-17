@@ -112,7 +112,7 @@ public class BundleUtils {
                         resourceLocations,
                         archiveStores) {
                     @Override
-                    protected Class<?> delegateLoadClass(String className)
+                    protected Class<?> delegateLoadClass(String className, boolean searchDynamic)
                             throws ClassNotFoundException {
                         String packageName =
                                 className.substring(0, Math.max(0, className.lastIndexOf('.')));

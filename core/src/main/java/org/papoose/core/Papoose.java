@@ -25,6 +25,7 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationTargetException;
 import java.security.AccessControlContext;
 import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -62,7 +63,7 @@ public final class Papoose {
     private volatile State state = new Installed();
     private volatile FutureFrameworkEvent futureStop = new FutureFrameworkEvent();
     private final AccessControlContext acc = AccessController.getContext();
-    private final ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
+    private final ClassLoader classLoader = obtainParentClassLoader();
     private final BundleManager bundleManager;
     private final ServiceRegistry serviceRegistry;
     private final ExecutorService executorService;
@@ -217,12 +218,39 @@ public final class Papoose {
     }
 
     /**
-     * Returns the context class loader of the thread that created this framework instance.
+     * Returns the parent class loader of the bundle class loaders. This is the context class loader
+     * of the thread that created this framework instance. If that thread had no context class
+     * loader, this is the class loader of the framework classes. If the bootstrap class loader has
+     * the framework classes, this is a class loader that has only the classes of the bootstrap
+     * class loader.
      *
-     * @return the context class loader of the thread that created this framework instance
+     * @return the parent class loader of the bundle class loaders
      */
     public ClassLoader getClassLoader() {
         return classLoader;
+    }
+
+    private static ClassLoader obtainParentClassLoader() {
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        if (contextClassLoader != null) {
+            return contextClassLoader;
+        }
+
+        ClassLoader frameworkClassLoader = Papoose.class.getClassLoader();
+        if (frameworkClassLoader != null) {
+            return frameworkClassLoader;
+        }
+
+        PrivilegedAction<ClassLoader> create = BootstrapClassLoader::new;
+
+        return AccessController.doPrivileged(create);
+    }
+
+    /** A class loader that has only the classes of the bootstrap class loader. */
+    private static final class BootstrapClassLoader extends ClassLoader {
+        BootstrapClassLoader() {
+            super(null);
+        }
     }
 
     /**

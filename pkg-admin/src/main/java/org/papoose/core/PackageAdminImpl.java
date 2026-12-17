@@ -7,6 +7,7 @@ import org.osgi.framework.AdminPermission;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.Constants;
+import org.osgi.framework.PackagePermission;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.framework.Version;
 import org.osgi.service.packageadmin.ExportedPackage;
@@ -69,6 +70,9 @@ public class PackageAdminImpl implements PackageAdmin {
      * <p>The implementation checks to make sure that the bundle belongs to the same framework
      * instance as the one that this package admin service belongs to. If not, it returns null.
      *
+     * <p>The result does not include a package for which the exporting bundle does not have {@code
+     * PackagePermission[<package>, EXPORTONLY]}.
+     *
      * @param bundle The bundle whose exported packages are to be returned, or null if all exported
      *     packages are to be returned. If the specified bundle is the system bundle (that is, the
      *     bundle with id zero), this method returns all the packages known to be exported by the
@@ -128,6 +132,13 @@ public class PackageAdminImpl implements PackageAdmin {
                                                 export.getParameters()
                                                         .get(Constants.VERSION_ATTRIBUTE);
                                 for (String packageName : export.getPackageNames()) {
+                                    PackagePermission permission =
+                                            new PackagePermission(
+                                                    packageName, PackagePermission.EXPORTONLY);
+                                    if (!bundleGeneration.hasPermission(permission)) {
+                                        continue;
+                                    }
+
                                     Set<BundleController> importers = new HashSet<>();
 
                                     if (LOGGER.isLoggable(Level.FINEST)) {
@@ -141,6 +152,9 @@ public class PackageAdminImpl implements PackageAdmin {
                                                 && g instanceof BundleGeneration) {
                                             BundleGeneration bg = (BundleGeneration) g;
                                             BundleClassLoader cl = bg.getClassLoader();
+                                            if (cl == null) {
+                                                continue;
+                                            }
 
                                             for (Wire wire : cl.getWires()) {
                                                 if (packageName.equals(wire.getPackageName())
@@ -223,7 +237,14 @@ public class PackageAdminImpl implements PackageAdmin {
                                                 export.getParameters()
                                                         .get(Constants.VERSION_ATTRIBUTE);
                                 for (String packageName : export.getPackageNames()) {
-                                    if (targetPackageName.equals(packageName)) {
+                                    if (!targetPackageName.equals(packageName)) {
+                                        continue;
+                                    }
+
+                                    PackagePermission permission =
+                                            new PackagePermission(
+                                                    packageName, PackagePermission.EXPORTONLY);
+                                    if (bundleGeneration.hasPermission(permission)) {
                                         Set<BundleController> importers = new HashSet<>();
                                         for (Wire wire : classLoader.getWires()) {
                                             if (packageName.equals(wire.getPackageName())) {
@@ -300,7 +321,14 @@ public class PackageAdminImpl implements PackageAdmin {
                                                 export.getParameters()
                                                         .get(Constants.VERSION_ATTRIBUTE);
                                 for (String packageName : export.getPackageNames()) {
-                                    if (targetPackageName.equals(packageName)) {
+                                    if (!targetPackageName.equals(packageName)) {
+                                        continue;
+                                    }
+
+                                    PackagePermission permission =
+                                            new PackagePermission(
+                                                    packageName, PackagePermission.EXPORTONLY);
+                                    if (bundleGeneration.hasPermission(permission)) {
                                         Set<BundleController> importers = new HashSet<>();
                                         for (Wire wire : classLoader.getWires()) {
                                             if (packageName.equals(wire.getPackageName())) {
@@ -504,7 +532,7 @@ public class PackageAdminImpl implements PackageAdmin {
             BundleController bundleController = (BundleController) bundle;
 
             for (Generation generation : bundleController.getGenerations().values()) {
-                if (generation.getSymbolicName().equals(symbolicName)
+                if (symbolicName.equals(generation.getSymbolicName())
                         && range.includes(generation.getVersion())) {
                     sortedSet.add(generation);
                     if (LOGGER.isLoggable(Level.FINEST)) {

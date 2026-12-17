@@ -21,17 +21,44 @@ public class DynamicDescription {
 
     private final Set<String> packagePatterns;
     private final Map<String, Object> parameters;
+    private final Set<String> declaredAttributes;
 
     /**
      * Creates a description of one dynamic import entry. The description keeps unmodifiable views
-     * of the set and the map.
+     * of the set and the map. Each key of the parameters is a declared attribute.
      *
      * @param packagePatterns the package name patterns of the entry
      * @param parameters the parameters of the entry
      */
     public DynamicDescription(Set<String> packagePatterns, Map<String, Object> parameters) {
+        this(packagePatterns, parameters, parameters.keySet());
+    }
+
+    /**
+     * Creates a description of one dynamic import entry. The description keeps unmodifiable views
+     * of the sets and the map.
+     *
+     * @param packagePatterns the package name patterns of the entry
+     * @param parameters the parameters of the entry
+     * @param declaredAttributes the names of the attributes that the entry specifies. A default
+     *     value that the framework adds to the parameters is not a declared attribute.
+     */
+    public DynamicDescription(
+            Set<String> packagePatterns,
+            Map<String, Object> parameters,
+            Set<String> declaredAttributes) {
         this.packagePatterns = Collections.unmodifiableSet(packagePatterns);
         this.parameters = Collections.unmodifiableMap(parameters);
+        this.declaredAttributes = Collections.unmodifiableSet(declaredAttributes);
+    }
+
+    /**
+     * Returns the names of the attributes that this entry specifies.
+     *
+     * @return an unmodifiable set of attribute names
+     */
+    public Set<String> getDeclaredAttributes() {
+        return declaredAttributes;
     }
 
     /**

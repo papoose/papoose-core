@@ -289,6 +289,29 @@ public class AdminPermissionTest {
                         .implies(new AdminPermission(bundle, AdminPermission.EXECUTE)));
     }
 
+    @Test
+    public void bundleConstructorAcceptsBundleWithoutSymbolicName() {
+        Bundle bundle =
+                new MockBundle() {
+                    @Override
+                    public long getBundleId() {
+                        return 3;
+                    }
+
+                    @Override
+                    public String getLocation() {
+                        return "mock:unnamed";
+                    }
+                };
+
+        AdminPermission permission = new AdminPermission(bundle, AdminPermission.METADATA);
+
+        assertTrue(
+                new AdminPermission("(id=3)", "*")
+                        .implies(new AdminPermission(bundle, AdminPermission.METADATA)));
+        assertEquals(AdminPermission.METADATA, permission.getActions());
+    }
+
     private BundleController bundle(long id) {
         BundleController bundle =
                 new BundleController(framework, new MockBundleStore(id, "mock:location"));

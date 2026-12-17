@@ -214,7 +214,10 @@ public final class AdminPermission extends BasicPermission {
             putSignerAndLocation.run();
         }
         dictionary.put("id", bundle.getBundleId());
-        dictionary.put("name", bundle.getSymbolicName());
+        String symbolicName = bundle.getSymbolicName();
+        if (symbolicName != null) {
+            dictionary.put("name", symbolicName);
+        }
     }
 
     private static Object obtainSigner(Bundle bundle) {

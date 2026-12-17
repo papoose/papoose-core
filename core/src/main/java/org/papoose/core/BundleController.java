@@ -682,13 +682,19 @@ public class BundleController implements Bundle {
         }
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Returns the signers of this bundle. The framework does not read the signers of a bundle, so
+     * the result is always an empty map.
+     *
+     * @param signersType {@link Bundle#SIGNERS_ALL} or {@link Bundle#SIGNERS_TRUSTED}
+     * @return an empty map
+     */
     @SuppressWarnings("rawtypes")
     public Map getSignerCertificates(int signersType) {
         lock.readLock().lock();
 
         try {
-            return null; // TODO: Implement this method.
+            return Collections.emptyMap();
         } finally {
             lock.readLock().unlock();
         }

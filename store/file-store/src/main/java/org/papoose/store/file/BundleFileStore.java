@@ -23,6 +23,7 @@ class BundleFileStore implements BundleStore {
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     public static final String LOCATION_KEY = "location";
     public static final String AUTOSTART_KEY = "autostart";
+    public static final String UNINSTALLED_KEY = "uninstalled";
     public static final String DATA_DIR = "data";
     private final File bundleRoot;
     private final File dataRoot;
@@ -31,6 +32,7 @@ class BundleFileStore implements BundleStore {
     private final Clock clock;
     private long lastModified;
     private AutostartSetting setting;
+    private boolean uninstalled;
 
     BundleFileStore(File bundleRoot, long bundleId, String location, Clock clock)
             throws BundleException {
@@ -99,6 +101,7 @@ class BundleFileStore implements BundleStore {
             this.location = properties.getProperty(LOCATION_KEY);
             this.lastModified = clock.millis();
             this.setting = AutostartSetting.valueOf(properties.getProperty(AUTOSTART_KEY));
+            this.uninstalled = Boolean.parseBoolean(properties.getProperty(UNINSTALLED_KEY));
         } catch (IOException ioe) {
             throw new BundleException("Unable to load bundle properties", ioe);
         } catch (IllegalArgumentException iae) {
@@ -147,6 +150,21 @@ class BundleFileStore implements BundleStore {
         }
     }
 
+    public void markUninstalled() {
+        uninstalled = true;
+
+        try {
+            save();
+        } catch (IOException ioe) {
+            LOGGER.log(Level.SEVERE, "Unable to save uninstalled mark", ioe);
+            throw new FatalError("Unable to save uninstalled mark", ioe);
+        }
+    }
+
+    public boolean isUninstalled() {
+        return uninstalled;
+    }
+
     @Override
     public String toString() {
         return "[" + bundleId + ", " + location + ", " + bundleRoot + "]";
@@ -156,6 +174,7 @@ class BundleFileStore implements BundleStore {
         Properties properties = new Properties();
         properties.setProperty(LOCATION_KEY, location);
         properties.setProperty(AUTOSTART_KEY, setting.toString());
+        properties.setProperty(UNINSTALLED_KEY, Boolean.toString(uninstalled));
         try (FileOutputStream out =
                 new FileOutputStream(new File(bundleRoot, "bundle.properties"))) {
             properties.store(out, " bundle id: " + bundleId + " location: " + location);

@@ -8,7 +8,9 @@ import static org.papoose.core.util.Assert.assertTrue;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Constants;
+import org.osgi.framework.PackagePermission;
 import org.osgi.framework.Version;
+import org.papoose.core.BundleClassLoader;
 import org.papoose.core.BundleGeneration;
 import org.papoose.core.FragmentGeneration;
 import org.papoose.core.FrameworkExtensionGeneration;
@@ -28,8 +30,10 @@ import org.papoose.core.util.Util;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -312,6 +316,7 @@ public class DefaultResolver implements Resolver {
                 List<FragmentGeneration> availableFragments =
                         ResolverUtils.collectAvailableFragments(host, checkPoint.getUnused());
 
+                result = null;
                 for (List<FragmentGeneration> fragments : Util.combinations(availableFragments)) {
                     try {
                         result = doResolveBundle(checkPoint.newCheckPoint(host, fragments));
@@ -529,22 +534,18 @@ public class DefaultResolver implements Resolver {
 
                 for (ExportDescriptionWrapper candidateExport :
                         ResolverUtils.collectEligibleExportsFromUsed(targetImport, checkPoint)) {
-                    if (matches(targetImport, candidateExport)) {
-                        Set<CandidateWiring> impliedCandidateWirings =
-                                collectImpliedConstraints(
+                    if (matches(targetImport, candidateExport)
+                            && isPermitted(checkPoint, targetImport, candidateExport)) {
+                        // add a wire to the bundle being resolved
+                        CandidateWiring candidateWiring =
+                                new CandidateWiring(
+                                        targetImport.getPackageName(),
                                         candidateExport.getExportDescription(),
                                         candidateExport.getCandidate());
+                        CheckPoint next = checkPoint.newCheckPoint(candidateWiring);
 
-                        if (isConsistent(checkPoint.getUsed(), impliedCandidateWirings)) {
-                            // add a wire to the bundle being resolved
-                            CandidateWiring candidateWiring =
-                                    new CandidateWiring(
-                                            targetImport.getPackageName(),
-                                            candidateExport.getExportDescription(),
-                                            candidateExport.getCandidate());
-
-                            CheckPoint result =
-                                    resolveWires(checkPoint.newCheckPoint(candidateWiring));
+                        if (isConsistent(next, next.getResolving())) {
+                            CheckPoint result = resolveWires(next);
 
                             if (result != null) {
                                 if (importExportOverlap) {
@@ -560,27 +561,23 @@ public class DefaultResolver implements Resolver {
 
                 for (ExportDescriptionWrapper candidateExport :
                         ResolverUtils.collectEligibleExportsFromUnused(targetImport, checkPoint)) {
-                    if (matches(targetImport, candidateExport)) {
+                    if (matches(targetImport, candidateExport)
+                            && isPermitted(checkPoint, targetImport, candidateExport)) {
                         Candidate candidate = candidateExport.getCandidate();
                         if (candidate instanceof Resolved) {
-                            Set<CandidateWiring> impliedCandidateWirings =
-                                    collectImpliedConstraints(
-                                            candidateExport.getExportDescription(), candidate);
+                            CandidateWiring candidateWiring =
+                                    new CandidateWiring(
+                                            targetImport.getPackageName(),
+                                            candidateExport.getExportDescription(),
+                                            candidateExport.getCandidate());
+                            Resolved resolved = (Resolved) candidate;
 
-                            if (isConsistent(checkPoint.getUsed(), impliedCandidateWirings)) {
-                                CandidateWiring candidateWiring =
-                                        new CandidateWiring(
-                                                targetImport.getPackageName(),
-                                                candidateExport.getExportDescription(),
-                                                candidateExport.getCandidate());
-                                Resolved resolved = (Resolved) candidate;
+                            // add a wire to the bundle being resolved
+                            // move resolved to used
+                            CheckPoint next = checkPoint.newCheckPoint(candidateWiring, resolved);
 
-                                // add a wire to the bundle being resolved
-                                // move resolved to used
-                                CheckPoint result =
-                                        resolveWires(
-                                                checkPoint.newCheckPoint(
-                                                        candidateWiring, resolved));
+                            if (isConsistent(next, next.getResolving())) {
+                                CheckPoint result = resolveWires(next);
 
                                 if (result != null) {
                                     if (importExportOverlap) {
@@ -604,18 +601,21 @@ public class DefaultResolver implements Resolver {
                             // add a wire to the bundle being resolved
                             // move the unbound to to be resolved
                             // add the unbound to used
-                            CheckPoint result =
-                                    resolveWires(
-                                            checkPoint.newCheckPoint(candidateWiring, unBound));
+                            CheckPoint next = checkPoint.newCheckPoint(candidateWiring, unBound);
 
-                            if (result != null) {
-                                if (importExportOverlap) {
-                                    BoundHost importer =
-                                            result.findBoundHost(checkPoint.getResolving());
-                                    assertTrue(
-                                            importer.removeExport(targetImport.getPackageName()));
+                            if (isConsistent(next, next.getResolving())) {
+                                CheckPoint result = resolveWires(next);
+
+                                if (result != null) {
+                                    if (importExportOverlap) {
+                                        BoundHost importer =
+                                                result.findBoundHost(checkPoint.getResolving());
+                                        assertTrue(
+                                                importer.removeExport(
+                                                        targetImport.getPackageName()));
+                                    }
+                                    return result;
                                 }
-                                return result;
                             }
                         }
                     }
@@ -624,7 +624,8 @@ public class DefaultResolver implements Resolver {
                 for (ExportDescriptionWrapper candidateExport :
                         ResolverUtils.collectEligibleExportsFromUnresolved(
                                 targetImport, checkPoint)) {
-                    if (matches(targetImport, candidateExport)) {
+                    if (matches(targetImport, candidateExport)
+                            && isPermitted(checkPoint, targetImport, candidateExport)) {
                         Candidate candidate = candidateExport.getCandidate();
                         if (candidate instanceof Resolved) {
                             assert false;
@@ -638,17 +639,21 @@ public class DefaultResolver implements Resolver {
                             // add a wire to the bundle being resolved
                             // move the unbound to to be resolved
                             // add the unbound to used
-                            CheckPoint result =
-                                    resolveWires(checkPoint.newCheckPoint(candidateWiring));
+                            CheckPoint next = checkPoint.newCheckPoint(candidateWiring);
 
-                            if (result != null) {
-                                if (importExportOverlap) {
-                                    BoundHost importer =
-                                            result.findBoundHost(checkPoint.getResolving());
-                                    assertTrue(
-                                            importer.removeExport(targetImport.getPackageName()));
+                            if (isConsistent(next, next.getResolving())) {
+                                CheckPoint result = resolveWires(next);
+
+                                if (result != null) {
+                                    if (importExportOverlap) {
+                                        BoundHost importer =
+                                                result.findBoundHost(checkPoint.getResolving());
+                                        assertTrue(
+                                                importer.removeExport(
+                                                        targetImport.getPackageName()));
+                                    }
+                                    return result;
                                 }
-                                return result;
                             }
                         }
                     }
@@ -683,86 +688,292 @@ public class DefaultResolver implements Resolver {
             return doResolve(checkPoint);
         }
 
-        return checkPoint;
+        return isConsistent(checkPoint) ? checkPoint : null;
     }
-
-    static final Set<CandidateBundle> BUNDLES_SCANNED = new HashSet<>();
 
     /**
-     * Collect the implied constraints for a particular export for a particular bundle. The implied
-     * constraints are obtained by following the "uses" directive.
+     * Returns whether each bound host of a check point is consistent. The method examines the
+     * current bound host and the resolved bound hosts.
      *
-     * @param exportDescription the export description used to obtain package names
-     * @param candidate the starting bundle
-     * @return the set of implied constraints
+     * @param checkPoint the check point
+     * @return {@code true} if no bound host has a wiring that conflicts with an implied constraint
+     * @see #isConsistent(CheckPoint, BoundHost)
      */
-    private Set<CandidateWiring> collectImpliedConstraints(
-            ExportDescription exportDescription, Candidate candidate) {
-        assert Thread.holdsLock(lock);
-
-        try {
-            return doCollectImpliedConstraints(exportDescription, candidate);
-        } finally {
-            BUNDLES_SCANNED.clear();
-        }
-    }
-
-    private Set<CandidateWiring> doCollectImpliedConstraints(
-            ExportDescription exportDescription, Candidate candidate) {
-        assert Thread.holdsLock(lock);
-
-        Set<CandidateWiring> result = new HashSet<>();
-
-        if (candidate instanceof CandidateBundle) {
-            return result;
+    private static boolean isConsistent(CheckPoint checkPoint) {
+        BoundHost resolving = checkPoint.getResolving();
+        if (resolving != null && !isConsistent(checkPoint, resolving)) {
+            return false;
         }
 
-        CandidateBundle candidateBundle = (CandidateBundle) candidate;
-
-        if (BUNDLES_SCANNED.contains(candidateBundle)) {
-            return result;
-        } else {
-            BUNDLES_SCANNED.add(candidateBundle);
-        }
-
-        for (String packageName : exportDescription.getUses()) {
-            for (CandidateWiring wire : candidateBundle.getWirings()) {
-                if (packageName.equals(wire.getPackageName())) {
-                    result.add(wire);
-
-                    result.addAll(
-                            doCollectImpliedConstraints(
-                                    wire.getExportDescription(), wire.getCandidate()));
-                }
-            }
-        }
-
-        return result;
-    }
-
-    private static boolean isConsistent(
-            Set<CandidateBundle> used, Set<CandidateWiring> impliedCandidateWirings) {
-        Map<String, CandidateWiring> implied = new HashMap<>(impliedCandidateWirings.size());
-
-        for (CandidateWiring wire : impliedCandidateWirings) {
-            implied.put(wire.getPackageName(), wire);
-        }
-
-        for (CandidateBundle candidate : used) {
-            for (CandidateWiring candidateWiring : candidate.getWirings()) {
-                String packageName = candidateWiring.getPackageName();
-                if (implied.containsKey(packageName)
-                        && candidate.getBundleGeneration()
-                                != implied.get(packageName).getCandidate().getGeneration()) {
-                    return false;
-                }
+        for (BoundHost boundHost : checkPoint.getResolved()) {
+            if (!isConsistent(checkPoint, boundHost)) {
+                return false;
             }
         }
 
         return true;
     }
 
+    /**
+     * Returns whether the implied constraints of the wirings of a bound host agree with the wirings
+     * of that bound host. The implied constraints of a wiring follow the {@code uses} directive of
+     * the export of the wiring, and then the {@code uses} directives of the exports that the used
+     * packages come from. A constraint conflicts if the bound host has a wiring for the same
+     * package to a different generation.
+     *
+     * @param checkPoint the check point that holds the bound hosts of the current resolve
+     * @param boundHost the bound host to examine
+     * @return {@code true} if no wiring of the bound host conflicts with an implied constraint
+     */
+    private static boolean isConsistent(CheckPoint checkPoint, BoundHost boundHost) {
+        Set<CandidateWiring> wirings = boundHost.getWirings();
+        Map<String, Generation> wired = new HashMap<>();
+        for (CandidateWiring wiring : wirings) {
+            wired.put(wiring.getPackageName(), wiring.getCandidate().getGeneration());
+        }
+        addOwnExports(boundHost, wired);
+
+        for (CandidateWiring wiring : wirings) {
+            Set<ExportDescription> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+            Generation exporter = wiring.getCandidate().getGeneration();
+
+            if (!isConsistent(
+                    checkPoint, wiring.getExportDescription(), exporter, wired, visited)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Adds each package that the host or a fragment of the host exports to a map of wired packages,
+     * with the host as its source. The method skips a removed export, a package that the map
+     * already has, and a package that the host or a fragment imports, unless the import is removed.
+     * The import of such a package can get a wiring later in the resolve.
+     *
+     * @param boundHost the bound host
+     * @param wired the map from package name to the generation that the bound host gets the package
+     *     from
+     */
+    private static void addOwnExports(BoundHost boundHost, Map<String, Generation> wired) {
+        BundleGeneration host = boundHost.getBundleGeneration();
+        List<ExportDescription> exports =
+                new ArrayList<>(host.getArchiveStore().getExportDescriptions());
+        List<ImportDescription> imports =
+                new ArrayList<>(host.getArchiveStore().getImportDescriptions());
+        for (FragmentGeneration fragment : boundHost.getFragments()) {
+            exports.addAll(fragment.getArchiveStore().getExportDescriptions());
+            imports.addAll(fragment.getArchiveStore().getImportDescriptions());
+        }
+
+        Set<String> imported = new HashSet<>();
+        for (ImportDescription description : imports) {
+            imported.addAll(description.getPackageNames());
+        }
+        imported.removeAll(boundHost.getRemoveImports());
+
+        Set<String> removedExports = boundHost.getRemoveExports();
+        for (ExportDescription description : exports) {
+            for (String packageName : description.getPackageNames()) {
+                if (!removedExports.contains(packageName) && !imported.contains(packageName)) {
+                    wired.putIfAbsent(packageName, host);
+                }
+            }
+        }
+    }
+
+    private static boolean isConsistent(
+            CheckPoint checkPoint,
+            ExportDescription exportDescription,
+            Generation exporter,
+            Map<String, Generation> wired,
+            Set<ExportDescription> visited) {
+        if (!visited.add(exportDescription)) {
+            return true;
+        }
+
+        for (String packageName : exportDescription.getUses()) {
+            ImpliedSource source = findImpliedSource(checkPoint, exporter, packageName);
+            if (source == null) {
+                continue;
+            }
+
+            Generation generation = wired.get(packageName);
+            if (generation != null && generation != source.generation) {
+                return false;
+            }
+
+            if (!isConsistent(
+                    checkPoint, source.exportDescription, source.generation, wired, visited)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Returns the export that an exporter uses for a package. That is the export of the wire of the
+     * exporter for the package. If the exporter has no such wire, it is the export of the package
+     * by the exporter itself or by one of its fragments.
+     *
+     * @param checkPoint the check point that holds the bound hosts of the current resolve
+     * @param exporter the exporter
+     * @param packageName the name of the used package
+     * @return the source of the package, or {@code null} if the exporter does not import or export
+     *     the package, or if the resolver has not wired the import of the package yet
+     */
+    private static ImpliedSource findImpliedSource(
+            CheckPoint checkPoint, Generation exporter, String packageName) {
+        if (!(exporter instanceof BundleGeneration)) {
+            return null;
+        }
+        BundleGeneration bundleGeneration = (BundleGeneration) exporter;
+
+        BoundHost boundHost = findBoundHost(checkPoint, bundleGeneration);
+        if (boundHost != null) {
+            for (CandidateWiring wiring : boundHost.getWirings()) {
+                if (packageName.equals(wiring.getPackageName())) {
+                    Generation generation = wiring.getCandidate().getGeneration();
+                    return new ImpliedSource(wiring.getExportDescription(), generation);
+                }
+            }
+
+            if (imports(bundleGeneration, packageName)
+                    && !boundHost.getRemoveImports().contains(packageName)) {
+                return null;
+            }
+            return findOwnExport(bundleGeneration, boundHost.getFragments(), packageName);
+        }
+
+        if (bundleGeneration.getState() != Bundle.INSTALLED) {
+            BundleClassLoader classLoader = bundleGeneration.getClassLoader();
+            if (classLoader != null) {
+                for (Wire wire : classLoader.getWires()) {
+                    if (packageName.equals(wire.getPackageName())) {
+                        return new ImpliedSource(
+                                wire.getExportDescription(), wire.getBundleGeneration());
+                    }
+                }
+            }
+            return findOwnExport(bundleGeneration, bundleGeneration.getFragments(), packageName);
+        }
+
+        if (imports(bundleGeneration, packageName)) {
+            return null;
+        }
+        return findOwnExport(bundleGeneration, bundleGeneration.getFragments(), packageName);
+    }
+
+    private static BoundHost findBoundHost(
+            CheckPoint checkPoint, BundleGeneration bundleGeneration) {
+        BoundHost resolving = checkPoint.getResolving();
+        if (resolving != null && resolving.getBundleGeneration() == bundleGeneration) {
+            return resolving;
+        }
+
+        for (BoundHost boundHost : checkPoint.getResolved()) {
+            if (boundHost.getBundleGeneration() == bundleGeneration) {
+                return boundHost;
+            }
+        }
+
+        return null;
+    }
+
+    private static boolean imports(BundleGeneration bundleGeneration, String packageName) {
+        for (ImportDescription description :
+                bundleGeneration.getArchiveStore().getImportDescriptions()) {
+            if (description.getPackageNames().contains(packageName)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Returns the export of a package by a host or by one of its fragments. The host is the source
+     * of an export that a fragment declares.
+     *
+     * @param bundleGeneration the host
+     * @param fragments the fragments of the host
+     * @param packageName the name of the package
+     * @return the export and the host, or {@code null} if neither the host nor a fragment exports
+     *     the package
+     */
+    private static ImpliedSource findOwnExport(
+            BundleGeneration bundleGeneration,
+            List<FragmentGeneration> fragments,
+            String packageName) {
+        List<ExportDescription> exports =
+                new ArrayList<>(bundleGeneration.getArchiveStore().getExportDescriptions());
+        for (FragmentGeneration fragment : fragments) {
+            exports.addAll(fragment.getArchiveStore().getExportDescriptions());
+        }
+
+        for (ExportDescription description : exports) {
+            if (description.getPackageNames().contains(packageName)) {
+                return new ImpliedSource(description, bundleGeneration);
+            }
+        }
+
+        return null;
+    }
+
+    /** An export and the generation that declares it. */
+    private static final class ImpliedSource {
+        private final ExportDescription exportDescription;
+        private final Generation generation;
+
+        private ImpliedSource(ExportDescription exportDescription, Generation generation) {
+            this.exportDescription = exportDescription;
+            this.generation = generation;
+        }
+    }
+
     @SuppressWarnings({"deprecation"})
+    private static boolean isPermitted(
+            CheckPoint checkPoint,
+            ImportDescriptionWrapper targetImport,
+            ExportDescriptionWrapper candidateExport) {
+        Generation importer = checkPoint.getResolving().getBundleGeneration();
+        String packageName = targetImport.getPackageName();
+        Generation exporter = candidateExport.getCandidate().getGeneration();
+
+        return isPermitted(importer, packageName, exporter);
+    }
+
+    /**
+     * Returns whether the package permissions allow a wire for a package from an importer to an
+     * exporter. The exporter must have {@code PackagePermission[<package>, EXPORTONLY]}. The
+     * importer must have {@code PackagePermission[<package>, IMPORT]} for the bundle of the
+     * exporter, except for a package that starts with {@code java.}.
+     *
+     * @param importer the generation that imports the package
+     * @param packageName the name of the package
+     * @param exporter the generation that exports the package
+     * @return {@code true} if both generations have the package permissions
+     */
+    static boolean isPermitted(Generation importer, String packageName, Generation exporter) {
+        PackagePermission exportPermission =
+                new PackagePermission(packageName, PackagePermission.EXPORTONLY);
+        if (!exporter.hasPermission(exportPermission)) {
+            return false;
+        }
+
+        if (packageName.startsWith("java.")) {
+            return true;
+        }
+
+        Bundle exportingBundle = exporter.getBundleController();
+        PackagePermission importPermission =
+                new PackagePermission(packageName, exportingBundle, PackagePermission.IMPORT);
+
+        return importer.hasPermission(importPermission);
+    }
+
     private static boolean matches(
             ImportDescriptionWrapper targetImport, ExportDescriptionWrapper candidateExport) {
         String importPackage = targetImport.getPackageName();
@@ -825,14 +1036,15 @@ public class DefaultResolver implements Resolver {
                     }
                 }
 
+                Set<String> declaredAttributes =
+                        targetImport.getImportDescription().getDeclaredAttributes();
                 for (String mandatoryExportKey : exportDescription.getMandatory()) {
-                    if (!importParameters.containsKey(mandatoryExportKey)) {
+                    String key = mandatoryExportKey.trim();
+                    if (!declaredAttributes.contains(key) || !importParameters.containsKey(key)) {
                         return false;
                     }
 
-                    if (!exportParameters
-                            .get(mandatoryExportKey)
-                            .equals(importParameters.get(mandatoryExportKey))) {
+                    if (!attributeMatches(importParameters.get(key), exportParameters.get(key))) {
                         return false;
                     }
                 }
@@ -842,5 +1054,20 @@ public class DefaultResolver implements Resolver {
         }
 
         return false;
+    }
+
+    /**
+     * Returns whether the value of an import attribute matches the value of an export attribute. A
+     * version range matches a version that it includes. Other values match if they are equal.
+     *
+     * @param importValue the value of the import attribute
+     * @param exportValue the value of the export attribute, or {@code null}
+     * @return {@code true} if the values match
+     */
+    private static boolean attributeMatches(Object importValue, Object exportValue) {
+        if (importValue instanceof VersionRange && exportValue instanceof Version) {
+            return ((VersionRange) importValue).includes((Version) exportValue);
+        }
+        return importValue.equals(exportValue);
     }
 }

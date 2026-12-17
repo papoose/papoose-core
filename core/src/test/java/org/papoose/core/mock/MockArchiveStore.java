@@ -6,6 +6,7 @@ package org.papoose.core.mock;
 import org.apache.xbean.classloader.ResourceLocation;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Version;
+import org.papoose.core.FragmentAttachmentDirective;
 import org.papoose.core.L18nResourceBundle;
 import org.papoose.core.descriptions.DynamicDescription;
 import org.papoose.core.descriptions.ExportDescription;
@@ -198,6 +199,11 @@ public class MockArchiveStore implements ArchiveStore {
 
     public boolean isSingleton() {
         return false; // TODO: Implement this method.
+    }
+
+    @Override
+    public FragmentAttachmentDirective getFragmentAttachmentDirective() {
+        return FragmentAttachmentDirective.ALWAYS;
     }
 
     public void assignNativeCodeDescriptions(

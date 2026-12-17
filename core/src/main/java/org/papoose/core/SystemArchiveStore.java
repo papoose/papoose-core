@@ -224,6 +224,11 @@ class SystemArchiveStore implements ArchiveStore {
         return false; // TODO: Implement this method.
     }
 
+    @Override
+    public FragmentAttachmentDirective getFragmentAttachmentDirective() {
+        return FragmentAttachmentDirective.ALWAYS;
+    }
+
     public void assignNativeCodeDescriptions(
             SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException {
         // TODO: Implement this method.

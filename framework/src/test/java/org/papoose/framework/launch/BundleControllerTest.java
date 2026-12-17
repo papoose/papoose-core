@@ -4,6 +4,7 @@
 package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.After;
 import org.junit.Before;
@@ -58,6 +59,15 @@ public class BundleControllerTest {
         bundle.start();
 
         assertEquals(Bundle.ACTIVE, bundle.getState());
+    }
+
+    @Test(timeout = 10000)
+    public void unsignedBundleHasEmptySignerCertificates() throws Exception {
+        Bundle bundle = context.installBundle("test:listener", activatorJar());
+
+        Map<?, ?> signers = bundle.getSignerCertificates(Bundle.SIGNERS_ALL);
+
+        assertTrue(signers.isEmpty());
     }
 
     /** Adds itself as a service listener when its bundle starts. */

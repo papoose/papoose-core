@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.logging.Level;
@@ -364,17 +365,7 @@ public class BundleManager {
                 ArchiveStore archiveStore =
                         store.allocateArchiveStore(framework, bundleId, inputStream);
 
-                NameVersionKey key =
-                        new NameVersionKey(
-                                archiveStore.getBundleSymbolicName(),
-                                archiveStore.getBundleVersion());
-                if (nameVersions.containsKey(key)) {
-                    throw new BundleException(
-                            "Bundle already registered with name "
-                                    + key.getSymbolicName()
-                                    + " and version "
-                                    + key.getVersion());
-                }
+                NameVersionKey key = obtainNameVersionKey(archiveStore);
 
                 BundleUtils.processNativeCodeDescriptions(framework, archiveStore);
 
@@ -394,7 +385,9 @@ public class BundleManager {
                     SecurityUtils.checkAdminPermission(bundle, AdminPermission.EXTENSIONLIFECYCLE);
                 }
 
-                nameVersions.put(key, generation);
+                if (key != null) {
+                    nameVersions.put(key, generation);
+                }
                 locations.put(location, bundle);
                 installedBundles.put(bundleId, bundle);
 
@@ -433,6 +426,31 @@ public class BundleManager {
         fireBundleEvent(new BundleEvent(BundleEvent.INSTALLED, bundle));
 
         return bundle;
+    }
+
+    /**
+     * Returns the key of the symbolic name and the version of an archive store.
+     *
+     * @param archiveStore the archive store
+     * @return the key, or {@code null} if the archive store has no symbolic name
+     * @throws BundleException if an installed bundle has the same symbolic name and version
+     */
+    private NameVersionKey obtainNameVersionKey(ArchiveStore archiveStore) throws BundleException {
+        String symbolicName = archiveStore.getBundleSymbolicName();
+        if (symbolicName == null) {
+            return null;
+        }
+
+        NameVersionKey key = new NameVersionKey(symbolicName, archiveStore.getBundleVersion());
+        if (nameVersions.containsKey(key)) {
+            throw new BundleException(
+                    "Bundle already registered with name "
+                            + key.getSymbolicName()
+                            + " and version "
+                            + key.getVersion());
+        }
+
+        return key;
     }
 
     /**
@@ -511,6 +529,37 @@ public class BundleManager {
         }
 
         return result;
+    }
+
+    /**
+     * Finds the wire that the resolver gives for a dynamic import of a bundle. The method does not
+     * finish the resolution of a bundle and adds no wire.
+     *
+     * @param target the bundle that imports the package
+     * @param importDescription the import description of the package
+     * @return the wire for the import, or {@code null} if the resolver gives no wire. The resolver
+     *     gives no wire for a bundle that is not resolved or that is uninstalled.
+     */
+    public Wire findDynamicWire(Bundle target, ImportDescription importDescription) {
+        BundleController targetController = (BundleController) target;
+        BundleGeneration targetGeneration =
+                (BundleGeneration) targetController.getCurrentGeneration();
+
+        try {
+            Set<Solution> solutions =
+                    framework.getResolver().resolve(targetGeneration, importDescription);
+
+            for (Solution solution : solutions) {
+                if (solution.getBundle() == targetGeneration) {
+                    return solution.getWires().iterator().next();
+                }
+            }
+        } catch (BundleException | IllegalArgumentException | IllegalStateException e) {
+            // The resolver has no solution, does not know the bundle, or is stopped.
+            logger.log(Level.FINEST, "Unable to resolve bundle's dynamic import", e);
+        }
+
+        return null;
     }
 
     private void finishResolution(Solution solution) throws BundleException {
@@ -598,9 +647,11 @@ public class BundleManager {
     }
 
     /**
-     * Loads the bundle stores and the archive stores from the store. The method installs a bundle
-     * for each bundle store and fires an {@code INSTALLED} bundle event for it. The method
-     * increases the bundle counter to at least the highest bundle id that it loads.
+     * Loads the bundle stores and the archive stores from the store. The method removes each bundle
+     * store that is marked as uninstalled from the store. A failure to remove one gives a log
+     * message. The method installs a bundle for each other bundle store and fires an {@code
+     * INSTALLED} bundle event for it. The method increases the bundle counter to at least the
+     * highest bundle id that it loads.
      *
      * @throws FatalError if the store cannot load the bundle stores, or if the method cannot load a
      *     bundle
@@ -621,6 +672,11 @@ public class BundleManager {
 
                 long bundleId = bundleStore.getBundleId();
 
+                if (bundleStore.isUninstalled()) {
+                    removeUninstalledBundleStore(bundleId);
+                    continue;
+                }
+
                 String location = bundleStore.getLocation();
                 ArchiveStore archiveStore = store.loadArchiveStore(framework, bundleId);
 
@@ -637,20 +693,10 @@ public class BundleManager {
                 bundle.getGenerations().put(archiveStore.getGeneration(), generation);
                 bundle.setCurrentGeneration(generation);
 
-                NameVersionKey key =
-                        new NameVersionKey(
-                                archiveStore.getBundleSymbolicName(),
-                                archiveStore.getBundleVersion());
-
-                if (nameVersions.containsKey(key)) {
-                    throw new BundleException(
-                            "Bundle already registered with name "
-                                    + key.getSymbolicName()
-                                    + " and version "
-                                    + key.getVersion());
+                NameVersionKey key = obtainNameVersionKey(archiveStore);
+                if (key != null) {
+                    nameVersions.put(key, generation);
                 }
-
-                nameVersions.put(key, generation);
                 locations.put(location, bundle);
                 installedBundles.put(bundleId, bundle);
                 framework.getResolver().added(generation);
@@ -663,6 +709,14 @@ public class BundleManager {
             } catch (BundleException be) {
                 throw new FatalError("Unable to load bundles", be);
             }
+        }
+    }
+
+    private void removeUninstalledBundleStore(long bundleId) {
+        try {
+            store.removeBundleStore(bundleId);
+        } catch (BundleException be) {
+            logger.log(Level.WARNING, "Unable to remove bundle store " + bundleId, be);
         }
     }
 
@@ -952,27 +1006,32 @@ public class BundleManager {
      * the generation uses.
      *
      * <p>If no generation has such an export, the method removes the bundle from this bundle
-     * manager and from the store. The method then sets the state to {@code UNINSTALLED} and fires
-     * an {@code UNINSTALLED} bundle event.
+     * manager and from the store. Otherwise, the method marks the bundle store as uninstalled, and
+     * {@link #loadBundles()} removes it at the next launch of the framework. The method then sets
+     * the state to {@code UNINSTALLED} and fires an {@code UNINSTALLED} bundle event. The current
+     * generation can be a fragment generation.
      *
      * @param bundle the bundle to uninstall
-     * @throws BundleException if the wait for the write lock of the current generation takes more
-     *     than 10 seconds, if an interrupt stops that wait, or if the store cannot remove the
+     * @throws BundleException if the wait for the write lock of the current bundle generation takes
+     *     more than 10 seconds, if an interrupt stops that wait, or if the store cannot remove the
      *     bundle store
      */
     public void uninstall(Bundle bundle) throws BundleException {
         BundleController bundleController = (BundleController) bundle;
-        BundleGeneration bundleGeneration =
-                (BundleGeneration) bundleController.getCurrentGeneration();
+        Generation currentGeneration = bundleController.getCurrentGeneration();
+        Lock lock =
+                currentGeneration instanceof BundleGeneration
+                        ? ((BundleGeneration) currentGeneration).getLock().writeLock()
+                        : null;
 
         try {
-            if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) {
+            if (lock != null && !lock.tryLock(10000, TimeUnit.MILLISECONDS)) {
                 throw new BundleException("Timeout waiting for bundle to start");
             }
 
-            if (bundleGeneration.getState() == Bundle.ACTIVE) {
+            if (currentGeneration.getState() == Bundle.ACTIVE) {
                 try {
-                    beginStop(bundleGeneration, 0);
+                    beginStop((BundleGeneration) currentGeneration, 0);
                 } catch (Throwable throwable) {
                     fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
                 }
@@ -996,8 +1055,7 @@ public class BundleManager {
             }
 
             for (Generation generation : unused) {
-                framework.getResolver().removed(generation);
-                releaseWires(generation);
+                removeGeneration(generation);
             }
 
             // Uninstall always removes the location and the name and version of the bundle. It
@@ -1042,17 +1100,26 @@ public class BundleManager {
                 }
 
                 store.removeBundleStore(bundleId);
+            } else {
+                bundleController.getBundleStore().markUninstalled();
             }
 
-            bundleGeneration.setState(Bundle.UNINSTALLED);
+            currentGeneration.setState(Bundle.UNINSTALLED);
 
             fireBundleEvent(new BundleEvent(BundleEvent.UNINSTALLED, bundleController));
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Interrupted while waiting to start bundle", ie);
         } finally {
-            bundleGeneration.getLock().writeLock().unlock();
+            if (lock != null) {
+                lock.unlock();
+            }
         }
+    }
+
+    private void removeGeneration(Generation generation) {
+        framework.getResolver().removed(generation);
+        releaseWires(generation);
     }
 
     private static void releaseWires(Generation generation) {
@@ -1150,17 +1217,19 @@ public class BundleManager {
 
     /**
      * Delivers a service event to the service listeners of the installed bundles. The method skips
-     * a bundle in the {@code UNINSTALLED} state. For each class name of the service, the method
-     * skips a bundle that does not have {@link ServicePermission#GET} for that class. The method
-     * gives the event to the listeners for all services of the bundle. The other service listeners
-     * of the bundle get the event only if the service reference is assignable to the bundle for
-     * that class.
+     * a bundle in the {@code UNINSTALLED} state. The method also skips a bundle that does not have
+     * {@link ServicePermission#GET} for the service reference. A filter in a service permission can
+     * match the properties of the service and of its registering bundle. For each class name of the
+     * service, the method gives the event to the listeners for all services of the bundle. The
+     * other service listeners of the bundle get the event only if the service reference is
+     * assignable to the bundle for that class.
      *
      * @param event the service event
      */
     public void fireServiceEvent(ServiceEvent event) {
         ServiceReference reference = event.getServiceReference();
         String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
+        ServicePermission permission = new ServicePermission(reference, ServicePermission.GET);
 
         for (BundleController bundle : installedBundles.values()) {
             if (bundle.getState() == Bundle.UNINSTALLED) {
@@ -1168,7 +1237,7 @@ public class BundleManager {
             }
 
             for (String clazz : classes) {
-                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET))) {
+                if (!bundle.hasPermission(permission)) {
                     continue;
                 }
 
@@ -1202,6 +1271,7 @@ public class BundleManager {
     public void fireModifiedServiceEvent(
             ServiceReference reference, Dictionary<String, Object> old) {
         String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
+        ServicePermission permission = new ServicePermission(reference, ServicePermission.GET);
 
         for (BundleController bundle : installedBundles.values()) {
             if (bundle.getState() == Bundle.UNINSTALLED) {
@@ -1209,7 +1279,7 @@ public class BundleManager {
             }
 
             for (String clazz : classes) {
-                if (!bundle.hasPermission(new ServicePermission(clazz, ServicePermission.GET))) {
+                if (!bundle.hasPermission(permission)) {
                     continue;
                 }
 

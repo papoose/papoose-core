@@ -28,11 +28,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.jar.Attributes;
+import java.util.regex.Pattern;
 
 /**
  * A base {@link ArchiveStore} that parses the bundle manifest headers. The constructor parses the
@@ -63,12 +65,24 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     /**
      * Creates an archive store and parses the bundle manifest headers.
      *
+     * <p>A manifest without a Bundle-ManifestVersion header is a legacy manifest. For a legacy
+     * manifest, the Bundle-SymbolicName header is optional, a Bundle-Version that is not valid
+     * gives version 0.0.0, and a Bundle-UpdateLocation that is not a valid URL gives no update
+     * location. The archive store ignores the Fragment-Host, Require-Bundle and
+     * Bundle-ActivationPolicy headers of a legacy manifest. Each export of a legacy manifest gets a
+     * {@code uses} directive with all package names of the Import-Package and Export-Package
+     * headers. Each exported package that the Import-Package header does not import gets an import
+     * with the version of the export as the lowest version.
+     *
      * @param framework the framework that {@link #getFramework()} returns
      * @param bundleId the id of the bundle
      * @param generation the generation number of the bundle
      * @param attributes the main attributes of the bundle manifest
-     * @throws BundleException if the manifest has no Bundle-SymbolicName header, if
-     *     Bundle-ManifestVersion is not 2, or if a header has a value that the parse methods reject
+     * @throws BundleException if Bundle-ManifestVersion is present and is not 2, if a manifest with
+     *     a Bundle-ManifestVersion header has no Bundle-SymbolicName header, if the
+     *     Bundle-SymbolicName header is not valid, if the Bundle-SymbolicName header or a clause of
+     *     the Import-Package, Export-Package or DynamicImport-Package header of a legacy manifest
+     *     has a directive, or if a header has a value that the parse methods reject
      */
     protected AbstractArchiveStore(
             Papoose framework, long bundleId, int generation, Attributes attributes)
@@ -79,47 +93,63 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
 
         this.attributes = new AttributesWrapper(attributes);
 
-        if (!this.attributes.containsKey(Constants.BUNDLE_SYMBOLICNAME)) {
-            throw new BundleException("Manifest missing " + Constants.BUNDLE_SYMBOLICNAME);
+        String manifestVersion = this.attributes.getValue(Constants.BUNDLE_MANIFESTVERSION);
+        boolean legacy = manifestVersion == null;
+        if (!legacy && obtainBundleManifestVersion(manifestVersion) != 2) {
+            throw new BundleException("Bundle-ManifestVersion must be 2");
         }
-        String[] tokens = this.attributes.getValue(Constants.BUNDLE_SYMBOLICNAME).split(";");
-        this.bundleSymbolicName = tokens[0];
 
-        String singletonString = "false";
-        String fragmentAttachmentString = Constants.FRAGMENT_ATTACHMENT_ALWAYS;
-        for (int i = 1; i < tokens.length; i++) {
-            String[] assignment = tokens[i].split("=:");
-            if (Constants.SINGLETON_DIRECTIVE.equals(assignment[0])) {
-                singletonString = assignment[1];
-            } else if (Constants.FRAGMENT_ATTACHMENT_DIRECTIVE.equals(assignment[0])) {
-                fragmentAttachmentString = assignment[1];
+        String symbolicNameHeader = this.attributes.getValue(Constants.BUNDLE_SYMBOLICNAME);
+        if (symbolicNameHeader == null) {
+            if (!legacy) {
+                throw new BundleException("Manifest missing " + Constants.BUNDLE_SYMBOLICNAME);
             }
+            this.bundleSymbolicName = null;
+            this.singleton = false;
+            this.fragmentAttachmentDirective = FragmentAttachmentDirective.ALWAYS;
+        } else {
+            SymbolicNameClause clause = SymbolicNameClause.parse(symbolicNameHeader);
+            if (legacy && clause.directive) {
+                throw legacyDirectiveException(Constants.BUNDLE_SYMBOLICNAME);
+            }
+            this.bundleSymbolicName = clause.name;
+            this.singleton = clause.singleton;
+            this.fragmentAttachmentDirective = clause.fragmentAttachmentDirective;
         }
-        this.singleton = Boolean.parseBoolean(singletonString);
-        this.fragmentAttachmentDirective =
-                FragmentAttachmentDirective.parseFragmentDescription(fragmentAttachmentString);
 
         this.bundleActivatorClass = this.attributes.getValue(Constants.BUNDLE_ACTIVATOR);
         this.bundleClassPath = obtainBundleClasspath(this.attributes);
         this.bundleLocalization = this.attributes.getValue(Constants.BUNDLE_LOCALIZATION);
         this.bundleNativeCodeList = obtainBundleNativeCodeList(this.attributes);
         this.bundleRequiredExecutionEnvironment = obtainBundleExecutionEnvironment(this.attributes);
-        this.bundleUpdateLocation = obtainBundleUpdateLocation(this.attributes);
-        this.bundleVersion =
-                Version.parseVersion(this.attributes.getValue(Constants.BUNDLE_VERSION));
         this.bundleDynamicImportList = obtainBundleDynamicImportList(this.attributes);
-        this.bundleExportList =
-                obtainBundleExportList(this.attributes, bundleSymbolicName, bundleVersion);
-        this.bundleFragmentHost = obtainBundleFragementHost(this.attributes);
-        this.bundleImportList = obtainBundleImportList(this.attributes);
-        this.bundleRequireBundle = obtainBundleRequireBundle(this.attributes);
-        this.lazyActivationDescription = obtainLazyActivationDescription(this.attributes);
 
-        short bundleManifestVersion =
-                obtainBundleManifestVersion(
-                        this.attributes.getValue(Constants.BUNDLE_MANIFESTVERSION));
-        if (bundleManifestVersion != 2) {
-            throw new BundleException("Bundle-ManifestVersion must be 2");
+        if (legacy) {
+            this.bundleFragmentHost = null;
+            this.bundleRequireBundle = Collections.emptyList();
+            this.lazyActivationDescription = new LazyActivationDescription(false);
+
+            confirmNoLegacyDynamicImportDirective(this.attributes);
+
+            this.bundleUpdateLocation = obtainLegacyBundleUpdateLocation(this.attributes);
+            this.bundleVersion = obtainLegacyBundleVersion(this.attributes);
+
+            Set<String> packageNames = collectLegacyPackageNames(this.attributes);
+            this.bundleExportList =
+                    obtainLegacyBundleExportList(
+                            this.attributes, bundleSymbolicName, bundleVersion, packageNames);
+            List<ImportDescription> importList = obtainBundleImportList(this.attributes);
+            this.bundleImportList = addLegacyExportImports(importList, bundleExportList);
+        } else {
+            this.bundleFragmentHost = obtainBundleFragementHost(this.attributes);
+            this.bundleRequireBundle = obtainBundleRequireBundle(this.attributes);
+            this.lazyActivationDescription = obtainLazyActivationDescription(this.attributes);
+            this.bundleUpdateLocation = obtainBundleUpdateLocation(this.attributes);
+            this.bundleVersion =
+                    Version.parseVersion(this.attributes.getValue(Constants.BUNDLE_VERSION));
+            this.bundleExportList =
+                    obtainBundleExportList(this.attributes, bundleSymbolicName, bundleVersion);
+            this.bundleImportList = obtainBundleImportList(this.attributes);
         }
 
         assert this.lazyActivationDescription != null;
@@ -377,6 +407,182 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         }
     }
 
+    private static URL obtainLegacyBundleUpdateLocation(Attributes headers) {
+        try {
+            return obtainBundleUpdateLocation(headers);
+        } catch (BundleException e) {
+            // A legacy manifest with a malformed update location has no update location.
+            return null;
+        }
+    }
+
+    private static Version obtainLegacyBundleVersion(Attributes headers) {
+        try {
+            return Version.parseVersion(headers.getValue(Constants.BUNDLE_VERSION));
+        } catch (IllegalArgumentException e) {
+            // A legacy manifest with a malformed bundle version has version 0.0.0.
+            return Version.emptyVersion;
+        }
+    }
+
+    /**
+     * Returns the package names of the Import-Package and Export-Package headers of a legacy
+     * manifest.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @return the package names, imports first, in header order
+     * @throws BundleException if a clause of the two headers has a directive or is not valid
+     */
+    private static Set<String> collectLegacyPackageNames(Attributes headers)
+            throws BundleException {
+        Set<String> result = new LinkedHashSet<>();
+
+        for (String header : new String[] {Constants.IMPORT_PACKAGE, Constants.EXPORT_PACKAGE}) {
+            String value = headers.getValue(header);
+            if (value == null) {
+                continue;
+            }
+
+            for (String clause : Util.split(value, ",")) {
+                Set<String> paths = new LinkedHashSet<>();
+                Set<String> directiveNames = new HashSet<>();
+                Map<String, Object> parameters = new HashMap<>();
+                Object pojo =
+                        Constants.IMPORT_PACKAGE.equals(header)
+                                ? new ImportDescription(paths, parameters)
+                                : new ExportDescription(paths, parameters);
+
+                Util.parseParameters(clause, pojo, parameters, false, paths, directiveNames);
+
+                if (!directiveNames.isEmpty()) {
+                    throw legacyDirectiveException(header);
+                }
+                result.addAll(paths);
+            }
+        }
+
+        return result;
+    }
+
+    /**
+     * Confirms that no clause of the DynamicImport-Package header of a legacy manifest has a
+     * directive.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @throws BundleException if a clause has a directive or is not valid
+     */
+    private static void confirmNoLegacyDynamicImportDirective(Attributes headers)
+            throws BundleException {
+        String value = headers.getValue(Constants.DYNAMICIMPORT_PACKAGE);
+        if (value == null) {
+            return;
+        }
+
+        for (String clause : Util.split(value, ",")) {
+            Set<String> paths = new HashSet<>();
+            Set<String> directiveNames = new HashSet<>();
+            Map<String, Object> parameters = new HashMap<>();
+            DynamicDescription description =
+                    new DynamicDescription(paths, parameters, new HashSet<>());
+
+            Util.parseParameters(clause, description, parameters, true, paths, directiveNames);
+
+            if (!directiveNames.isEmpty()) {
+                throw legacyDirectiveException(Constants.DYNAMICIMPORT_PACKAGE);
+            }
+        }
+    }
+
+    private static BundleException legacyDirectiveException(String header) {
+        return new BundleException(
+                "A manifest without "
+                        + Constants.BUNDLE_MANIFESTVERSION
+                        + " has a directive in "
+                        + header);
+    }
+
+    /**
+     * Parses the Export-Package header of a legacy manifest. Each clause gets a {@code uses}
+     * directive with the given package names.
+     *
+     * @param headers the main attributes of the bundle manifest
+     * @param bundleSymbolicName the symbolic name of the bundle, or {@code null}
+     * @param bundleVersion the version of the bundle
+     * @param packageNames the package names of the {@code uses} directive
+     * @return the export descriptions, or an empty list if the header is absent
+     * @throws BundleException if the header value is not valid
+     */
+    private static List<ExportDescription> obtainLegacyBundleExportList(
+            Attributes headers,
+            String bundleSymbolicName,
+            Version bundleVersion,
+            Set<String> packageNames)
+            throws BundleException {
+        String value = headers.getValue(Constants.EXPORT_PACKAGE);
+        if (value == null) {
+            return Collections.emptyList();
+        }
+
+        String uses =
+                ";" + Constants.USES_DIRECTIVE + ":=\"" + String.join(",", packageNames) + "\"";
+        StringBuilder builder = new StringBuilder();
+        for (String clause : Util.split(value, ",")) {
+            if (builder.length() > 0) {
+                builder.append(',');
+            }
+            builder.append(clause).append(uses);
+        }
+
+        return AttributeUtils.parseBundleExportList(
+                builder.toString(), bundleSymbolicName, bundleVersion);
+    }
+
+    /**
+     * Returns the imports of a legacy manifest with an added import for each exported package that
+     * the imports do not contain. The {@code version} attribute of an added import is the range
+     * from the version of the export to infinity.
+     *
+     * @param imports the imports of the Import-Package header
+     * @param exports the exports of the Export-Package header
+     * @return the imports and the added imports
+     */
+    private static List<ImportDescription> addLegacyExportImports(
+            List<ImportDescription> imports, List<ExportDescription> exports) {
+        List<ImportDescription> result = new ArrayList<>(imports);
+        Set<String> importedPackages = new HashSet<>();
+        for (ImportDescription description : imports) {
+            importedPackages.addAll(description.getPackageNames());
+        }
+
+        for (ExportDescription description : exports) {
+            Version version =
+                    (Version) description.getParameters().get(Constants.VERSION_ATTRIBUTE);
+
+            for (String packageName : description.getPackageNames()) {
+                if (!importedPackages.add(packageName)) {
+                    continue;
+                }
+
+                Map<String, Object> parameters = new HashMap<>();
+                parameters.put(
+                        Constants.VERSION_ATTRIBUTE, new VersionRange(version, null, true, false));
+                parameters.put(
+                        Constants.BUNDLE_VERSION_ATTRIBUTE,
+                        ImportDescription.DEFAULT_VERSION_RANGE);
+                Set<String> paths = new HashSet<>();
+                paths.add(packageName);
+
+                result.add(
+                        new ImportDescription(
+                                paths,
+                                parameters,
+                                Collections.singleton(Constants.VERSION_ATTRIBUTE)));
+            }
+        }
+
+        return result;
+    }
+
     /**
      * Parses the clauses of the DynamicImport-Package header. The method converts the {@code
      * version} parameter to a {@link VersionRange}. If a clause has no {@code version} parameter,
@@ -399,9 +605,12 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
             for (String dynamicDescription : dynamicDescriptions) {
                 Set<String> paths = new HashSet<>(1);
                 Map<String, Object> parameters = new HashMap<>();
-                DynamicDescription description = new DynamicDescription(paths, parameters);
+                Set<String> declaredAttributes = new HashSet<>();
+                DynamicDescription description =
+                        new DynamicDescription(paths, parameters, declaredAttributes);
 
                 Util.parseParameters(dynamicDescription, description, parameters, true, paths);
+                declaredAttributes.addAll(parameters.keySet());
 
                 if (parameters.containsKey("version")) {
                     parameters.put(
@@ -503,7 +712,8 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
      * {@code specification-version} parameters to a {@link VersionRange}. If a clause has no {@code
      * version} parameter, the method uses the {@code specification-version} parameter. If the
      * clause has neither, the method sets {@link ImportDescription#DEFAULT_VERSION_RANGE}. The
-     * method sets the same default if a clause has no {@code bundle-version} parameter.
+     * method sets the same default if a clause has no {@code bundle-version} parameter. A {@code
+     * specification-version} parameter also declares the {@code version} attribute.
      *
      * @param headers the main attributes of the bundle manifest
      * @return the import descriptions, or an empty list if the header is absent
@@ -524,12 +734,16 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
             for (String importDescription : importDescriptions) {
                 Set<String> paths = new HashSet<>(1);
                 Map<String, Object> parameters = new HashMap<>();
+                Set<String> declaredAttributes = new HashSet<>();
 
-                ImportDescription description = new ImportDescription(paths, parameters);
+                ImportDescription description =
+                        new ImportDescription(paths, parameters, declaredAttributes);
 
                 Util.parseParameters(importDescription, description, parameters, true, paths);
+                declaredAttributes.addAll(parameters.keySet());
 
                 if (parameters.containsKey("specification-version")) {
+                    declaredAttributes.add(Constants.VERSION_ATTRIBUTE);
                     parameters.put(
                             "specification-version",
                             VersionRange.parseVersionRange(
@@ -660,6 +874,113 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         }
 
         return lazyActivationDescription;
+    }
+
+    /** The parsed value of the Bundle-SymbolicName header. */
+    private static final class SymbolicNameClause {
+        private static final Pattern SYMBOLIC_NAME =
+                Pattern.compile("[A-Za-z0-9_\\-]+(\\.[A-Za-z0-9_\\-]+)*");
+        private static final Pattern EXTENDED = Pattern.compile("[A-Za-z0-9_\\-.]+");
+
+        private final String name;
+        private final boolean singleton;
+        private final FragmentAttachmentDirective fragmentAttachmentDirective;
+        private final boolean directive;
+
+        private SymbolicNameClause(
+                String name,
+                boolean singleton,
+                FragmentAttachmentDirective fragmentAttachmentDirective,
+                boolean directive) {
+            this.name = name;
+            this.singleton = singleton;
+            this.fragmentAttachmentDirective = fragmentAttachmentDirective;
+            this.directive = directive;
+        }
+
+        /**
+         * Parses the value of the Bundle-SymbolicName header. The method reads the {@code
+         * singleton} and {@code fragment-attachment} directives and ignores other directives and
+         * the attributes.
+         *
+         * @param header the header value
+         * @return the parsed header
+         * @throws BundleException if the symbolic name does not conform to the syntax {@code token
+         *     ('.' token)*}, if a parameter has no name or no value, if a parameter name is not an
+         *     extended token, if a parameter value is neither an extended token nor a quoted
+         *     string, if a directive or an attribute occurs more than once, or if the {@code
+         *     fragment-attachment} value is not valid
+         */
+        static SymbolicNameClause parse(String header) throws BundleException {
+            String[] parts = Util.split(header, ";");
+            String name = parts[0].trim();
+            if (!SYMBOLIC_NAME.matcher(name).matches()) {
+                throw new BundleException(
+                        "Invalid " + Constants.BUNDLE_SYMBOLICNAME + ": " + header);
+            }
+
+            boolean singleton = false;
+            FragmentAttachmentDirective fragmentAttachmentDirective =
+                    FragmentAttachmentDirective.ALWAYS;
+            Set<String> directiveNames = new HashSet<>();
+            Set<String> attributeNames = new HashSet<>();
+
+            for (int i = 1; i < parts.length; i++) {
+                String part = parts[i];
+                int index = part.indexOf('=');
+                if (index < 1) {
+                    throw new BundleException("Invalid parameter in " + header);
+                }
+
+                boolean directive = part.charAt(index - 1) == ':';
+                String key = part.substring(0, directive ? index - 1 : index).trim();
+                String argument = part.substring(index + 1).trim();
+                if (!EXTENDED.matcher(key).matches()
+                        || !(isQuoted(argument) || EXTENDED.matcher(argument).matches())) {
+                    throw new BundleException("Invalid parameter in " + header);
+                }
+
+                String value = unquote(argument);
+                if (value.isEmpty()) {
+                    throw new BundleException("Invalid parameter in " + header);
+                }
+
+                Set<String> names = directive ? directiveNames : attributeNames;
+                if (!names.add(key)) {
+                    throw new BundleException("Duplicate parameter " + key + " in " + header);
+                }
+
+                if (directive && Constants.SINGLETON_DIRECTIVE.equals(key)) {
+                    if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
+                        throw new BundleException("Invalid singleton value in " + header);
+                    }
+                    singleton = Boolean.parseBoolean(value);
+                } else if (directive && Constants.FRAGMENT_ATTACHMENT_DIRECTIVE.equals(key)) {
+                    try {
+                        fragmentAttachmentDirective =
+                                FragmentAttachmentDirective.parseFragmentDescription(value);
+                    } catch (IllegalArgumentException e) {
+                        throw new BundleException("Invalid parameter in " + header, e);
+                    }
+                }
+            }
+
+            boolean anyDirective = !directiveNames.isEmpty();
+
+            return new SymbolicNameClause(
+                    name, singleton, fragmentAttachmentDirective, anyDirective);
+        }
+
+        private static boolean isQuoted(String value) {
+            return value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"");
+        }
+
+        private static String unquote(String value) {
+            if (isQuoted(value)) {
+                return value.substring(1, value.length() - 1);
+            }
+            return value;
+        }
     }
 
     /**

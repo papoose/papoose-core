@@ -104,18 +104,15 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         synchronized (lock) {
             BundleController bundleController = bundle.getBundleController();
 
-            if (startLevel >= getBundleStartLevel(bundleController)) {
-                BundleManager bundleManager = framework.getBundleManager();
-                try {
+            try {
+                if (startLevel >= getBundleStartLevel(bundleController)) {
+                    BundleManager bundleManager = framework.getBundleManager();
                     bundleManager.beginStart(
                             (BundleGeneration) bundleController.getCurrentGeneration(), options);
-                } catch (BundleException be) {
-                    bundleManager.fireFrameworkEvent(
-                            new FrameworkEvent(FrameworkEvent.ERROR, bundleController, be));
                 }
+            } finally {
+                started.add(new StartedState(bundleController, options));
             }
-
-            started.add(new StartedState(bundleController, options));
         }
     }
 
