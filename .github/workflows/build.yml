@@ -22,18 +22,6 @@ jobs:
       - name: Build and test, including the TCK
         run: ./mvnw -B -Ptck install
 
-      # Coveralls ignores packages nested in the aggregate report's groups.
-      - name: Flatten the coverage report
-        run: sed -i -E 's/<group name="[^"]*">|<\/group>//g' tck/tests/target/site/jacoco-aggregate/jacoco.xml
-
-      - name: Upload coverage to Coveralls
-        uses: coverallsapp/github-action@v2
-        with:
-          file: tck/tests/target/site/jacoco-aggregate/jacoco.xml
-          format: jacoco
-          base-path: "'**/src/main/java'"
-          fail-on-error: false
-
       # The papoose-tck GitHub App must have write access to the contents of papoose-tck.
       - name: Get a token for papoose-tck
         id: tck-token
