@@ -21,8 +21,13 @@ import org.junit.rules.TemporaryFolder;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleException;
+import org.osgi.framework.Constants;
 import org.osgi.framework.launch.Framework;
+import org.papoose.core.PapooseConstants;
+import org.papoose.core.PapooseFrameworkFactory;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.jar.Manifest;
 
 /** Tests how the framework resolves bundles with the manifest headers of section 3.5. */
@@ -101,6 +106,47 @@ public class ResolvingMetadataTest {
         importer.start();
 
         assertEquals(Bundle.ACTIVE, importer.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void mandatoryImportOfBootDelegatedPackageWithoutExporterFailsStart() throws Exception {
+        Map<String, String> configuration = new HashMap<>();
+        configuration.put(PapooseConstants.PAPOOSE_FRAMEWORK_STORE_TYPE, "MEMORY");
+        configuration.put(Constants.FRAMEWORK_BOOTDELEGATION, "com.acme.boot.*");
+        Framework bootDelegating = new PapooseFrameworkFactory().newFramework(configuration);
+        bootDelegating.init();
+        bootDelegating.start();
+
+        try {
+            Manifest manifest = manifest("org.papoose.test.importer");
+            manifest.getMainAttributes().putValue("Import-Package", "com.acme.boot.api");
+            BundleContext bootContext = bootDelegating.getBundleContext();
+            Bundle importer = bootContext.installBundle("test:importer", jar(manifest));
+
+            assertStartFails(importer);
+        } finally {
+            bootDelegating.stop();
+            bootDelegating.waitForStop(0);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void importAttributesMustMatchExportAttributes() throws Exception {
+        Manifest exporter = manifest("org.papoose.test.exporter");
+        exporter.getMainAttributes()
+                .putValue("Export-Package", "com.acme.m;company=\"ACME\";security=false");
+        install("test:exporter", exporter);
+        Bundle subset = installImporter("i1", "com.acme.m;company=ACME");
+        Bundle extra = installImporter("i2", "com.acme.m;company=ACME;region=EU");
+        Bundle different = installImporter("i3", "com.acme.m;company=OTHER");
+
+        startIgnoringFailure(subset);
+        startIgnoringFailure(extra);
+        startIgnoringFailure(different);
+
+        assertEquals(Bundle.ACTIVE, subset.getState());
+        assertEquals(Bundle.INSTALLED, extra.getState());
+        assertEquals(Bundle.INSTALLED, different.getState());
     }
 
     @Test(timeout = 60000)

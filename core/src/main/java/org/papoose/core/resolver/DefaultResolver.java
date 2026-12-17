@@ -48,7 +48,6 @@ public class DefaultResolver implements Resolver {
     private final Set<Generation> bundles = new HashSet<>();
     private final Map<String, List<BundleGeneration>> indexByPackage = new HashMap<>();
     private Papoose framework;
-    private String[] bootDelegates;
 
     /** {@inheritDoc} */
     public void start(Papoose framework) throws PapooseException {
@@ -64,18 +63,6 @@ public class DefaultResolver implements Resolver {
             }
 
             this.framework = framework;
-
-            String bootDelegateString =
-                    (String) framework.getProperty(Constants.FRAMEWORK_BOOTDELEGATION);
-            bootDelegates =
-                    (bootDelegateString == null ? new String[] {} : bootDelegateString.split(","));
-
-            for (int i = 0; i < bootDelegates.length; i++) {
-                bootDelegates[i] = bootDelegates[i].trim();
-                if (bootDelegates[i].endsWith(".*")) {
-                    bootDelegates[i] = bootDelegates[i].substring(0, bootDelegates[i].length() - 1);
-                }
-            }
         }
     }
 
@@ -89,7 +76,6 @@ public class DefaultResolver implements Resolver {
 
             bundles.clear();
             indexByPackage.clear();
-            bootDelegates = null;
             framework = null;
         }
     }
@@ -499,49 +485,124 @@ public class DefaultResolver implements Resolver {
         if (!imports.isEmpty()) {
             ImportDescriptionWrapper targetImport = imports.remove(0);
 
-            boolean bootDelegate = false;
+            boolean importExportOverlap = false;
 
-            String packageName = targetImport.getPackageName();
-            for (String delegate : bootDelegates) {
-                if ((delegate.endsWith(".")
-                                && packageName.regionMatches(0, delegate, 0, delegate.length() - 1))
-                        || packageName.equals(delegate)) {
-                    bootDelegate = true;
-                    break;
+            found:
+            for (ExportDescriptionWrapper exportDescriptionWrapper :
+                    checkPoint.getResolving().getExports()) {
+                for (String exportPackage :
+                        exportDescriptionWrapper.getExportDescription().getPackageNames()) {
+                    if (targetImport.getPackageName().equals(exportPackage)) {
+                        importExportOverlap = true;
+                        break found;
+                    }
                 }
             }
 
-            if (bootDelegate) {
-                CheckPoint result = resolveWires(checkPoint.newCheckPoint(targetImport));
+            for (ExportDescriptionWrapper candidateExport :
+                    ResolverUtils.collectEligibleExportsFromUsed(targetImport, checkPoint)) {
+                if (matches(targetImport, candidateExport)
+                        && isPermitted(checkPoint, targetImport, candidateExport)) {
+                    // add a wire to the bundle being resolved
+                    CandidateWiring candidateWiring =
+                            new CandidateWiring(
+                                    targetImport.getPackageName(),
+                                    candidateExport.getExportDescription(),
+                                    candidateExport.getCandidate());
+                    CheckPoint next = checkPoint.newCheckPoint(candidateWiring);
 
-                if (result != null) {
-                    return result;
-                }
-            } else {
-                boolean importExportOverlap = false;
+                    if (isConsistent(next, next.getResolving())) {
+                        CheckPoint result = resolveWires(next);
 
-                found:
-                for (ExportDescriptionWrapper exportDescriptionWrapper :
-                        checkPoint.getResolving().getExports()) {
-                    for (String exportPackage :
-                            exportDescriptionWrapper.getExportDescription().getPackageNames()) {
-                        if (targetImport.getPackageName().equals(exportPackage)) {
-                            importExportOverlap = true;
-                            break found;
+                        if (result != null) {
+                            if (importExportOverlap) {
+                                BoundHost importer =
+                                        result.findBoundHost(checkPoint.getResolving());
+                                importer.removeExport(targetImport.getPackageName());
+                            }
+                            return result;
                         }
                     }
                 }
+            }
 
-                for (ExportDescriptionWrapper candidateExport :
-                        ResolverUtils.collectEligibleExportsFromUsed(targetImport, checkPoint)) {
-                    if (matches(targetImport, candidateExport)
-                            && isPermitted(checkPoint, targetImport, candidateExport)) {
-                        // add a wire to the bundle being resolved
+            for (ExportDescriptionWrapper candidateExport :
+                    ResolverUtils.collectEligibleExportsFromUnused(targetImport, checkPoint)) {
+                if (matches(targetImport, candidateExport)
+                        && isPermitted(checkPoint, targetImport, candidateExport)) {
+                    Candidate candidate = candidateExport.getCandidate();
+                    if (candidate instanceof Resolved) {
                         CandidateWiring candidateWiring =
                                 new CandidateWiring(
                                         targetImport.getPackageName(),
                                         candidateExport.getExportDescription(),
                                         candidateExport.getCandidate());
+                        Resolved resolved = (Resolved) candidate;
+
+                        // add a wire to the bundle being resolved
+                        // move resolved to used
+                        CheckPoint next = checkPoint.newCheckPoint(candidateWiring, resolved);
+
+                        if (isConsistent(next, next.getResolving())) {
+                            CheckPoint result = resolveWires(next);
+
+                            if (result != null) {
+                                if (importExportOverlap) {
+                                    BoundHost importer =
+                                            result.findBoundHost(checkPoint.getResolving());
+                                    assertTrue(
+                                            importer.removeExport(targetImport.getPackageName()));
+                                }
+                                return result;
+                            }
+                        }
+                    } else {
+                        CandidateWiring candidateWiring =
+                                new CandidateWiring(
+                                        targetImport.getPackageName(),
+                                        candidateExport.getExportDescription(),
+                                        candidateExport.getCandidate());
+                        UnBound unBound = (UnBound) candidate;
+
+                        // add a wire to the bundle being resolved
+                        // move the unbound to to be resolved
+                        // add the unbound to used
+                        CheckPoint next = checkPoint.newCheckPoint(candidateWiring, unBound);
+
+                        if (isConsistent(next, next.getResolving())) {
+                            CheckPoint result = resolveWires(next);
+
+                            if (result != null) {
+                                if (importExportOverlap) {
+                                    BoundHost importer =
+                                            result.findBoundHost(checkPoint.getResolving());
+                                    assertTrue(
+                                            importer.removeExport(targetImport.getPackageName()));
+                                }
+                                return result;
+                            }
+                        }
+                    }
+                }
+            }
+
+            for (ExportDescriptionWrapper candidateExport :
+                    ResolverUtils.collectEligibleExportsFromUnresolved(targetImport, checkPoint)) {
+                if (matches(targetImport, candidateExport)
+                        && isPermitted(checkPoint, targetImport, candidateExport)) {
+                    Candidate candidate = candidateExport.getCandidate();
+                    if (candidate instanceof Resolved) {
+                        assert false;
+                    } else {
+                        CandidateWiring candidateWiring =
+                                new CandidateWiring(
+                                        targetImport.getPackageName(),
+                                        candidateExport.getExportDescription(),
+                                        candidateExport.getCandidate());
+
+                        // add a wire to the bundle being resolved
+                        // move the unbound to to be resolved
+                        // add the unbound to used
                         CheckPoint next = checkPoint.newCheckPoint(candidateWiring);
 
                         if (isConsistent(next, next.getResolving())) {
@@ -551,120 +612,21 @@ public class DefaultResolver implements Resolver {
                                 if (importExportOverlap) {
                                     BoundHost importer =
                                             result.findBoundHost(checkPoint.getResolving());
-                                    importer.removeExport(targetImport.getPackageName());
+                                    assertTrue(
+                                            importer.removeExport(targetImport.getPackageName()));
                                 }
                                 return result;
                             }
                         }
                     }
                 }
+            }
 
-                for (ExportDescriptionWrapper candidateExport :
-                        ResolverUtils.collectEligibleExportsFromUnused(targetImport, checkPoint)) {
-                    if (matches(targetImport, candidateExport)
-                            && isPermitted(checkPoint, targetImport, candidateExport)) {
-                        Candidate candidate = candidateExport.getCandidate();
-                        if (candidate instanceof Resolved) {
-                            CandidateWiring candidateWiring =
-                                    new CandidateWiring(
-                                            targetImport.getPackageName(),
-                                            candidateExport.getExportDescription(),
-                                            candidateExport.getCandidate());
-                            Resolved resolved = (Resolved) candidate;
+            if (importExportOverlap) {
+                CheckPoint result = resolveWires(checkPoint.newCheckPoint(targetImport));
 
-                            // add a wire to the bundle being resolved
-                            // move resolved to used
-                            CheckPoint next = checkPoint.newCheckPoint(candidateWiring, resolved);
-
-                            if (isConsistent(next, next.getResolving())) {
-                                CheckPoint result = resolveWires(next);
-
-                                if (result != null) {
-                                    if (importExportOverlap) {
-                                        BoundHost importer =
-                                                result.findBoundHost(checkPoint.getResolving());
-                                        assertTrue(
-                                                importer.removeExport(
-                                                        targetImport.getPackageName()));
-                                    }
-                                    return result;
-                                }
-                            }
-                        } else {
-                            CandidateWiring candidateWiring =
-                                    new CandidateWiring(
-                                            targetImport.getPackageName(),
-                                            candidateExport.getExportDescription(),
-                                            candidateExport.getCandidate());
-                            UnBound unBound = (UnBound) candidate;
-
-                            // add a wire to the bundle being resolved
-                            // move the unbound to to be resolved
-                            // add the unbound to used
-                            CheckPoint next = checkPoint.newCheckPoint(candidateWiring, unBound);
-
-                            if (isConsistent(next, next.getResolving())) {
-                                CheckPoint result = resolveWires(next);
-
-                                if (result != null) {
-                                    if (importExportOverlap) {
-                                        BoundHost importer =
-                                                result.findBoundHost(checkPoint.getResolving());
-                                        assertTrue(
-                                                importer.removeExport(
-                                                        targetImport.getPackageName()));
-                                    }
-                                    return result;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                for (ExportDescriptionWrapper candidateExport :
-                        ResolverUtils.collectEligibleExportsFromUnresolved(
-                                targetImport, checkPoint)) {
-                    if (matches(targetImport, candidateExport)
-                            && isPermitted(checkPoint, targetImport, candidateExport)) {
-                        Candidate candidate = candidateExport.getCandidate();
-                        if (candidate instanceof Resolved) {
-                            assert false;
-                        } else {
-                            CandidateWiring candidateWiring =
-                                    new CandidateWiring(
-                                            targetImport.getPackageName(),
-                                            candidateExport.getExportDescription(),
-                                            candidateExport.getCandidate());
-
-                            // add a wire to the bundle being resolved
-                            // move the unbound to to be resolved
-                            // add the unbound to used
-                            CheckPoint next = checkPoint.newCheckPoint(candidateWiring);
-
-                            if (isConsistent(next, next.getResolving())) {
-                                CheckPoint result = resolveWires(next);
-
-                                if (result != null) {
-                                    if (importExportOverlap) {
-                                        BoundHost importer =
-                                                result.findBoundHost(checkPoint.getResolving());
-                                        assertTrue(
-                                                importer.removeExport(
-                                                        targetImport.getPackageName()));
-                                    }
-                                    return result;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (importExportOverlap) {
-                    CheckPoint result = resolveWires(checkPoint.newCheckPoint(targetImport));
-
-                    if (result != null) {
-                        return result;
-                    }
+                if (result != null) {
+                    return result;
                 }
             }
 
@@ -1028,8 +990,8 @@ public class DefaultResolver implements Resolver {
                 importKeys.removeAll(exportDescription.getMandatory());
 
                 for (String importKey : importKeys) {
-                    if (exportParameters.containsKey(importKey)
-                            && !importParameters
+                    if (!exportParameters.containsKey(importKey)
+                            || !importParameters
                                     .get(importKey)
                                     .equals(exportParameters.get(importKey))) {
                         return false;
