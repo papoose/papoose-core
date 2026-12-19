@@ -32,6 +32,8 @@ import java.util.logging.Logger;
 public class PackageAdminImpl implements PackageAdmin {
     private static final String CLASS_NAME = PackageAdminImpl.class.getName();
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
+    private static final int RESOLVED_STATES =
+            Bundle.RESOLVED | Bundle.STARTING | Bundle.ACTIVE | Bundle.STOPPING;
     private volatile Papoose framework;
     private volatile ServiceRegistration serviceRegistration;
 
@@ -387,7 +389,7 @@ public class PackageAdminImpl implements PackageAdmin {
     }
 
     /**
-     * {@inheritDoc} Developer's note: This method will not attpempt to refresh any extra bundles
+     * {@inheritDoc} Developer's note: This method will not attempt to refresh any extra bundles
      * that are not specified by the caller.
      */
     public boolean resolveBundles(Bundle[] bundles) {
@@ -400,7 +402,6 @@ public class PackageAdminImpl implements PackageAdmin {
 
         BundleManager manager = framework.getBundleManager();
         Set<BundleController> bundleControllers = new HashSet<>();
-        boolean result = true;
 
         if (bundles == null) {
             bundles = manager.getBundles();
@@ -437,12 +438,11 @@ public class PackageAdminImpl implements PackageAdmin {
                 if (LOGGER.isLoggable(Level.FINEST)) {
                     LOGGER.finest("Not resolved " + bundleController);
                 }
-                result = false;
-                break;
+                return false;
             }
         }
 
-        return result;
+        return true;
     }
 
     /** {@inheritDoc} */
@@ -453,6 +453,17 @@ public class PackageAdminImpl implements PackageAdmin {
 
         for (Bundle bundle : bundles) {
             BundleController bundleController = (BundleController) bundle;
+
+            Generation currentGeneration = bundleController.getCurrentGeneration();
+            if (currentGeneration instanceof BundleGeneration
+                    && (currentGeneration.getState() & RESOLVED_STATES) != 0) {
+                BundleGeneration resolvedGeneration = (BundleGeneration) currentGeneration;
+                String resolvedName = resolvedGeneration.getSymbolicName();
+                if (resolvedName != null
+                        && (symbolicName == null || resolvedName.equals(symbolicName))) {
+                    requiring.putIfAbsent(resolvedGeneration, new HashSet<>());
+                }
+            }
 
             for (Generation generation : bundleController.getGenerations().values()) {
                 if (generation instanceof BundleGeneration) {
@@ -594,8 +605,10 @@ public class PackageAdminImpl implements PackageAdmin {
 
                 for (Generation generation : fragmentBundle.getGenerations().values()) {
                     if (generation instanceof FragmentGeneration) {
-                        hosts.add(
-                                ((FragmentGeneration) generation).getHost().getBundleController());
+                        BundleGeneration host = ((FragmentGeneration) generation).getHost();
+                        if (host != null) {
+                            hosts.add(host.getBundleController());
+                        }
                     }
                 }
                 if (!hosts.isEmpty()) {

@@ -26,6 +26,7 @@ import org.papoose.core.resolver.UnResolved;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,9 @@ import java.util.Set;
 
 /** Static methods that the resolver uses to collect candidate bundles, fragments, and exports. */
 public class ResolverUtils {
+    private static final Comparator<Generation> BY_BUNDLE_ID =
+            Comparator.comparingLong(Generation::getBundleId);
+
     /**
      * Returns a set of resolved and unresolved bundles. If a fragment is resolved to its host it is
      * not included in this set. Extensions are also not included in this set.
@@ -70,7 +74,7 @@ public class ResolverUtils {
      *
      * @param host the host bundle generation
      * @param canonicalSet the canonical set of candidates
-     * @return the fragments that can attach to the host
+     * @return the fragments that can attach to the host, in ascending bundle id order
      */
     public static List<FragmentGeneration> collectAvailableFragments(
             BundleGeneration host, Set<Candidate> canonicalSet) {
@@ -103,6 +107,8 @@ public class ResolverUtils {
                 }
             }
         }
+
+        Collections.sort(result, BY_BUNDLE_ID);
 
         return result;
     }

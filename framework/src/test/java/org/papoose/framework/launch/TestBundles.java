@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.jar.Attributes;
@@ -113,6 +114,28 @@ final class TestBundles {
                 }
                 out.closeEntry();
             }
+        }
+
+        return new ByteArrayInputStream(bytes.toByteArray());
+    }
+
+    /**
+     * Creates a jar with a manifest and one text entry.
+     *
+     * @param manifest the manifest of the jar
+     * @param path the path of the entry in the jar
+     * @param text the content of the entry, in UTF-8
+     * @return a stream of the jar bytes
+     * @throws IOException if the jar cannot be written
+     */
+    static InputStream jarWithEntry(Manifest manifest, String path, String text)
+            throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (JarOutputStream out = new JarOutputStream(bytes, manifest)) {
+            out.putNextEntry(new JarEntry(path));
+            byte[] content = text.getBytes(StandardCharsets.UTF_8);
+            out.write(content);
+            out.closeEntry();
         }
 
         return new ByteArrayInputStream(bytes.toByteArray());

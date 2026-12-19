@@ -1137,6 +1137,96 @@ public class BundleManager {
         }
     }
 
+    private static void detach(BundleGeneration bundleGeneration) {
+        for (FragmentGeneration fragment : bundleGeneration.getFragments()) {
+            fragment.setHost(null);
+        }
+        bundleGeneration.getFragments().clear();
+        bundleGeneration.getRequiredBundles().clear();
+        bundleGeneration.setClassLoader(null);
+    }
+
+    /**
+     * Returns a resolved bundle to the {@code INSTALLED} state. The method subtracts one from the
+     * reference count of each export that a wire of the current generation uses. It detaches the
+     * attached fragments, clears the required bundles and removes the class loader of the
+     * generation. The method fires no bundle event.
+     *
+     * <p>If the current generation is not a {@link BundleGeneration}, or if its state is {@code
+     * INSTALLED} or {@code UNINSTALLED}, the method does nothing. The caller holds the write lock
+     * of this bundle manager.
+     *
+     * @param bundle the bundle to unresolve
+     * @throws BundleException if the state of the current generation is {@code ACTIVE} or {@code
+     *     STOPPING}, if the wait for the write lock of the generation takes more than 10 seconds,
+     *     or if an interrupt stops that wait
+     */
+    public void unresolve(BundleController bundle) throws BundleException {
+        Generation generation = bundle.getCurrentGeneration();
+        if (!(generation instanceof BundleGeneration)) {
+            return;
+        }
+
+        BundleGeneration bundleGeneration = (BundleGeneration) generation;
+        Lock lock = bundleGeneration.getLock().writeLock();
+        try {
+            if (!lock.tryLock(10000, TimeUnit.MILLISECONDS)) {
+                throw new BundleException("Timeout waiting for bundle to unresolve");
+            }
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new BundleException("Interrupted while waiting to unresolve bundle", ie);
+        }
+
+        try {
+            int state = bundleGeneration.getState();
+            if (state == Bundle.INSTALLED || state == Bundle.UNINSTALLED) {
+                return;
+            }
+            if (state == Bundle.ACTIVE || state == Bundle.STOPPING) {
+                throw new BundleException("Cannot unresolve an active bundle " + bundle);
+            }
+
+            releaseWires(bundleGeneration);
+            detach(bundleGeneration);
+
+            bundleGeneration.setState(Bundle.INSTALLED);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Removes an uninstalled bundle that this bundle manager still holds because other bundles use
+     * its exports. For each generation, the method tells the resolver to remove the generation and
+     * subtracts one from the reference count of each export that a wire of the generation uses. For
+     * a bundle generation, the method also detaches the attached fragments, clears the required
+     * bundles and removes the class loader. Then the method removes the bundle from this bundle
+     * manager and from the store.
+     *
+     * <p>If this bundle manager does not hold the bundle, the method does nothing. The caller holds
+     * the write lock of this bundle manager.
+     *
+     * @param bundle the uninstalled bundle to remove
+     * @throws BundleException if the store cannot remove the bundle store
+     */
+    public void removeUninstalled(BundleController bundle) throws BundleException {
+        long bundleId = bundle.getBundleId();
+        if (!installedBundles.remove(bundleId, bundle)) {
+            return;
+        }
+
+        for (Generation generation : bundle.getGenerations().values()) {
+            removeGeneration(generation);
+
+            if (generation instanceof BundleGeneration) {
+                detach((BundleGeneration) generation);
+            }
+        }
+
+        store.removeBundleStore(bundleId);
+    }
+
     /**
      * Delivers a bundle event to the bundle listeners of all installed bundles. The method calls
      * each synchronous bundle listener in the calling thread. For an event that is not {@code
