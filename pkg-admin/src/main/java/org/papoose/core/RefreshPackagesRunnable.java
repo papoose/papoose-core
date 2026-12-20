@@ -24,10 +24,10 @@ import java.util.logging.Logger;
  *
  * <p>The {@link #run()} method computes the graph of the bundles to refresh: the root bundles and
  * each bundle that depends on a bundle of the graph through a wire or a required bundle. It stops
- * each active bundle of the graph and removes each uninstalled bundle of the graph. It returns each
- * other bundle of the graph to the {@code INSTALLED} state. Then it starts again each bundle that
- * it stopped, and each bundle that waited for lazy activation. Last, it fires a {@code
- * PACKAGES_REFRESHED} framework event from the system bundle.
+ * each active bundle of the graph and removes each uninstalled bundle of the graph. It removes the
+ * old generations of each other bundle of the graph and returns the bundle to the {@code INSTALLED}
+ * state. Then it starts again each bundle that it stopped, and each bundle that waited for lazy
+ * activation. Last, it fires a {@code PACKAGES_REFRESHED} framework event from the system bundle.
  */
 public class RefreshPackagesRunnable implements Runnable {
     private static final String CLASSNAME = RefreshPackagesRunnable.class.getName();
@@ -40,9 +40,9 @@ public class RefreshPackagesRunnable implements Runnable {
      *
      * @param framework the framework that holds the bundles
      * @param bundles the root bundles of the refresh. A {@code null} value makes each uninstalled
-     *     bundle that the framework still holds a root bundle. The system bundle, an uninstalled
-     *     bundle that the framework does not hold, and a bundle of a different framework are never
-     *     root bundles.
+     *     bundle that the framework still holds a root bundle, and each bundle that still has an
+     *     old generation from an update. The system bundle, an uninstalled bundle that the
+     *     framework does not hold, and a bundle of a different framework are never root bundles.
      */
     public RefreshPackagesRunnable(Papoose framework, Bundle[] bundles) {
         assert framework != null;
@@ -123,6 +123,7 @@ public class RefreshPackagesRunnable implements Runnable {
                     if (bundleController.getState() == Bundle.UNINSTALLED) {
                         manager.removeUninstalled(bundleController);
                     } else {
+                        manager.removeStaleGenerations(bundleController);
                         manager.unresolve(bundleController);
                     }
                 } catch (BundleException | RuntimeException e) {
@@ -187,8 +188,11 @@ public class RefreshPackagesRunnable implements Runnable {
 
         if (bundles == null) {
             for (BundleController bundleController : manager.getBundles()) {
-                if (bundleController.getBundleId() != 0
-                        && bundleController.getState() == Bundle.UNINSTALLED) {
+                if (bundleController.getBundleId() == 0) {
+                    continue;
+                }
+                if (bundleController.getState() == Bundle.UNINSTALLED
+                        || bundleController.getGenerations().size() > 1) {
                     roots.add(bundleController);
                 }
             }

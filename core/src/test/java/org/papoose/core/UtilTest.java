@@ -194,6 +194,28 @@ public class UtilTest {
     }
 
     @Test
+    public void parseLazyActivationDescriptionIgnoresWhiteSpaceAroundPackageNames()
+            throws Exception {
+        Set<String> expected = new HashSet<>();
+        expected.add("com.acme.service.base");
+        expected.add("com.acme.service.help");
+
+        LazyActivationDescription pojo = new LazyActivationDescription(true);
+
+        Util.parseLazyActivationDescription(
+                "include:=\"com.acme.service.base, com.acme.service.help\"", pojo);
+
+        Assert.assertEquals(expected, pojo.getInclude());
+
+        pojo = new LazyActivationDescription(true);
+
+        Util.parseLazyActivationDescription(
+                "exclude:=\"com.acme.service.base , com.acme.service.help\"", pojo);
+
+        Assert.assertEquals(expected, pojo.getExclude());
+    }
+
+    @Test
     public void testCombinations() {
         List<String> strings = new ArrayList<>();
 

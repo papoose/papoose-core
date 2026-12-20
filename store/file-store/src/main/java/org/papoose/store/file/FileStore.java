@@ -276,11 +276,49 @@ public class FileStore implements Store {
             throw new FatalError("Unable to create archive store location: " + archiveRoot);
         }
 
-        result = new ArchiveFileStore(framework, bundleId, generation, archiveRoot, inputStream);
+        try {
+            result =
+                    new ArchiveFileStore(framework, bundleId, generation, archiveRoot, inputStream);
+        } catch (BundleException | RuntimeException e) {
+            FileUtils.delete(archiveRoot);
+            properties.setProperty(generationKey, Integer.toString(generation - 1));
+            throw e;
+        }
 
         save();
 
         return result;
+    }
+
+    @Override
+    public synchronized void removeArchiveStore(long bundleId, int generation)
+            throws BundleException {
+        File archivesRoot = FileUtils.buildPath(root, BUNDLES_DIR, bundleId, GENERATIONS_DIR);
+        File archiveRoot = new File(archivesRoot, Integer.toString(generation));
+
+        if (!archiveRoot.exists()) {
+            throw new BundleException("Archive store location " + archiveRoot + " does not exist");
+        }
+        if (!FileUtils.delete(archiveRoot)) {
+            throw new BundleException("Unable to delete archive store location " + archiveRoot);
+        }
+
+        int newest = -1;
+        String[] list = archivesRoot.list();
+        if (list != null) {
+            for (String name : list) {
+                try {
+                    newest = Math.max(newest, Integer.parseInt(name));
+                } catch (NumberFormatException nfe) {
+                    LOGGER.log(Level.SEVERE, "Unable to parse generation id " + name, nfe);
+                    throw new FatalError("Unable to parse generation id " + name, nfe);
+                }
+            }
+        }
+
+        properties.setProperty(GENERATION_KEY + bundleId, Integer.toString(newest));
+
+        save();
     }
 
     @Override

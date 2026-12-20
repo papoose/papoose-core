@@ -117,10 +117,29 @@ public class MemoryStore implements Store {
 
         properties.setProperty(generationKey, Integer.toString(generation));
 
-        ArchiveMemoryStore result =
-                new ArchiveMemoryStore(framework, bundleId, generation, inputStream);
+        ArchiveMemoryStore result;
+        try {
+            result = new ArchiveMemoryStore(framework, bundleId, generation, inputStream);
+        } catch (BundleException | RuntimeException e) {
+            properties.setProperty(generationKey, Integer.toString(generation - 1));
+            throw e;
+        }
 
         return result;
+    }
+
+    @Override
+    public synchronized void removeArchiveStore(long bundleId, int generation)
+            throws BundleException {
+        String generationKey = GENERATION_KEY + bundleId;
+        String last = properties.getProperty(generationKey);
+        if (last == null) {
+            throw new BundleException("Bundle does not exist under id " + bundleId);
+        }
+
+        if (generation == Integer.parseInt(last)) {
+            properties.setProperty(generationKey, Integer.toString(generation - 1));
+        }
     }
 
     @Override

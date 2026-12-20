@@ -320,6 +320,9 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         Class<?> clazz = findLoadedClass(className);
 
         if (clazz != null) {
+            if (clazz.getClassLoader() == this && isLazyActivation()) {
+                activateLazily();
+            }
             return clazz;
         }
 
@@ -502,16 +505,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                                                 protectionDomain);
 
                                 if (isLazyActivation()) {
-                                    try {
-                                        manager.performActivation(
-                                                BundleClassLoader.this.getBundleGeneration());
-                                    } catch (BundleException be) {
-                                        manager.fireFrameworkEvent(
-                                                new FrameworkEvent(
-                                                        FrameworkEvent.ERROR,
-                                                        bundleGeneration.getBundleController(),
-                                                        be));
-                                    }
+                                    activateLazily();
                                 }
 
                                 return result;
@@ -519,6 +513,21 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                     bundleGeneration.getBundleController().getFramework().getAcc());
         } catch (PrivilegedActionException e) {
             throw (ClassNotFoundException) e.getException();
+        }
+    }
+
+    /**
+     * Activates the bundle of this class loader after a class load. A failure of the activation
+     * gives a framework {@code ERROR} event, and the class load succeeds.
+     */
+    private void activateLazily() {
+        BundleManager manager = framework.getBundleManager();
+        try {
+            manager.performActivation(bundleGeneration);
+        } catch (BundleException be) {
+            BundleController bundleController = bundleGeneration.getBundleController();
+            manager.fireFrameworkEvent(
+                    new FrameworkEvent(FrameworkEvent.ERROR, bundleController, be));
         }
     }
 

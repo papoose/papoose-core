@@ -25,6 +25,7 @@ import org.papoose.core.spi.ArchiveStore;
 import org.papoose.core.spi.BundleStore;
 import org.papoose.core.spi.Store;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -32,6 +33,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -383,6 +385,46 @@ public abstract class BaseStoreTest {
         } catch (BundleException e) {
             // The exception is the expected result.
         }
+
+        store.stop();
+    }
+
+    @Test
+    public void failedAllocateArchiveStoreKeepsOlderGenerationCurrent() throws Exception {
+        Store store = createStore(clock);
+        Papoose framework = new Papoose(store, new ScheduledThreadPoolExecutor(10));
+        store.start();
+        File bundleJar = new File("./target/bundle.jar");
+        store.allocateArchiveStore(framework, 1, new FileInputStream(bundleJar));
+        byte[] bytes = "not a jar".getBytes(StandardCharsets.UTF_8);
+
+        try {
+            store.allocateArchiveStore(framework, 1, new ByteArrayInputStream(bytes));
+            fail("Bytes that are not a jar must not give an archive store");
+        } catch (BundleException | RuntimeException expected) {
+            // The archive is not valid.
+        }
+
+        ArchiveStore archiveStore =
+                store.allocateArchiveStore(framework, 1, new FileInputStream(bundleJar));
+        assertEquals(1, archiveStore.getGeneration());
+
+        store.stop();
+    }
+
+    @Test
+    public void removeArchiveStoreMakesOlderGenerationCurrent() throws Exception {
+        Store store = createStore(clock);
+        Papoose framework = new Papoose(store, new ScheduledThreadPoolExecutor(10));
+        store.start();
+        File bundleJar = new File("./target/bundle.jar");
+        store.allocateArchiveStore(framework, 1, new FileInputStream(bundleJar));
+        store.allocateArchiveStore(framework, 1, new FileInputStream(bundleJar));
+
+        store.removeArchiveStore(1, 1);
+
+        ArchiveStore archiveStore = store.loadArchiveStore(framework, 1);
+        checkArchiveStore(archiveStore, framework);
 
         store.stop();
     }

@@ -21,7 +21,7 @@ public interface Store {
      * Clear the space for use by the store. When pointing a store at a new space it is usually a
      * good practice to clear the space before using it for the first time.
      *
-     * <p>This method will perform what ever steps that are needed to ensure the safe use of the
+     * <p>This method will perform whatever steps that are needed to ensure the safe use of the
      * space by this store.
      *
      * @throws PapooseException if an error occurs while clearing this space
@@ -95,6 +95,19 @@ public interface Store {
      */
     ArchiveStore allocateArchiveStore(Papoose framework, long bundleId, InputStream inputStream)
             throws BundleException;
+
+    /**
+     * Removes the archive store of one generation of a bundle. The bundle manager calls this method
+     * when a bundle update fails after {@link #allocateArchiveStore}, and when it removes an old
+     * generation of an updated bundle. The caller closes the archive store first. After this call,
+     * {@link #loadArchiveStore} loads the newest generation that remains, and {@link
+     * #allocateArchiveStore} gives the number after the newest generation that remains.
+     *
+     * @param bundleId the identifier of the bundle
+     * @param generation the generation number of the archive store
+     * @throws BundleException if the store cannot remove the archive store
+     */
+    void removeArchiveStore(long bundleId, int generation) throws BundleException;
 
     /**
      * Loads the archive store of the current generation of a bundle. The bundle manager calls this

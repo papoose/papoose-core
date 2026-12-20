@@ -27,6 +27,14 @@ public class TmpFileMemoryStoreTest extends BaseStoreTest {
     public void testLoadArchiveStore() throws Exception {}
 
     /**
+     * Tmp file memory stores do not support persistent archive stores
+     *
+     * @throws Exception if an error occurs
+     */
+    @Test
+    public void removeArchiveStoreMakesOlderGenerationCurrent() throws Exception {}
+
+    /**
      * Tmp file memory stores do not support persistent bundle stores
      *
      * @throws Exception if an error occurs

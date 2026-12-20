@@ -21,6 +21,7 @@ import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.descriptions.LazyActivationDescription;
 import org.papoose.core.spi.ArchiveStore;
 import org.papoose.core.spi.BundleStore;
+import org.papoose.core.spi.LocationMapper;
 import org.papoose.core.spi.ProtectionDomainFactory;
 import org.papoose.core.spi.Solution;
 import org.papoose.core.spi.Store;
@@ -29,6 +30,7 @@ import org.papoose.core.util.SecurityUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -53,6 +55,7 @@ import java.util.logging.Logger;
  */
 public class BundleManager {
     private static final String CLASS_NAME = BundleManager.class.getName();
+    private static final int NO_RESTART = -1;
     private final Logger logger = Logger.getLogger(CLASS_NAME);
     private final ReadWriteLock readWriteLock = new ReentrantReadWriteLock();
     private final Map<String, BundleController> locations = new HashMap<>();
@@ -489,7 +492,9 @@ public class BundleManager {
 
     /**
      * Resolves a dynamic import of a bundle. The method finishes the resolution of each other
-     * bundle in the solutions of the resolver.
+     * bundle in the solutions of the resolver. The method adds one to the reference count of the
+     * export of the wire that it returns. The caller adds the wire to the wires of the class loader
+     * of the bundle.
      *
      * @param target the bundle that imports the package
      * @param importDescription the import description of the package
@@ -518,6 +523,7 @@ public class BundleManager {
 
                 if (solutionGeneration == targetGeneration) {
                     result = solution.getWires().iterator().next();
+                    result.getExportDescription().incrementReferenceCount();
                 } else {
                     finishResolution(solution);
                 }
@@ -743,16 +749,16 @@ public class BundleManager {
     }
 
     /**
-     * Starts a bundle generation. If the generation is {@code ACTIVE}, the method does nothing. If
-     * {@code options} is not {@link Bundle#START_TRANSIENT}, the method sets the autostart setting
-     * of the bundle to {@link AutostartSetting#ACTIVATION_POLICY} for a lazy activation policy, or
-     * to {@link AutostartSetting#EAGER} for other bundles. The method resolves the bundle if its
-     * state is {@code INSTALLED}.
+     * Starts a bundle generation. If the generation is {@code ACTIVE}, the method does nothing.
+     * Otherwise, the method first records the autostart setting for {@code options}, as {@link
+     * BundleController#recordAutostart(int)} says. The method resolves the bundle if its state is
+     * {@code INSTALLED}.
      *
-     * <p>For a lazy activation policy, the first call sets the state to {@code STARTING}, fires a
-     * {@code LAZY_ACTIVATION} bundle event and returns. A later call with {@link
-     * Bundle#START_ACTIVATION_POLICY} also returns. In all other cases, the method calls {@link
-     * #performActivation(BundleGeneration)}.
+     * <p>If {@code options} has {@link Bundle#START_ACTIVATION_POLICY} and the activation policy of
+     * the bundle is lazy, the bundle waits for lazy activation. The first call sets the state to
+     * {@code STARTING}, turns on lazy activation in the class loader, fires a {@code
+     * LAZY_ACTIVATION} bundle event and returns. A later call returns. In all other cases, the
+     * method calls {@link #performActivation(BundleGeneration)}.
      *
      * @param bundleGeneration the bundle generation to start
      * @param options the options of {@link Bundle#start(int)}
@@ -776,35 +782,28 @@ public class BundleManager {
             }
 
             BundleController bundleController = bundleGeneration.getBundleController();
-            ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
-            LazyActivationDescription lazyActivationDescription =
-                    archiveStore.getLazyActivationDescription();
-            if (options != Bundle.START_TRANSIENT) {
-                if (lazyActivationDescription.isLazyActivation()) {
-                    bundleController.setAutostart(AutostartSetting.ACTIVATION_POLICY);
-                } else {
-                    bundleController.setAutostart(AutostartSetting.EAGER);
-                }
-            }
+            bundleController.recordAutostart(options);
 
             if (bundleGeneration.getState() == Bundle.INSTALLED) {
-                if (!resolve(bundleGeneration.getBundleController())) {
+                if (!resolve(bundleController)) {
                     throw new BundleException("Unable to resolve bundle");
                 }
             }
 
-            if (lazyActivationDescription.isLazyActivation()) {
+            ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
+            LazyActivationDescription lazyActivationDescription =
+                    archiveStore.getLazyActivationDescription();
+            boolean usePolicy = (options & Bundle.START_ACTIVATION_POLICY) != 0;
+            if (usePolicy && lazyActivationDescription.isLazyActivation()) {
                 if (bundleGeneration.getState() != Bundle.STARTING) {
                     bundleGeneration.setState(Bundle.STARTING);
 
+                    bundleGeneration.getClassLoader().setLazyActivation(true);
+
                     fireBundleEvent(new BundleEvent(BundleEvent.LAZY_ACTIVATION, bundleController));
-
-                    return;
                 }
 
-                if (options == Bundle.START_ACTIVATION_POLICY) {
-                    return;
-                }
+                return;
             }
 
             bundleGeneration.setState(Bundle.STARTING);
@@ -915,20 +914,25 @@ public class BundleManager {
     }
 
     /**
-     * Stops a bundle generation. If {@code options} is not {@link Bundle#STOP_TRANSIENT}, the
-     * method sets the autostart setting of the bundle to {@link AutostartSetting#STOPPED}. If the
-     * generation is not {@code ACTIVE}, the method does nothing more.
+     * Stops a bundle generation. If {@code options} does not have {@link Bundle#STOP_TRANSIENT},
+     * the method sets the autostart setting of the bundle to {@link AutostartSetting#STOPPED}. If
+     * the generation is not {@code ACTIVE} and does not wait for lazy activation, the method does
+     * nothing more.
      *
-     * <p>For an active generation, the method sets the state to {@code STOPPING} and fires a {@code
-     * STOPPING} bundle event. It calls {@link #performDeactivation(BundleController)}, unregisters
-     * the services of the bundle and clears the listeners of the bundle. Then it sets the state to
-     * {@code RESOLVED} and fires a {@code STOPPED} bundle event.
+     * <p>For an active generation, or a generation that waits for lazy activation, the method turns
+     * off lazy activation in the class loader, sets the state to {@code STOPPING} and fires a
+     * {@code STOPPING} bundle event. It calls {@link #performDeactivation(BundleController)},
+     * unregisters the services of the bundle, releases the services that the bundle uses and clears
+     * the listeners of the bundle. If the bundle is uninstalled during the deactivation, the method
+     * throws a {@link BundleException} at this step. Otherwise, it sets the state to {@code
+     * RESOLVED} and fires a {@code STOPPED} bundle event.
      *
      * @param bundleGeneration the bundle generation to stop
      * @param options the options of {@link Bundle#stop(int)}
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
-     *     seconds, if an interrupt stops that wait, or if the deactivation throws an exception. For
-     *     a failed deactivation, the method completes the stop before it throws the exception.
+     *     seconds, if an interrupt stops that wait, if the bundle is uninstalled during the
+     *     deactivation, or if the deactivation throws an exception. For a failed deactivation, the
+     *     method completes the stop before it throws the exception.
      */
     public void beginStop(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
@@ -938,13 +942,16 @@ public class BundleManager {
 
             BundleController bundleController = bundleGeneration.getBundleController();
 
-            if (options != Bundle.STOP_TRANSIENT) {
+            if ((options & Bundle.STOP_TRANSIENT) == 0) {
                 bundleController.setAutostart(AutostartSetting.STOPPED);
             }
 
-            if (bundleGeneration.getState() != Bundle.ACTIVE) {
+            if (bundleGeneration.getState() != Bundle.ACTIVE
+                    && !isWaitingForLazyActivation(bundleGeneration)) {
                 return;
             }
+
+            bundleGeneration.getClassLoader().setLazyActivation(false);
 
             bundleGeneration.setState(Bundle.STOPPING);
 
@@ -957,9 +964,16 @@ public class BundleManager {
                 throwable = t;
             }
 
-            framework.getServiceRegistry().unregister(bundleController);
+            ServiceRegistry serviceRegistry = framework.getServiceRegistry();
+            serviceRegistry.unregister(bundleController);
+            serviceRegistry.ungetService(bundleController);
 
             bundleController.clearListeners();
+
+            if (bundleGeneration.getState() == Bundle.UNINSTALLED) {
+                throw new BundleException(
+                        "Bundle was uninstalled while its activator stopped", throwable);
+            }
 
             bundleGeneration.setState(Bundle.RESOLVED);
 
@@ -974,6 +988,23 @@ public class BundleManager {
         } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
+    }
+
+    /**
+     * Returns {@code true} if a generation waits for lazy activation. Such a generation is in the
+     * {@code STARTING} state, and its class loader activates it at the first class load.
+     *
+     * @param generation the generation
+     * @return {@code true} if the generation waits for lazy activation
+     */
+    private static boolean isWaitingForLazyActivation(Generation generation) {
+        if (!(generation instanceof BundleGeneration) || generation.getState() != Bundle.STARTING) {
+            return false;
+        }
+
+        BundleClassLoader classLoader = ((BundleGeneration) generation).getClassLoader();
+
+        return classLoader != null && classLoader.isLazyActivation();
     }
 
     /**
@@ -1114,6 +1145,367 @@ public class BundleManager {
             if (lock != null) {
                 lock.unlock();
             }
+        }
+    }
+
+    /**
+     * Updates a bundle from an input stream. The method installs the new archive as a new
+     * generation of the same bundle. The bundle keeps its id, location and autostart setting.
+     *
+     * <p>The method takes these steps:
+     *
+     * <ol>
+     *   <li>If the state of the current generation is {@code ACTIVE}, {@code STARTING} or {@code
+     *       STOPPING}, the method stops it with {@link Bundle#STOP_TRANSIENT} through the start
+     *       manager. A {@link BundleException} from the stop ends the update.
+     *   <li>If {@code inputStream} is {@code null}, the method opens the {@code
+     *       Bundle-UpdateLocation} URL of the current generation, or else the location of the
+     *       bundle through the {@link LocationMapper} of the framework.
+     *   <li>The method installs the new generation and makes it current. The caller must have
+     *       {@link AdminPermission#LIFECYCLE} for the bundle with the new generation.
+     *   <li>If no bundle imports an export of the old generation or requires the old generation,
+     *       the method removes the old generation and its archive store. Otherwise, the old
+     *       generation stays in the resolver until {@link
+     *       #removeStaleGenerations(BundleController)} removes it.
+     *   <li>The method fires an {@code UPDATED} bundle event.
+     *   <li>If the old generation was {@code ACTIVE}, the method starts the new generation with
+     *       {@link Bundle#START_TRANSIENT}. If the old generation waited for lazy activation, the
+     *       method also gives {@link Bundle#START_ACTIVATION_POLICY}. A failure of this start gives
+     *       a framework {@code ERROR} event.
+     * </ol>
+     *
+     * <p>If the install of the new generation fails, the method removes the new archive store,
+     * keeps the old generation as the current generation and starts it again as step 6 says. Then
+     * the method throws the exception. The method fires no {@code UPDATED} event in this case.
+     *
+     * <p>The method always closes the input stream. The caller holds the write lock of the bundle.
+     *
+     * @param bundle the bundle to update
+     * @param inputStream the stream of the new bundle archive, or {@code null}
+     * @throws BundleException if the stop fails, if the method cannot open the stream, if the new
+     *     archive is not a valid bundle, if an installed bundle of a different bundle has the same
+     *     symbolic name and version, or if the install fails. The method also throws this exception
+     *     if an interrupt stops the wait for the write lock of this bundle manager.
+     * @throws SecurityException if the caller does not have {@link AdminPermission#LIFECYCLE} for
+     *     the bundle with the new generation
+     */
+    public void update(BundleController bundle, InputStream inputStream) throws BundleException {
+        Generation oldGeneration = bundle.getCurrentGeneration();
+        int restartOptions = restartOptions(oldGeneration);
+
+        try {
+            stopForUpdate(oldGeneration);
+        } catch (BundleException be) {
+            closeStream(inputStream);
+            throw be;
+        }
+
+        Generation newGeneration;
+        try {
+            newGeneration = installUpdate(bundle, oldGeneration, inputStream);
+        } catch (BundleException | SecurityException e) {
+            restart(bundle, oldGeneration, restartOptions);
+            throw e;
+        }
+
+        fireBundleEvent(new BundleEvent(BundleEvent.UPDATED, bundle));
+
+        restart(bundle, newGeneration, restartOptions);
+    }
+
+    /**
+     * Returns the start options that restart a generation after an update.
+     *
+     * @param generation the current generation before the update
+     * @return the start options, or {@link #NO_RESTART} if the update does not restart the bundle
+     */
+    private static int restartOptions(Generation generation) {
+        if (generation.getState() == Bundle.ACTIVE) {
+            return Bundle.START_TRANSIENT;
+        }
+        if (isWaitingForLazyActivation(generation)) {
+            return Bundle.START_TRANSIENT | Bundle.START_ACTIVATION_POLICY;
+        }
+
+        return NO_RESTART;
+    }
+
+    private void stopForUpdate(Generation generation) throws BundleException {
+        if (!(generation instanceof BundleGeneration)) {
+            return;
+        }
+
+        int state = generation.getState();
+        if (state == Bundle.ACTIVE || state == Bundle.STARTING || state == Bundle.STOPPING) {
+            framework.requestStop((BundleGeneration) generation, Bundle.STOP_TRANSIENT);
+        }
+    }
+
+    private void restart(BundleController bundle, Generation generation, int options) {
+        if (options == NO_RESTART || !(generation instanceof BundleGeneration)) {
+            return;
+        }
+
+        try {
+            framework.requestStart((BundleGeneration) generation, options);
+        } catch (BundleException be) {
+            fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, be));
+        }
+    }
+
+    private Generation installUpdate(
+            BundleController bundle, Generation oldGeneration, InputStream inputStream)
+            throws BundleException {
+        InputStream source = inputStream;
+        try {
+            if (source == null) {
+                source = openUpdateStream(bundle, oldGeneration);
+            }
+
+            try {
+                writeLock();
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new BundleException("Request for update interrupted", ie);
+            }
+
+            try {
+                return replaceGeneration(bundle, oldGeneration, source);
+            } finally {
+                writeUnlock();
+            }
+        } finally {
+            closeStream(source);
+        }
+    }
+
+    private InputStream openUpdateStream(BundleController bundle, Generation generation)
+            throws BundleException {
+        URL updateLocation = generation.getArchiveStore().getBundleUpdateLocation();
+        String location = bundle.getBundleStore().getLocation();
+
+        try {
+            if (updateLocation != null) {
+                return updateLocation.openStream();
+            }
+
+            LocationMapper mapper =
+                    (LocationMapper) framework.getProperty(LocationMapper.LOCATION_MANAGER);
+
+            return mapper.mapLocationString(location);
+        } catch (IOException | PapooseException e) {
+            throw new BundleException("Unable to open a stream to update bundle " + location, e);
+        }
+    }
+
+    /**
+     * Installs a new generation from a stream and makes it the current generation. The caller holds
+     * the write lock of this bundle manager. If the install fails, the old generation stays current
+     * and the method removes the new archive store.
+     */
+    private Generation replaceGeneration(
+            BundleController bundle, Generation oldGeneration, InputStream inputStream)
+            throws BundleException {
+        long bundleId = bundle.getBundleId();
+
+        ArchiveStore archiveStore;
+        try {
+            archiveStore = store.allocateArchiveStore(framework, bundleId, inputStream);
+        } catch (RuntimeException e) {
+            throw new BundleException("Unable to update bundle " + bundleId, e);
+        }
+
+        Generation newGeneration;
+        NameVersionKey key;
+        try {
+            key = obtainUpdateKey(bundle, archiveStore);
+
+            BundleUtils.processNativeCodeDescriptions(framework, archiveStore);
+
+            BundleUtils.confirmRequiredExecutionEnvironment(
+                    framework, archiveStore.getBundleRequiredExecutionEnvironment());
+
+            newGeneration = BundleUtils.allocateGeneration(framework, bundle, archiveStore);
+
+            bundle.getGenerations().put(archiveStore.getGeneration(), newGeneration);
+            bundle.setCurrentGeneration(newGeneration);
+
+            SecurityUtils.checkAdminPermission(bundle, AdminPermission.LIFECYCLE);
+            if (newGeneration instanceof ExtensionGeneration) {
+                SecurityUtils.checkAdminPermission(bundle, AdminPermission.EXTENSIONLIFECYCLE);
+            }
+        } catch (BundleException | SecurityException e) {
+            discardGeneration(bundle, oldGeneration, archiveStore, e);
+            throw e;
+        } catch (RuntimeException e) {
+            BundleException be = new BundleException("Unable to update bundle " + bundleId, e);
+            discardGeneration(bundle, oldGeneration, archiveStore, be);
+            throw be;
+        }
+
+        nameVersions.values().remove(oldGeneration);
+        if (key != null) {
+            nameVersions.put(key, newGeneration);
+        }
+
+        if (!isInUse(oldGeneration)) {
+            try {
+                dropGeneration(bundle, oldGeneration);
+            } catch (BundleException be) {
+                logger.log(Level.WARNING, "Unable to remove old generation of " + bundleId, be);
+            }
+        }
+
+        framework.getResolver().added(newGeneration);
+
+        bundle.getBundleStore().markModified();
+
+        newGeneration.setState(Bundle.INSTALLED);
+
+        return newGeneration;
+    }
+
+    /**
+     * Returns the key of the symbolic name and the version of the archive store of an update.
+     *
+     * @param bundle the bundle that the method updates
+     * @param archiveStore the archive store of the new generation
+     * @return the key, or {@code null} if the archive store has no symbolic name
+     * @throws BundleException if a different installed bundle has the same symbolic name and
+     *     version
+     */
+    private NameVersionKey obtainUpdateKey(BundleController bundle, ArchiveStore archiveStore)
+            throws BundleException {
+        String symbolicName = archiveStore.getBundleSymbolicName();
+        if (symbolicName == null) {
+            return null;
+        }
+
+        NameVersionKey key = new NameVersionKey(symbolicName, archiveStore.getBundleVersion());
+        Generation holder = nameVersions.get(key);
+        if (holder != null && holder.getBundleController() != bundle) {
+            throw new BundleException(
+                    "Bundle already registered with name "
+                            + key.getSymbolicName()
+                            + " and version "
+                            + key.getVersion());
+        }
+
+        return key;
+    }
+
+    private void discardGeneration(
+            BundleController bundle,
+            Generation oldGeneration,
+            ArchiveStore archiveStore,
+            Exception failure) {
+        int generation = archiveStore.getGeneration();
+
+        bundle.getGenerations().remove(generation);
+        bundle.setCurrentGeneration(oldGeneration);
+
+        archiveStore.close();
+        try {
+            store.removeArchiveStore(bundle.getBundleId(), generation);
+        } catch (BundleException be) {
+            failure.addSuppressed(be);
+        }
+    }
+
+    /**
+     * Returns {@code true} if a bundle uses a generation. A bundle uses a generation if it imports
+     * an export of the generation, or if one of its generations requires the generation through
+     * {@code Require-Bundle}. The caller holds the write lock of this bundle manager.
+     *
+     * @param generation the generation
+     * @return {@code true} if a bundle uses the generation
+     */
+    private boolean isInUse(Generation generation) {
+        for (ExportDescription description : generation.getArchiveStore().getExportDescriptions()) {
+            if (description.getReferenceCount() > 0) {
+                return true;
+            }
+        }
+
+        for (BundleController bundle : installedBundles.values()) {
+            for (Generation candidate : bundle.getGenerations().values()) {
+                if (candidate instanceof BundleGeneration
+                        && ((BundleGeneration) candidate)
+                                .getRequiredBundles()
+                                .contains(generation)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Removes a generation that is not the current generation of a bundle. The method tells the
+     * resolver to remove the generation and subtracts one from the reference count of each export
+     * that a wire of the generation uses. It detaches the attached fragments, removes the class
+     * loader, closes the archive store and removes the archive store from the store.
+     */
+    private void dropGeneration(BundleController bundle, Generation generation)
+            throws BundleException {
+        removeGeneration(generation);
+        if (generation instanceof BundleGeneration) {
+            detach((BundleGeneration) generation);
+        }
+
+        bundle.getGenerations().remove(generation.getGeneration());
+
+        generation.getArchiveStore().close();
+        store.removeArchiveStore(bundle.getBundleId(), generation.getGeneration());
+    }
+
+    /**
+     * Removes each generation of a bundle that is not the current generation. An update keeps the
+     * old generation of a bundle while other bundles use its exports. For each such generation, the
+     * method tells the resolver to remove the generation and subtracts one from the reference count
+     * of each export that a wire of the generation uses. It detaches the attached fragments,
+     * removes the class loader and removes the archive store from the store.
+     *
+     * <p>The caller holds the write lock of this bundle manager.
+     *
+     * @param bundle the bundle
+     * @throws BundleException if the store cannot remove an archive store. The method removes the
+     *     other generations first.
+     */
+    public void removeStaleGenerations(BundleController bundle) throws BundleException {
+        Generation current = bundle.getCurrentGeneration();
+        List<Generation> stale = new ArrayList<>(bundle.getGenerations().values());
+        stale.remove(current);
+
+        BundleException failure = null;
+        for (Generation generation : stale) {
+            try {
+                dropGeneration(bundle, generation);
+            } catch (BundleException be) {
+                if (failure == null) {
+                    failure = be;
+                } else {
+                    failure.addSuppressed(be);
+                }
+            }
+        }
+
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    private void closeStream(InputStream inputStream) {
+        if (inputStream == null) {
+            return;
+        }
+
+        try {
+            inputStream.close();
+        } catch (IOException ioe) {
+            // A failure to close the stream does not change the result of the update.
+            logger.log(Level.FINEST, "Unable to close stream", ioe);
         }
     }
 

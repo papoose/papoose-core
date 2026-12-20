@@ -586,7 +586,8 @@ public final class Util {
     /**
      * Parses lazy activation directives and gives each directive to an object through {@link
      * #callSetter(Object, String, Object)}. A directive has the form {@code key:=value}. The {@code
-     * include} and {@code exclude} directives become sets of package names.
+     * include} and {@code exclude} directives become sets of package names. The method ignores
+     * white space around each package name.
      *
      * @param string the directives
      * @param pojo the object that receives the directives through its setters
@@ -631,7 +632,8 @@ public final class Util {
                             String[] packageNames = ((String) argument).split(",");
                             Set<String> set = new HashSet<>(packageNames.length);
 
-                            for (String packageName : packageNames) {
+                            for (String element : packageNames) {
+                                String packageName = element.trim();
                                 if (!isValidPackageName(packageName)) {
                                     throw new BundleException(
                                             "Malformed package name: " + packageName);
@@ -644,7 +646,8 @@ public final class Util {
                             String[] packageNames = ((String) argument).split(",");
                             Set<String> set = new HashSet<>(packageNames.length);
 
-                            for (String packageName : packageNames) {
+                            for (String element : packageNames) {
+                                String packageName = element.trim();
                                 if (!isValidPackageName(packageName)) {
                                     throw new BundleException(
                                             "Malformed package name: " + packageName);

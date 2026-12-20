@@ -7,8 +7,14 @@ package org.papoose.core;
 public enum AutostartSetting {
     /** The bundle is not persistently started. */
     STOPPED,
-    /** The bundle is persistently started, and its activation policy is not lazy. */
+    /**
+     * The bundle is persistently started without {@code START_ACTIVATION_POLICY}. The bundle is
+     * activated when it starts, whatever its declared activation policy.
+     */
     EAGER,
-    /** The bundle is persistently started, and its activation policy is lazy. */
+    /**
+     * The bundle is persistently started with {@code START_ACTIVATION_POLICY}. The bundle starts
+     * with its declared activation policy.
+     */
     ACTIVATION_POLICY
 }

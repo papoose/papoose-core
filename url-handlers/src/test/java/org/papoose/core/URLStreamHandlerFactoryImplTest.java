@@ -3,6 +3,7 @@
 
 package org.papoose.core;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.After;
@@ -50,5 +51,16 @@ public class URLStreamHandlerFactoryImplTest {
                         .createURLStreamHandler("papoosetest");
 
         assertTrue(handler instanceof ServiceBasedURLStreamHandler);
+    }
+
+    @Test
+    public void builtInHttpHandlerIsNotReplacedByServiceProxy() {
+        System.clearProperty(PROPERTY);
+
+        URLStreamHandler handler =
+                new URLStreamHandlerFactoryImpl(new URLStreamHandlerServiceImpl())
+                        .createURLStreamHandler("http");
+
+        assertFalse(handler instanceof ServiceBasedURLStreamHandler);
     }
 }

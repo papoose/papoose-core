@@ -29,6 +29,14 @@ public class MemoryStoreTest extends BaseStoreTest {
     public void testLoadArchiveStore() throws Exception {}
 
     /**
+     * Memory stores do not support persistent archive stores
+     *
+     * @throws Exception if an error occurs
+     */
+    @Test
+    public void removeArchiveStoreMakesOlderGenerationCurrent() throws Exception {}
+
+    /**
      * Memory stores do not support persistent bundle stores
      *
      * @throws Exception if an error occurs

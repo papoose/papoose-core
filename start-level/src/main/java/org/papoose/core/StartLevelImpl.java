@@ -16,8 +16,10 @@ import org.papoose.core.spi.StartLevelStore;
 import org.papoose.core.spi.StartManager;
 import org.papoose.core.util.SerialExecutor;
 
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * Implements the OSGi start level service.
@@ -27,14 +29,12 @@ import java.util.Set;
  */
 public class StartLevelImpl implements StartManager, StartLevel, SynchronousBundleListener {
     private final Object lock = new Object();
-    private final Set<StartedState> started = new HashSet<>();
     private volatile Papoose framework;
     private volatile StartManager savedStartManager;
     private volatile SerialExecutor serialExecutor;
     private volatile StartLevelStore store;
     private volatile ServiceRegistration serviceRegistration;
     private volatile int startLevel = 0;
-    private volatile int initialBundleStartLevel = 1;
 
     /**
      * Starts the service for a framework.
@@ -95,44 +95,50 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         serviceRegistration = null;
         store = null;
         framework = null;
-
-        started.clear();
     }
 
+    /**
+     * Starts a bundle if the active start level is at or above the start level of the bundle.
+     * Otherwise, the method records the autostart setting for {@code options}, and a later increase
+     * of the active start level starts the bundle.
+     *
+     * @param bundle the bundle generation to start
+     * @param options the options of {@link Bundle#start(int)}
+     * @throws BundleException if the start level of the bundle is not met and {@code options} has
+     *     {@link Bundle#START_TRANSIENT}, or if the bundle manager cannot start the bundle
+     */
     @Override
     public void start(BundleGeneration bundle, int options) throws BundleException {
         synchronized (lock) {
             BundleController bundleController = bundle.getBundleController();
 
-            try {
-                if (startLevel >= getBundleStartLevel(bundleController)) {
-                    BundleManager bundleManager = framework.getBundleManager();
-                    bundleManager.beginStart(
-                            (BundleGeneration) bundleController.getCurrentGeneration(), options);
+            if (startLevel < getBundleStartLevel(bundleController)) {
+                if ((options & Bundle.START_TRANSIENT) != 0) {
+                    throw new BundleException("The start level of the bundle is not met");
                 }
-            } finally {
-                started.add(new StartedState(bundleController, options));
+
+                bundleController.recordAutostart(options);
+                return;
             }
+
+            BundleManager bundleManager = framework.getBundleManager();
+            bundleManager.beginStart(bundle, options);
         }
     }
 
+    /**
+     * Stops a bundle through the bundle manager.
+     *
+     * @param bundle the bundle generation to stop
+     * @param options the options of {@link Bundle#stop(int)}
+     * @throws BundleException if the bundle manager cannot stop the bundle
+     */
     @Override
     public void stop(BundleGeneration bundle, int options) throws BundleException {
         synchronized (lock) {
-            BundleController bundleController = bundle.getBundleController();
+            BundleManager bundleManager = framework.getBundleManager();
 
-            if (bundleController.getState() == Bundle.ACTIVE) {
-                started.remove(new StartedState(bundleController));
-
-                BundleManager bundleManager = framework.getBundleManager();
-                try {
-                    bundleManager.beginStop(
-                            (BundleGeneration) bundleController.getCurrentGeneration(), options);
-                } catch (BundleException be) {
-                    bundleManager.fireFrameworkEvent(
-                            new FrameworkEvent(FrameworkEvent.ERROR, bundleController, be));
-                }
-            }
+            bundleManager.beginStop(bundle, options);
         }
     }
 
@@ -145,22 +151,58 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         serialExecutor.execute(new SetStartLevel(desiredStartLevel));
     }
 
+    /**
+     * Returns the start level of a bundle. The start level of the System Bundle is 0.
+     *
+     * @param bundle the bundle
+     * @return the start level of the bundle
+     */
     @Override
     public int getBundleStartLevel(Bundle bundle) {
+        if (bundle.getBundleId() == 0) {
+            return 0;
+        }
+
         return store.getBundleStartLevel(bundle);
     }
 
+    /**
+     * Sets the start level of a bundle in the store. Then the service compares the start level of
+     * the bundle with the active start level, in a different thread. If the start level of the
+     * bundle is at or below the active start level and the autostart setting of the bundle is not
+     * {@link AutostartSetting#STOPPED}, the service starts the bundle with {@link
+     * Bundle#START_TRANSIENT}, and also with {@link Bundle#START_ACTIVATION_POLICY} for {@link
+     * AutostartSetting#ACTIVATION_POLICY}. If the start level of the bundle is above the active
+     * start level, the service stops the bundle with {@link Bundle#STOP_TRANSIENT}. A failure of
+     * the start or the stop gives a framework {@code ERROR} event.
+     *
+     * @param bundle the bundle
+     * @param startLevel the new start level of the bundle
+     */
     @Override
     public void setBundleStartLevel(Bundle bundle, int startLevel) {
         store.setBundleStartLevel(bundle, startLevel);
+
+        serialExecutor.execute(new ApplyBundleStartLevel((BundleController) bundle));
     }
 
+    /**
+     * Returns the initial bundle start level from the store.
+     *
+     * @return the start level that the service gives to each new bundle
+     */
     public int getInitialBundleStartLevel() {
-        return initialBundleStartLevel;
+        return store.getInitialBundleStartLevel();
     }
 
+    /**
+     * Sets the initial bundle start level in the store. A bundle that is already installed keeps
+     * its start level.
+     *
+     * @param initialBundleStartLevel the start level that the service gives to each new bundle
+     */
     public void setInitialBundleStartLevel(int initialBundleStartLevel) {
-        this.initialBundleStartLevel = initialBundleStartLevel;
+        store.setInitialBundleStartLevel(initialBundleStartLevel);
     }
 
     @Override
@@ -174,81 +216,118 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
                 == AutostartSetting.ACTIVATION_POLICY;
     }
 
+    /**
+     * Handles the bundle events of the framework. For an {@code INSTALLED} event, the method stores
+     * the start level of the bundle, and starts the bundle if it is persistently started and its
+     * start level is met. For an {@code UNINSTALLED} event, the method removes the start level of
+     * the bundle from the store.
+     *
+     * @param bundleEvent the bundle event
+     */
     @Override
     public void bundleChanged(BundleEvent bundleEvent) {
         if (bundleEvent.getType() == BundleEvent.INSTALLED) {
             BundleController bundle = (BundleController) bundleEvent.getBundle();
 
-            if (isBundlePersistentlyStarted(bundle)) {
-                started.add(new StartedState(bundle));
-                try {
-                    start((BundleGeneration) bundle.getCurrentGeneration(), Bundle.START_TRANSIENT);
-                } catch (BundleException e) {
-                    framework
-                            .getBundleManager()
-                            .fireFrameworkEvent(
-                                    new FrameworkEvent(FrameworkEvent.ERROR, bundle, e));
+            int bundleStartLevel = store.getBundleStartLevel(bundle);
+            store.setBundleStartLevel(bundle, bundleStartLevel);
+
+            if (startLevel >= bundleStartLevel
+                    && bundle.getAutostartSetting() != AutostartSetting.STOPPED) {
+                synchronized (lock) {
+                    startPersistent(framework.getBundleManager(), bundle);
                 }
             }
         } else if (bundleEvent.getType() == BundleEvent.UNINSTALLED) {
             BundleController bundle = (BundleController) bundleEvent.getBundle();
 
             store.clearBundleStartLevel(bundle);
-            started.remove(new StartedState(bundle));
-            try {
-                stop((BundleGeneration) bundle.getCurrentGeneration(), Bundle.STOP_TRANSIENT);
-            } catch (BundleException e) {
-                framework
-                        .getBundleManager()
-                        .fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, e));
-            }
         }
     }
 
-    private static class StartedState {
-        private final BundleController bundleController;
-        private volatile int options;
-
-        private StartedState(BundleController bundleController) {
-            this(bundleController, Bundle.START_TRANSIENT);
-        }
-
-        private StartedState(BundleController bundleController, int options) {
-            assert bundleController != null;
-
-            this.bundleController = bundleController;
-            this.options = options;
-        }
-
-        public BundleController getBundleController() {
-            return bundleController;
-        }
-
-        public int getOptions() {
-            return options;
-        }
-
-        public void clearOptions() {
-            options = Bundle.START_TRANSIENT;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
+    /**
+     * Returns the installed bundles that the active start level controls, in the order of bundle
+     * id. The system bundle, uninstalled bundles and fragment bundles are not in the result.
+     *
+     * @param bundleManager the bundle manager
+     * @return the bundles
+     */
+    private static List<BundleController> controlledBundles(BundleManager bundleManager) {
+        List<BundleController> result = new ArrayList<>();
+        for (BundleController bundle : bundleManager.getBundles()) {
+            if (bundle.getBundleId() == 0 || bundle.getState() == Bundle.UNINSTALLED) {
+                continue;
             }
-            if (o == null || getClass() != o.getClass()) {
-                return false;
+            if (bundle.getCurrentGeneration() instanceof BundleGeneration) {
+                result.add(bundle);
             }
-
-            StartedState that = (StartedState) o;
-
-            return bundleController.equals(that.bundleController);
         }
 
-        @Override
-        public int hashCode() {
-            return bundleController.hashCode();
+        result.sort(Comparator.comparingLong(BundleController::getBundleId));
+
+        return result;
+    }
+
+    /**
+     * Starts a bundle whose autostart setting is not {@link AutostartSetting#STOPPED}. The start
+     * uses {@link Bundle#START_TRANSIENT}, and also {@link Bundle#START_ACTIVATION_POLICY} for
+     * {@link AutostartSetting#ACTIVATION_POLICY}. A failure gives a framework {@code ERROR} event.
+     *
+     * @param bundleManager the bundle manager
+     * @param bundle the bundle to start
+     */
+    private static void startPersistent(BundleManager bundleManager, BundleController bundle) {
+        AutostartSetting setting = bundle.getAutostartSetting();
+        if (setting == AutostartSetting.STOPPED
+                || !(bundle.getCurrentGeneration() instanceof BundleGeneration)) {
+            return;
+        }
+
+        int options = Bundle.START_TRANSIENT;
+        if (setting == AutostartSetting.ACTIVATION_POLICY) {
+            options |= Bundle.START_ACTIVATION_POLICY;
+        }
+
+        BundleGeneration generation = (BundleGeneration) bundle.getCurrentGeneration();
+        try {
+            bundleManager.beginStart(generation, options);
+        } catch (BundleException be) {
+            bundleManager.fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, be));
+        }
+    }
+
+    private static void stopTransient(BundleManager bundleManager, BundleController bundle) {
+        BundleGeneration generation = (BundleGeneration) bundle.getCurrentGeneration();
+        try {
+            bundleManager.beginStop(generation, Bundle.STOP_TRANSIENT);
+        } catch (BundleException be) {
+            bundleManager.fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, be));
+        }
+    }
+
+    private class ApplyBundleStartLevel implements Runnable {
+        final BundleController bundle;
+
+        private ApplyBundleStartLevel(BundleController bundle) {
+            this.bundle = bundle;
+        }
+
+        public void run() {
+            BundleManager bundleManager = framework.getBundleManager();
+
+            synchronized (lock) {
+                if (bundle.getBundleId() == 0
+                        || bundle.getState() == Bundle.UNINSTALLED
+                        || !(bundle.getCurrentGeneration() instanceof BundleGeneration)) {
+                    return;
+                }
+
+                if (getBundleStartLevel(bundle) <= startLevel) {
+                    startPersistent(bundleManager, bundle);
+                } else {
+                    stopTransient(bundleManager, bundle);
+                }
+            }
         }
     }
 
@@ -265,51 +344,28 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
             BundleManager bundleManager = framework.getBundleManager();
 
             synchronized (lock) {
-                if (startLevel < desiredStartLevel) {
-                    while (startLevel < desiredStartLevel) {
-                        startLevel++;
+                List<BundleController> bundles = controlledBundles(bundleManager);
 
-                        for (StartedState startedState : started) {
-                            BundleController bundleController = startedState.getBundleController();
+                while (startLevel < desiredStartLevel) {
+                    startLevel++;
 
-                            if (startLevel
-                                    == StartLevelImpl.this.getBundleStartLevel(bundleController)) {
-                                try {
-                                    bundleManager.beginStart(
-                                            (BundleGeneration)
-                                                    bundleController.getCurrentGeneration(),
-                                            startedState.getOptions());
-                                    startedState.clearOptions();
-                                } catch (BundleException be) {
-                                    bundleManager.fireFrameworkEvent(
-                                            new FrameworkEvent(
-                                                    FrameworkEvent.ERROR, bundleController, be));
-                                }
-                            }
+                    for (BundleController bundle : bundles) {
+                        if (startLevel == getBundleStartLevel(bundle)) {
+                            startPersistent(bundleManager, bundle);
                         }
                     }
-                } else if (startLevel > desiredStartLevel) {
-                    while (startLevel > desiredStartLevel) {
-                        for (StartedState startedState : started) {
-                            BundleController bundleController = startedState.getBundleController();
+                }
 
-                            if (startLevel
-                                    == StartLevelImpl.this.getBundleStartLevel(bundleController)) {
-                                try {
-                                    bundleManager.beginStop(
-                                            (BundleGeneration)
-                                                    bundleController.getCurrentGeneration(),
-                                            Bundle.STOP_TRANSIENT);
-                                } catch (Exception e) {
-                                    bundleManager.fireFrameworkEvent(
-                                            new FrameworkEvent(
-                                                    FrameworkEvent.ERROR, bundleController, e));
-                                }
-                            }
+                Collections.reverse(bundles);
+
+                while (startLevel > desiredStartLevel) {
+                    for (BundleController bundle : bundles) {
+                        if (startLevel == getBundleStartLevel(bundle)) {
+                            stopTransient(bundleManager, bundle);
                         }
-
-                        startLevel--;
                     }
+
+                    startLevel--;
                 }
 
                 bundleManager.fireFrameworkEvent(

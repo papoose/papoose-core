@@ -202,8 +202,12 @@ public class BundleController implements Bundle {
                 throw new IllegalStateException("This bundle is uninstalled");
             }
 
+            if (!(currentGeneration instanceof BundleGeneration)) {
+                throw new BundleException("Cannot stop fragment or extension bundle");
+            }
+
             Papoose framework = getFramework();
-            BundleGeneration bundleGeneration = (BundleGeneration) getCurrentGeneration();
+            BundleGeneration bundleGeneration = (BundleGeneration) currentGeneration;
 
             framework.requestStop(bundleGeneration, options);
         } finally {
@@ -218,27 +222,7 @@ public class BundleController implements Bundle {
 
     /** {@inheritDoc} */
     public void update() throws BundleException {
-        SecurityUtils.checkAdminPermission(this, AdminPermission.LIFECYCLE);
-
-        try {
-            lock.writeLock().lockInterruptibly();
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            throw new BundleException("Request for update interrupted", ie);
-        }
-
-        try {
-            if (currentGeneration.getState() == UNINSTALLED) {
-                throw new IllegalStateException("This bundle is uninstalled");
-            }
-
-            Papoose framework = getFramework();
-            BundleGeneration bundleGeneration = (BundleGeneration) getCurrentGeneration();
-
-            // TODO: Complete this method.
-        } finally {
-            lock.writeLock().unlock();
-        }
+        update(null);
     }
 
     /** {@inheritDoc} */
@@ -257,10 +241,9 @@ public class BundleController implements Bundle {
                 throw new IllegalStateException("This bundle is uninstalled");
             }
 
-            Papoose framework = getFramework();
-            BundleGeneration bundleGeneration = (BundleGeneration) getCurrentGeneration();
+            BundleManager bundleManager = getFramework().getBundleManager();
 
-            // TODO: Complete this method.
+            bundleManager.update(this, inputStream);
         } finally {
             lock.writeLock().unlock();
         }
@@ -707,6 +690,25 @@ public class BundleController implements Bundle {
 
     void setAutostart(AutostartSetting setting) {
         bundleStore.setAutoStart(setting);
+    }
+
+    /**
+     * Records the autostart setting for the options of a start. {@link Bundle#START_TRANSIENT}
+     * keeps the setting. Otherwise, {@link Bundle#START_ACTIVATION_POLICY} gives {@link
+     * AutostartSetting#ACTIVATION_POLICY}, and no option gives {@link AutostartSetting#EAGER}.
+     *
+     * @param options the options of {@link Bundle#start(int)}
+     */
+    void recordAutostart(int options) {
+        if ((options & START_TRANSIENT) != 0) {
+            return;
+        }
+
+        if ((options & START_ACTIVATION_POLICY) != 0) {
+            setAutostart(AutostartSetting.ACTIVATION_POLICY);
+        } else {
+            setAutostart(AutostartSetting.EAGER);
+        }
     }
 
     AutostartSetting getAutostartSetting() {

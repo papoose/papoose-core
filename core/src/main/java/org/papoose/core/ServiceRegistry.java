@@ -900,6 +900,13 @@ class ServiceRegistry {
         }
     }
 
+    /**
+     * Releases each service that a bundle uses. For a service from a {@link ServiceFactory}, the
+     * method calls {@link ServiceFactory#ungetService}. A {@code Throwable} from the factory gives
+     * a framework {@code ERROR} event. After the call, the bundle is not a user of the service.
+     *
+     * @param bundleController the bundle that uses the services
+     */
     public void ungetService(BundleController bundleController) {
         synchronized (lock) {
             for (ServiceEntry entry : serviceEntries.values()) {
@@ -911,8 +918,7 @@ class ServiceRegistry {
 
                 Object service = reference.getService();
                 if (service != null) {
-                    ServiceFactory factory = (ServiceFactory) entry.getService();
-                    factory.ungetService(bundleController, entry.getRegistration(), service);
+                    releaseFactoryService(entry, bundleController, service);
                 }
 
                 entry.getUsingBundles().remove(bundleController);

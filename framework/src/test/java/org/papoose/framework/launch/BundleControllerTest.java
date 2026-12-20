@@ -5,6 +5,7 @@ package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.After;
 import org.junit.Before;
@@ -12,6 +13,7 @@ import org.junit.Test;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleException;
 import org.osgi.framework.ServiceEvent;
 import org.osgi.framework.ServiceListener;
 import org.osgi.framework.launch.Framework;
@@ -68,6 +70,21 @@ public class BundleControllerTest {
         Map<?, ?> signers = bundle.getSignerCertificates(Bundle.SIGNERS_ALL);
 
         assertTrue(signers.isEmpty());
+    }
+
+    @Test(timeout = 10000)
+    public void stopOfFragmentThrowsBundleException() throws Exception {
+        Manifest manifest = TestBundles.manifest("org.papoose.test.fragment");
+        manifest.getMainAttributes().putValue("Fragment-Host", "org.papoose.test.host");
+        InputStream fragmentJar = TestBundles.jar(manifest);
+        Bundle fragment = context.installBundle("test:fragment", fragmentJar);
+
+        try {
+            fragment.stop();
+            fail("The stop of a fragment must throw a BundleException");
+        } catch (BundleException expected) {
+            assertEquals(Bundle.INSTALLED, fragment.getState());
+        }
     }
 
     /** Adds itself as a service listener when its bundle starts. */
