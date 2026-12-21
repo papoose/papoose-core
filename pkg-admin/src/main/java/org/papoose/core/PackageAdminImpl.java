@@ -16,8 +16,7 @@ import org.osgi.service.packageadmin.RequiredBundle;
 import org.papoose.core.descriptions.ExportDescription;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -72,8 +71,12 @@ public class PackageAdminImpl implements PackageAdmin {
      * <p>The implementation checks to make sure that the bundle belongs to the same framework
      * instance as the one that this package admin service belongs to. If not, it returns null.
      *
-     * <p>The result does not include a package for which the exporting bundle does not have {@code
-     * PackagePermission[<package>, EXPORTONLY]}.
+     * <p>The result has one entry for each package that each resolved generation of the bundle
+     * exports. An old generation of an updated bundle and a generation of an uninstalled bundle
+     * that other bundles still use give entries that are removal pending. The result does not
+     * include a package for which the exporting bundle does not have {@code
+     * PackagePermission[<package>, EXPORTONLY]}, or a package that the generation imports from a
+     * different generation in place of its own export.
      *
      * @param bundle The bundle whose exported packages are to be returned, or null if all exported
      *     packages are to be returned. If the specified bundle is the system bundle (that is, the
@@ -112,86 +115,8 @@ public class PackageAdminImpl implements PackageAdmin {
                 LOGGER.warning("Bundle does not belong to the Papoose framework");
             }
 
-            final List<BundleController> bundles =
-                    Collections.unmodifiableList(
-                            Arrays.asList(framework.getBundleManager().getBundles()));
-
             for (BundleController bundleController : collectedBundles) {
-                for (Generation generation : bundleController.getGenerations().values()) {
-                    if (generation instanceof BundleGeneration) {
-                        BundleGeneration bundleGeneration = (BundleGeneration) generation;
-                        BundleClassLoader classLoader = bundleGeneration.getClassLoader();
-
-                        if (classLoader != null) {
-                            if (LOGGER.isLoggable(Level.FINEST)) {
-                                LOGGER.finest("Searching bundle " + bundleController);
-                            }
-
-                            for (ExportDescription export :
-                                    bundleGeneration.getArchiveStore().getExportDescriptions()) {
-                                Version version =
-                                        (Version)
-                                                export.getParameters()
-                                                        .get(Constants.VERSION_ATTRIBUTE);
-                                for (String packageName : export.getPackageNames()) {
-                                    PackagePermission permission =
-                                            new PackagePermission(
-                                                    packageName, PackagePermission.EXPORTONLY);
-                                    if (!bundleGeneration.hasPermission(permission)) {
-                                        continue;
-                                    }
-
-                                    Set<BundleController> importers = new HashSet<>();
-
-                                    if (LOGGER.isLoggable(Level.FINEST)) {
-                                        LOGGER.finest("Searching package " + packageName);
-                                    }
-
-                                    for (BundleController controller : bundles) {
-                                        Generation g = controller.getCurrentGeneration();
-
-                                        if (controller != bundleController
-                                                && g instanceof BundleGeneration) {
-                                            BundleGeneration bg = (BundleGeneration) g;
-                                            BundleClassLoader cl = bg.getClassLoader();
-                                            if (cl == null) {
-                                                continue;
-                                            }
-
-                                            for (Wire wire : cl.getWires()) {
-                                                if (packageName.equals(wire.getPackageName())
-                                                        && wire.getBundleGeneration()
-                                                                == bundleGeneration) {
-                                                    importers.add(controller);
-                                                    if (LOGGER.isLoggable(Level.FINEST)) {
-                                                        LOGGER.finest("Added bundle " + controller);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    ExportedPackageImpl exportedPackage =
-                                            new ExportedPackageImpl(
-                                                    packageName,
-                                                    version,
-                                                    bundleController,
-                                                    importers.toArray(
-                                                            new Bundle[importers.size()]));
-
-                                    collectedExports.add(exportedPackage);
-                                }
-                            }
-                        } else {
-                            if (LOGGER.isLoggable(Level.FINEST)) {
-                                LOGGER.finest(
-                                        "Bundle generation "
-                                                + bundleGeneration
-                                                + " seems to be unresolved");
-                            }
-                        }
-                    }
-                }
+                collectExports(bundleController, null, collectedExports);
             }
         } catch (InterruptedException ie) {
             LOGGER.log(
@@ -212,71 +137,22 @@ public class PackageAdminImpl implements PackageAdmin {
         return result;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Gets the exported packages with a name. The result has one entry for each resolved generation
+     * that exports the package. It does not include an export that the generation replaced with an
+     * import from a different generation.
+     *
+     * @param targetPackageName the name of the package
+     * @return the exported packages, or {@code null} if no resolved generation exports the package
+     */
     public ExportedPackage[] getExportedPackages(String targetPackageName) {
         Set<ExportedPackageImpl> collectedExports = new HashSet<>();
 
         try {
             readLock();
 
-            for (Bundle bundle : framework.getBundleManager().getBundles()) {
-                BundleController bundleController = (BundleController) bundle;
-
-                for (Generation generation : bundleController.getGenerations().values()) {
-                    if (generation instanceof BundleGeneration) {
-                        BundleGeneration bundleGeneration = (BundleGeneration) generation;
-                        BundleClassLoader classLoader = bundleGeneration.getClassLoader();
-
-                        if (classLoader != null) {
-                            if (LOGGER.isLoggable(Level.FINEST)) {
-                                LOGGER.finest("Searching bundle " + bundle);
-                            }
-
-                            for (ExportDescription export :
-                                    bundleGeneration.getArchiveStore().getExportDescriptions()) {
-                                Version version =
-                                        (Version)
-                                                export.getParameters()
-                                                        .get(Constants.VERSION_ATTRIBUTE);
-                                for (String packageName : export.getPackageNames()) {
-                                    if (!targetPackageName.equals(packageName)) {
-                                        continue;
-                                    }
-
-                                    PackagePermission permission =
-                                            new PackagePermission(
-                                                    packageName, PackagePermission.EXPORTONLY);
-                                    if (bundleGeneration.hasPermission(permission)) {
-                                        Set<BundleController> importers = new HashSet<>();
-                                        for (Wire wire : classLoader.getWires()) {
-                                            if (packageName.equals(wire.getPackageName())) {
-                                                importers.add(
-                                                        wire.getBundleGeneration()
-                                                                .getBundleController());
-                                                if (LOGGER.isLoggable(Level.FINEST)) {
-                                                    LOGGER.finest(
-                                                            "Added bundle "
-                                                                    + wire.getBundleGeneration()
-                                                                            .getBundleController());
-                                                }
-                                            }
-                                        }
-
-                                        ExportedPackageImpl exportedPackage =
-                                                new ExportedPackageImpl(
-                                                        packageName,
-                                                        version,
-                                                        bundle,
-                                                        importers.toArray(
-                                                                new Bundle[importers.size()]));
-
-                                        collectedExports.add(exportedPackage);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            for (BundleController bundleController : framework.getBundleManager().getBundles()) {
+                collectExports(bundleController, targetPackageName, collectedExports);
             }
         } catch (InterruptedException ie) {
             LOGGER.log(
@@ -297,71 +173,22 @@ public class PackageAdminImpl implements PackageAdmin {
         return result;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Gets the exported package with a name and the highest version. The method examines the same
+     * exports as {@link #getExportedPackages(String)}.
+     *
+     * @param targetPackageName the name of the package
+     * @return the exported package, or {@code null} if no resolved generation exports the package
+     */
     public ExportedPackage getExportedPackage(String targetPackageName) {
         ExportedPackageImpl result = null;
+        List<ExportedPackageImpl> candidates = new ArrayList<>();
 
         try {
             readLock();
 
-            for (Bundle bundle : framework.getBundleManager().getBundles()) {
-                BundleController bundleController = (BundleController) bundle;
-                for (Generation generation : bundleController.getGenerations().values()) {
-                    if (generation instanceof BundleGeneration) {
-                        BundleGeneration bundleGeneration = (BundleGeneration) generation;
-                        BundleClassLoader classLoader = bundleGeneration.getClassLoader();
-
-                        if (classLoader != null) {
-                            if (LOGGER.isLoggable(Level.FINEST)) {
-                                LOGGER.finest("Searching bundle " + bundleController);
-                            }
-
-                            for (ExportDescription export :
-                                    bundleGeneration.getArchiveStore().getExportDescriptions()) {
-                                Version version =
-                                        (Version)
-                                                export.getParameters()
-                                                        .get(Constants.VERSION_ATTRIBUTE);
-                                for (String packageName : export.getPackageNames()) {
-                                    if (!targetPackageName.equals(packageName)) {
-                                        continue;
-                                    }
-
-                                    PackagePermission permission =
-                                            new PackagePermission(
-                                                    packageName, PackagePermission.EXPORTONLY);
-                                    if (bundleGeneration.hasPermission(permission)) {
-                                        Set<BundleController> importers = new HashSet<>();
-                                        for (Wire wire : classLoader.getWires()) {
-                                            if (packageName.equals(wire.getPackageName())) {
-                                                importers.add(
-                                                        wire.getBundleGeneration()
-                                                                .getBundleController());
-                                                if (LOGGER.isLoggable(Level.FINEST)) {
-                                                    LOGGER.finest(
-                                                            "Added bundle "
-                                                                    + wire.getBundleGeneration()
-                                                                            .getBundleController());
-                                                }
-                                            }
-                                        }
-
-                                        ExportedPackageImpl candidate =
-                                                new ExportedPackageImpl(
-                                                        packageName,
-                                                        version,
-                                                        bundleController,
-                                                        importers.toArray(
-                                                                new Bundle[importers.size()]));
-                                        if (result == null || result.compareTo(candidate) < 0) {
-                                            result = candidate;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            for (BundleController bundleController : framework.getBundleManager().getBundles()) {
+                collectExports(bundleController, targetPackageName, candidates);
             }
         } catch (InterruptedException ie) {
             LOGGER.log(
@@ -371,6 +198,12 @@ public class PackageAdminImpl implements PackageAdmin {
             Thread.currentThread().interrupt();
         } finally {
             readUnlock();
+        }
+
+        for (ExportedPackageImpl candidate : candidates) {
+            if (result == null || result.compareTo(candidate) < 0) {
+                result = candidate;
+            }
         }
 
         return result;
@@ -656,6 +489,140 @@ public class PackageAdminImpl implements PackageAdmin {
         }
 
         return result;
+    }
+
+    /**
+     * Adds the exported packages of each resolved generation of a bundle to a collection. The
+     * method skips a package for which the generation does not have {@code
+     * PackagePermission[<package>, EXPORTONLY]}, and a package that the generation imports from a
+     * different generation. The caller holds the read lock of the bundle manager.
+     *
+     * @param bundleController the bundle
+     * @param targetPackageName the name of the package to add, or {@code null} for all packages
+     * @param exports the collection that receives the exported packages
+     */
+    private void collectExports(
+            BundleController bundleController,
+            String targetPackageName,
+            Collection<ExportedPackageImpl> exports) {
+        BundleManager manager = framework.getBundleManager();
+
+        for (Generation generation : bundleController.getGenerations().values()) {
+            if (!(generation instanceof BundleGeneration)) {
+                continue;
+            }
+
+            BundleGeneration bundleGeneration = (BundleGeneration) generation;
+            BundleClassLoader classLoader = bundleGeneration.getClassLoader();
+            if (classLoader == null) {
+                if (LOGGER.isLoggable(Level.FINEST)) {
+                    LOGGER.finest("Bundle generation " + bundleGeneration + " is not resolved");
+                }
+                continue;
+            }
+
+            if (LOGGER.isLoggable(Level.FINEST)) {
+                LOGGER.finest("Searching bundle generation " + bundleGeneration);
+            }
+
+            Set<String> substituted = new HashSet<>();
+            for (Wire wire : classLoader.getWires()) {
+                if (wire.getBundleGeneration() != bundleGeneration) {
+                    substituted.add(wire.getPackageName());
+                }
+            }
+
+            for (ExportDescription export :
+                    bundleGeneration.getArchiveStore().getExportDescriptions()) {
+                Version version = (Version) export.getParameters().get(Constants.VERSION_ATTRIBUTE);
+
+                for (String packageName : export.getPackageNames()) {
+                    if (targetPackageName != null && !targetPackageName.equals(packageName)) {
+                        continue;
+                    }
+                    if (substituted.contains(packageName)) {
+                        continue;
+                    }
+
+                    PackagePermission permission =
+                            new PackagePermission(packageName, PackagePermission.EXPORTONLY);
+                    if (!bundleGeneration.hasPermission(permission)) {
+                        continue;
+                    }
+
+                    ExportedPackageImpl exportedPackage =
+                            new ExportedPackageImpl(
+                                    manager, bundleGeneration, packageName, version);
+                    exports.add(exportedPackage);
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns the bundles that are wired to a package of an exporting generation. A bundle is wired
+     * to the package if one of its generations, other than the exporting generation, has a class
+     * loader with a wire for the package to the exporting generation, or requires the exporting
+     * generation through {@code Require-Bundle}. The method takes the read lock of the bundle
+     * manager.
+     *
+     * @param manager the bundle manager
+     * @param exporter the exporting generation
+     * @param packageName the name of the package
+     * @return a new array of the wired bundles. The array is empty if no bundle is wired, or if an
+     *     interrupt stops the wait for the read lock.
+     */
+    static Bundle[] collectImportingBundles(
+            BundleManager manager, BundleGeneration exporter, String packageName) {
+        Set<BundleController> importers = new HashSet<>();
+
+        try {
+            manager.readLock();
+        } catch (InterruptedException ie) {
+            LOGGER.log(
+                    Level.WARNING,
+                    "Interrupted while waiting for a read lock on bundle manager",
+                    ie);
+            Thread.currentThread().interrupt();
+            return new Bundle[0];
+        }
+
+        try {
+            for (BundleController controller : manager.getBundles()) {
+                for (Generation generation : controller.getGenerations().values()) {
+                    if (generation != exporter
+                            && generation instanceof BundleGeneration
+                            && isWired((BundleGeneration) generation, exporter, packageName)) {
+                        importers.add(controller);
+                    }
+                }
+            }
+        } finally {
+            manager.readUnlock();
+        }
+
+        return importers.toArray(new Bundle[importers.size()]);
+    }
+
+    private static boolean isWired(
+            BundleGeneration generation, BundleGeneration exporter, String packageName) {
+        if (generation.getRequiredBundles().contains(exporter)) {
+            return true;
+        }
+
+        BundleClassLoader classLoader = generation.getClassLoader();
+        if (classLoader == null) {
+            return false;
+        }
+
+        for (Wire wire : classLoader.getWires()) {
+            if (wire.getBundleGeneration() == exporter
+                    && packageName.equals(wire.getPackageName())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void readLock() throws InterruptedException {

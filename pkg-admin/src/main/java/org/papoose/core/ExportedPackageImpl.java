@@ -8,42 +8,44 @@ import org.osgi.framework.Version;
 import org.osgi.service.packageadmin.ExportedPackage;
 
 /**
- * {@inheritDoc}
+ * An exported package of one resolved bundle generation. The object reads the state of the
+ * framework at each call, and it does not keep a copy of the exporting bundle or the importing
+ * bundles.
  *
- * <p>Developer's notes: This class' thread safety is protected by an internal monitor instead of
- * "this" so that bundles that obtain an instance of this class cannot inadvertently, or
- * maliciously, lock this object and hence lock the framework.
+ * <p>The object is stale when the bundle manager no longer holds the bundle of the exporting
+ * generation, or when the exporting generation no longer has the class loader that it had when the
+ * object was made. A refresh or an uninstall of an unused bundle makes the object stale.
+ *
+ * <p>The object has no lock. Bundles cannot lock the framework through it.
  */
 public class ExportedPackageImpl implements ExportedPackage, Comparable<ExportedPackageImpl> {
-    private final Object monitor = new Object();
+    private final BundleManager manager;
+    private final BundleGeneration generation;
+    private final BundleClassLoader classLoader;
     private final String name;
     private final Version version;
-    private Bundle exportingBundle;
-    private Bundle[] importingBundles;
 
     /**
-     * {@inheritDoc}
+     * Makes an exported package of a resolved bundle generation.
      *
-     * <p>Developer's notes: The spec states that the version can be null. However, I just don't see
-     * how this can happen since there's always a default value which I proceed to set when the
-     * bundle is loaded.
-     *
+     * @param manager the bundle manager of the framework
+     * @param generation the resolved generation that exports the package
      * @param name the name of the package
-     * @param version the version of the package
-     * @param exportingBundle the bundle that exports the package
-     * @param importingBundles the bundles that import the package
+     * @param version the version of the package. Must not be {@code null}.
      */
-    public ExportedPackageImpl(
-            String name, Version version, Bundle exportingBundle, Bundle[] importingBundles) {
+    ExportedPackageImpl(
+            BundleManager manager, BundleGeneration generation, String name, Version version) {
+        assert manager != null;
+        assert generation != null;
+        assert generation.getClassLoader() != null;
         assert name != null;
         assert version != null;
-        assert exportingBundle != null;
-        assert importingBundles != null;
 
+        this.manager = manager;
+        this.generation = generation;
+        this.classLoader = generation.getClassLoader();
         this.name = name;
         this.version = version;
-        this.exportingBundle = exportingBundle;
-        this.importingBundles = importingBundles.clone();
     }
 
     /** {@inheritDoc} */
@@ -51,23 +53,33 @@ public class ExportedPackageImpl implements ExportedPackage, Comparable<Exported
         return name;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Returns the bundle of the exporting generation.
+     *
+     * @return the exporting bundle, or {@code null} if this object is stale
+     */
     public Bundle getExportingBundle() {
-        synchronized (monitor) {
-            return exportingBundle;
+        if (isStale()) {
+            return null;
         }
+
+        return generation.getBundleController();
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Returns the bundles that are wired to this package now. A bundle is wired to the package if
+     * one of its generations imports the package from the exporting generation, or requires the
+     * exporting generation through {@code Require-Bundle}.
+     *
+     * @return a new array of the importing bundles, empty if no bundle is wired, or {@code null} if
+     *     this object is stale
+     */
     public Bundle[] getImportingBundles() {
-        synchronized (monitor) {
-            Bundle[] result = null;
-            if (importingBundles != null) {
-                result = new Bundle[importingBundles.length];
-                System.arraycopy(importingBundles, 0, result, 0, result.length);
-            }
-            return result;
+        if (isStale()) {
+            return null;
         }
+
+        return PackageAdminImpl.collectImportingBundles(manager, generation, name);
     }
 
     /** {@inheritDoc} */
@@ -81,11 +93,22 @@ public class ExportedPackageImpl implements ExportedPackage, Comparable<Exported
         return version;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Returns {@code true} if a refresh will remove this package. That is so if this object is
+     * stale, if the exporting generation is not the current generation of its bundle, or if the
+     * bundle is uninstalled.
+     *
+     * @return {@code true} if the package will be removed at the next refresh
+     */
     public boolean isRemovalPending() {
-        synchronized (monitor) {
-            return exportingBundle == null;
+        if (isStale()) {
+            return true;
         }
+
+        BundleController bundle = generation.getBundleController();
+
+        return bundle.getCurrentGeneration() != generation
+                || generation.getState() == Bundle.UNINSTALLED;
     }
 
     /** {@inheritDoc} */
@@ -96,17 +119,12 @@ public class ExportedPackageImpl implements ExportedPackage, Comparable<Exported
     }
 
     /**
-     * Method used by <code>PackageAdminImpl</code> to clear this object to indicate that the bundle
-     * reference has become stale.
+     * Returns {@code true} if the other object is an exported package with the same name and
+     * version from the same exporting generation.
+     *
+     * @param o the other object
+     * @return {@code true} if the objects are equal
      */
-    void clear() {
-        synchronized (monitor) {
-            exportingBundle = null;
-            importingBundles = null;
-        }
-    }
-
-    /** {@inheritDoc} */
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -118,7 +136,9 @@ public class ExportedPackageImpl implements ExportedPackage, Comparable<Exported
 
         ExportedPackageImpl that = (ExportedPackageImpl) o;
 
-        return name.equals(that.name) && version.equals(that.version);
+        return generation == that.generation
+                && name.equals(that.name)
+                && version.equals(that.version);
     }
 
     /** {@inheritDoc} */
@@ -127,21 +147,26 @@ public class ExportedPackageImpl implements ExportedPackage, Comparable<Exported
         int result;
         result = name.hashCode();
         result = 31 * result + version.hashCode();
+        result = 31 * result + System.identityHashCode(generation);
         return result;
     }
 
     /** {@inheritDoc} */
     @Override
     public String toString() {
-        synchronized (monitor) {
-            return "(ExportedPackageImpl name: "
-                    + name
-                    + " version: "
-                    + version
-                    + (exportingBundle != null
-                            ? exportingBundle + " " + importingBundles.length + " importing bundles"
-                            : " stale")
-                    + ")";
-        }
+        return "(ExportedPackageImpl name: "
+                + name
+                + " version: "
+                + version
+                + " "
+                + (isStale() ? "stale" : generation)
+                + ")";
+    }
+
+    private boolean isStale() {
+        BundleController bundle = manager.getBundle(generation.getBundleId());
+
+        return bundle != generation.getBundleController()
+                || generation.getClassLoader() != classLoader;
     }
 }

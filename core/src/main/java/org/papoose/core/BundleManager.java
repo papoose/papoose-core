@@ -1084,15 +1084,16 @@ public class BundleManager {
     /**
      * Uninstalls a bundle. If the current generation is {@code ACTIVE}, the method stops it first.
      * A failure of the stop gives a framework {@code ERROR} event. The method tells the resolver to
-     * remove each generation that has no export with a reference count above 0. For each such
-     * generation, the method subtracts one from the reference count of each export that a wire of
-     * the generation uses.
+     * remove each generation that no bundle uses. A bundle uses a generation if it imports an
+     * export of the generation, or if one of its generations requires the generation through {@code
+     * Require-Bundle}. For each removed generation, the method subtracts one from the reference
+     * count of each export that a wire of the generation uses.
      *
-     * <p>If no generation has such an export, the method removes the bundle from this bundle
-     * manager and from the store. Otherwise, the method marks the bundle store as uninstalled, and
-     * {@link #loadBundles()} removes it at the next launch of the framework. The method then sets
-     * the state to {@code UNINSTALLED} and fires an {@code UNINSTALLED} bundle event. The current
-     * generation can be a fragment generation.
+     * <p>If no bundle uses a generation of the bundle, the method removes the bundle from this
+     * bundle manager and from the store. Otherwise, the method marks the bundle store as
+     * uninstalled, and {@link #loadBundles()} removes it at the next launch of the framework. The
+     * method then sets the state to {@code UNINSTALLED} and fires an {@code UNINSTALLED} bundle
+     * event. The current generation can be a fragment generation.
      *
      * @param bundle the bundle to uninstall
      * @throws BundleException if the wait for the write lock of the current bundle generation takes
@@ -1123,16 +1124,8 @@ public class BundleManager {
             Set<Generation> unused = new HashSet<>(bundleController.getGenerations().values());
             boolean remove = true;
             for (Generation generation : bundleController.getGenerations().values()) {
-                boolean inUse = false;
-                for (ExportDescription description :
-                        generation.getArchiveStore().getExportDescriptions()) {
-                    if (description.getReferenceCount() > 0) {
-                        inUse = true;
-                        unused.remove(generation);
-                        break;
-                    }
-                }
-                if (inUse) {
+                if (isInUse(generation)) {
+                    unused.remove(generation);
                     remove = false;
                 }
             }

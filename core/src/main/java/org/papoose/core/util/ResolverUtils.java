@@ -124,6 +124,23 @@ public class ResolverUtils {
         return Collections.emptyList();
     }
 
+    private static int compareRequired(Candidate first, Candidate second) {
+        boolean firstResolved = first instanceof Resolved;
+        boolean secondResolved = second instanceof Resolved;
+        if (firstResolved != secondResolved) {
+            return firstResolved ? -1 : 1;
+        }
+
+        Generation firstGeneration = first.getGeneration();
+        Generation secondGeneration = second.getGeneration();
+        int byVersion = secondGeneration.getVersion().compareTo(firstGeneration.getVersion());
+        if (byVersion != 0) {
+            return byVersion;
+        }
+
+        return Long.compare(firstGeneration.getBundleId(), secondGeneration.getBundleId());
+    }
+
     /**
      * Returns the used candidate bundles of the check point that match a require description.
      *
@@ -131,9 +148,12 @@ public class ResolverUtils {
      * If the require description has a {@code bundle-version} attribute, the version range of that
      * attribute must also include the version of the bundle.
      *
+     * <p>The result has the resolved bundles first. In each group, a higher bundle version comes
+     * before a lower bundle version, and for the same version a lower bundle id comes first.
+     *
      * @param requireDescription the require description to match
      * @param checkPoint the check point of the resolver
-     * @return the used candidate bundles that match the require description
+     * @return the used candidate bundles that match the require description, in the order above
      */
     public static List<CandidateBundle> collectEligibleBundlesFromUsed(
             RequireDescription requireDescription, CheckPoint checkPoint) {
@@ -178,6 +198,8 @@ public class ResolverUtils {
             }
         }
 
+        result.sort((first, second) -> compareRequired((Candidate) first, (Candidate) second));
+
         return result;
     }
 
@@ -188,9 +210,12 @@ public class ResolverUtils {
      * If the require description has a {@code bundle-version} attribute, the version range of that
      * attribute must also include the version of the bundle.
      *
+     * <p>The result has the resolved bundles first. In each group, a higher bundle version comes
+     * before a lower bundle version, and for the same version a lower bundle id comes first.
+     *
      * @param requireDescription the require description to match
      * @param checkPoint the check point of the resolver
-     * @return the unused candidates that match the require description
+     * @return the unused candidates that match the require description, in the order above
      */
     public static List<Candidate> collectEligibleBundlesFromUnused(
             RequireDescription requireDescription, CheckPoint checkPoint) {
@@ -234,6 +259,8 @@ public class ResolverUtils {
                 assert false;
             }
         }
+
+        result.sort(ResolverUtils::compareRequired);
 
         return result;
     }

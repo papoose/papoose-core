@@ -3,8 +3,11 @@
 
 package org.papoose.framework.launch;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.papoose.framework.launch.TestBundles.jar;
 import static org.papoose.framework.launch.TestBundles.jarWithEntry;
 import static org.papoose.framework.launch.TestBundles.manifest;
@@ -20,7 +23,11 @@ import org.junit.rules.TemporaryFolder;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceReference;
+import org.osgi.framework.Version;
 import org.osgi.framework.launch.Framework;
+import org.osgi.service.packageadmin.PackageAdmin;
+import org.osgi.service.packageadmin.RequiredBundle;
 
 import java.io.InputStream;
 import java.util.jar.Attributes;
@@ -131,6 +138,45 @@ public class RequireBundleWiringTest {
         requirer.start();
 
         assertEquals(Bundle.ACTIVE, requirer.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void requiringBundleGetsHighestVersionOfRequiredBundle() throws Exception {
+        ServiceReference reference = context.getServiceReference(PackageAdmin.class.getName());
+        PackageAdmin packageAdmin = (PackageAdmin) context.getService(reference);
+
+        for (int i = 0; i < 8; i++) {
+            String name = "r" + i;
+            Bundle oldBundle = installRequired(name, "1.0.0");
+            Bundle newBundle = installRequired(name, "1.1.0");
+            assertTrue(packageAdmin.resolveBundles(new Bundle[] {oldBundle, newBundle}));
+            Manifest manifest = manifest("q" + i);
+            manifest.getMainAttributes().putValue("Require-Bundle", name);
+            InputStream bundleJar = jar(manifest);
+            Bundle requiring = context.installBundle("test:q" + i, bundleJar);
+            assertTrue(packageAdmin.resolveBundles(new Bundle[] {requiring}));
+
+            RequiredBundle[] requiredBundles = packageAdmin.getRequiredBundles(name);
+
+            assertNotNull(requiredBundles);
+            assertEquals(2, requiredBundles.length);
+            for (RequiredBundle requiredBundle : requiredBundles) {
+                if (new Version("1.1.0").equals(requiredBundle.getVersion())) {
+                    assertArrayEquals(
+                            new Bundle[] {requiring}, requiredBundle.getRequiringBundles());
+                } else {
+                    assertEquals(0, requiredBundle.getRequiringBundles().length);
+                }
+            }
+        }
+    }
+
+    private Bundle installRequired(String symbolicName, String version) throws Exception {
+        Manifest manifest = manifest(symbolicName, version);
+        manifest.getMainAttributes().putValue("Export-Package", "test." + symbolicName);
+        InputStream bundleJar = jar(manifest);
+
+        return context.installBundle("test:" + symbolicName + "-" + version, bundleJar);
     }
 
     private Bundle installVersionedExporter(String version) throws Exception {
