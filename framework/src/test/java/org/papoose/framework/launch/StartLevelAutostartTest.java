@@ -13,6 +13,7 @@ import static org.papoose.framework.launch.TestBundles.jar;
 import static org.papoose.framework.launch.TestBundles.manifest;
 
 import com.acme.fixture.Marker;
+import com.acme.fixture.activator.RecordingActivator;
 
 import org.junit.After;
 import org.junit.Before;
@@ -24,6 +25,7 @@ import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleEvent;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.BundleListener;
+import org.osgi.framework.Constants;
 import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.FrameworkListener;
 import org.osgi.framework.ServiceReference;
@@ -35,6 +37,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 
 /** Tests how the Start Level service uses the autostart setting of a bundle. */
@@ -207,6 +210,30 @@ public class StartLevelAutostartTest {
         Bundle systemBundle = context.getBundle();
 
         assertEquals(0, startLevel.getBundleStartLevel(systemBundle));
+    }
+
+    @Test(timeout = 60000)
+    public void frameworkStopStopsBundlesWhileStopping() throws Exception {
+        String symbolicName = "recording";
+        String stopped = RecordingActivator.STOPPED + symbolicName;
+        System.clearProperty(stopped);
+        Manifest manifest = manifest(symbolicName);
+        Attributes attributes = manifest.getMainAttributes();
+        attributes.putValue(Constants.BUNDLE_ACTIVATOR, RecordingActivator.class.getName());
+        attributes.putValue(Constants.IMPORT_PACKAGE, "org.osgi.framework");
+        InputStream bundleJar = jar(manifest, RecordingActivator.class);
+        Bundle bundle = context.installBundle("test:" + symbolicName, bundleJar);
+        bundle.start();
+        assertEquals(Bundle.ACTIVE, bundle.getState());
+
+        framework.stop();
+        framework.waitForStop(10000);
+
+        long deadline = System.currentTimeMillis() + 10000;
+        while (System.getProperty(stopped) == null && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+        }
+        assertEquals(Integer.toString(Bundle.STOPPING), System.getProperty(stopped));
     }
 
     private Bundle install(String symbolicName, boolean lazy) throws Exception {

@@ -201,8 +201,7 @@ public class BundleUtils {
      * @param archiveStore the archive store of the bundle
      * @return the new generation
      * @throws BundleException if an extension bundle imports packages, requires bundles, loads
-     *     native code, imports packages dynamically, or has a bundle activator, or if the framework
-     *     does not support boot class path extensions
+     *     native code, imports packages dynamically, or has a bundle activator
      */
     public static Generation allocateGeneration(
             Papoose framework, BundleController bundle, ArchiveStore archiveStore)
@@ -232,21 +231,36 @@ public class BundleUtils {
                 if (archiveStore.getFragmentDescription().getExtension() == Extension.FRAMEWORK) {
                     return new FrameworkExtensionGeneration(bundle, archiveStore);
                 } else {
-                    BootClasspathManager manager =
-                            (BootClasspathManager)
-                                    framework.getProperty(
-                                            BootClasspathManager.BOOT_CLASSPATH_MANAGER);
-                    if (manager == null || !manager.isSupported()) {
-                        throw new BundleException(
-                                "Boot classpath extensions not supported in this framework"
-                                        + " configuration");
-                    }
-
                     return new BootClassExtensionGeneration(bundle, archiveStore);
                 }
             }
         } else {
             return new BundleGeneration(bundle, archiveStore);
+        }
+    }
+
+    /**
+     * Makes sure that the framework supports a generation. The framework supports a boot class path
+     * extension generation only if it has a {@link BootClasspathManager} that supports boot class
+     * path extensions. The framework supports all other generations.
+     *
+     * @param framework the framework instance
+     * @param generation the generation to examine
+     * @throws BundleException if the generation is a boot class path extension and the framework
+     *     does not support boot class path extensions
+     */
+    public static void confirmBootClasspathSupport(Papoose framework, Generation generation)
+            throws BundleException {
+        if (!(generation instanceof BootClassExtensionGeneration)) {
+            return;
+        }
+
+        BootClasspathManager manager =
+                (BootClasspathManager)
+                        framework.getProperty(BootClasspathManager.BOOT_CLASSPATH_MANAGER);
+        if (manager == null || !manager.isSupported()) {
+            throw new BundleException(
+                    "Boot classpath extensions not supported in this framework configuration");
         }
     }
 

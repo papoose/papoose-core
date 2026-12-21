@@ -39,9 +39,11 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
     /**
      * Starts the service for a framework.
      *
-     * <p>This method saves the start manager of the framework. Then it sets this object as the
-     * start manager. If the system bundle context has a {@link StartLevelStore} service, this
-     * method uses that service as the store. Otherwise it uses a new {@link
+     * <p>This method saves the start manager of the framework. Then it gives the framework a start
+     * manager that sends each start and stop request to this object. That start manager changes the
+     * active start level in the calling thread, so a framework start or stop returns after the
+     * bundles start or stop. If the system bundle context has a {@link StartLevelStore} service,
+     * this method uses that service as the store. Otherwise it uses a new {@link
      * DefaultStartLevelStore}. This method starts the store, adds this object as a bundle listener,
      * and registers this object as a {@link StartLevel} service.
      *
@@ -51,7 +53,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         this.framework = framework;
 
         savedStartManager = framework.getStartManager();
-        framework.setStartManager(this);
+        framework.setStartManager(new FrameworkStartManager());
 
         this.serialExecutor = new SerialExecutor(framework.getExecutorService());
 
@@ -146,6 +148,12 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         return startLevel;
     }
 
+    /**
+     * Changes the active start level in a different thread. When the change is complete, the
+     * service fires a framework {@code STARTLEVEL_CHANGED} event.
+     *
+     * @param desiredStartLevel the new active start level
+     */
     @Override
     public void setStartLevel(int desiredStartLevel) {
         serialExecutor.execute(new SetStartLevel(desiredStartLevel));
@@ -302,6 +310,28 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
             bundleManager.beginStop(generation, Bundle.STOP_TRANSIENT);
         } catch (BundleException be) {
             bundleManager.fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, be));
+        }
+    }
+
+    /**
+     * The start manager that the framework uses while this service runs. It changes the active
+     * start level in the calling thread.
+     */
+    private final class FrameworkStartManager implements StartManager {
+        @Override
+        public void start(BundleGeneration bundle, int options) throws BundleException {
+            StartLevelImpl.this.start(bundle, options);
+        }
+
+        @Override
+        public void stop(BundleGeneration bundle, int options) throws BundleException {
+            StartLevelImpl.this.stop(bundle, options);
+        }
+
+        @Override
+        public void setStartLevel(int startlevel) {
+            SetStartLevel change = new SetStartLevel(startlevel);
+            change.run();
         }
     }
 

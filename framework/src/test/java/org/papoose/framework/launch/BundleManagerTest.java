@@ -4,10 +4,10 @@
 package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 import static org.papoose.framework.launch.TestBundles.startIgnoringFailure;
 
 import com.acme.fixture.Marker;
@@ -255,7 +255,7 @@ public class BundleManagerTest {
     }
 
     @Test(timeout = 60000)
-    public void inPlaceRestartKeepsStoreOfUninstalledExporterInUse() throws Exception {
+    public void restartRemovesStoreOfUninstalledExporterInUse() throws Exception {
         Framework fileFramework = TestBundles.startFrameworkWithServices(storage.getRoot());
         try {
             BundleContext fileContext = fileFramework.getBundleContext();
@@ -276,8 +276,11 @@ public class BundleManagerTest {
 
             File bundleStore =
                     new File(storage.getRoot(), "papoose/bundles/" + exporter.getBundleId());
-            assertTrue(bundleStore.isDirectory());
-            assertNotNull(importer.loadClass(Marker.class.getName()));
+            assertFalse(bundleStore.exists());
+            BundleContext restartedContext = fileFramework.getBundleContext();
+            assertNull(restartedContext.getBundle(exporter.getBundleId()));
+            Bundle restartedImporter = restartedContext.getBundle(importer.getBundleId());
+            assertEquals(Bundle.INSTALLED, restartedImporter.getState());
         } finally {
             fileFramework.stop();
             fileFramework.waitForStop(0);

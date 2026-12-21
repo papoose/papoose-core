@@ -34,6 +34,9 @@ import java.util.logging.Logger;
 
 /** */
 class SystemArchiveStore implements ArchiveStore {
+    /** The symbolic name of the system bundle. */
+    static final String SYMBOLIC_NAME = "org.papoose.system-bundle." + Papoose.FRAMEWORK_VERSION;
+
     private final Logger logger = Logger.getLogger(SystemArchiveStore.class.getName());
     private final List<ExportDescription> exportDescriptions = new ArrayList<>();
     private final Papoose framework;
@@ -52,6 +55,13 @@ class SystemArchiveStore implements ArchiveStore {
             exportDescriptions.addAll(
                     AttributeUtils.parseBundleExportList(
                             packages, getBundleSymbolicName(), getBundleVersion()));
+        }
+        String extraPackages =
+                (String) framework.getProperty(Constants.FRAMEWORK_SYSTEMPACKAGES_EXTRA);
+        if (extraPackages != null) {
+            exportDescriptions.addAll(
+                    AttributeUtils.parseBundleExportList(
+                            extraPackages, getBundleSymbolicName(), getBundleVersion()));
         }
         exportDescriptions.addAll(
                 AttributeUtils.parseBundleExportList(
@@ -135,7 +145,7 @@ class SystemArchiveStore implements ArchiveStore {
     }
 
     public String getBundleSymbolicName() {
-        return "org.papoose.system-bundle." + Papoose.FRAMEWORK_VERSION;
+        return SYMBOLIC_NAME;
     }
 
     public URL getBundleUpdateLocation() {

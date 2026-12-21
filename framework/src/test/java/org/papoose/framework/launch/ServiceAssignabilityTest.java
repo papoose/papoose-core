@@ -42,7 +42,10 @@ import java.util.jar.Manifest;
  * framework delegates to the parent class loader.
  */
 public class ServiceAssignabilityTest {
-    /** The framework delegates each {@code org.papoose} package to the parent class loader. */
+    /**
+     * The framework of each test delegates each {@code org.papoose} and {@code org.osgi} package to
+     * the framework class loader.
+     */
     private static final String SERVICE_PACKAGE = "org.papoose.fixture.service";
 
     /** The parent class loader does not have this class. */
@@ -66,7 +69,13 @@ public class ServiceAssignabilityTest {
 
     @Before
     public void setUp() throws Exception {
-        framework = TestBundles.startFrameworkWithServices(storage.getRoot());
+        Map<String, String> configuration = TestBundles.servicesConfiguration();
+        configuration.put(Constants.FRAMEWORK_BOOTDELEGATION, "org.papoose.*,org.osgi.*");
+        configuration.put(
+                Constants.FRAMEWORK_BUNDLE_PARENT, Constants.FRAMEWORK_BUNDLE_PARENT_FRAMEWORK);
+        framework = TestBundles.newFramework(storage.getRoot(), configuration);
+        framework.init();
+        framework.start();
         context = framework.getBundleContext();
     }
 

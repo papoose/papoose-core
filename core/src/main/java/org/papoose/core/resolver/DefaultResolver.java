@@ -412,7 +412,7 @@ public class DefaultResolver implements Resolver {
                     try {
                         Resolved resolvedHost = (Resolved) candidate;
                         result =
-                                doResolve(
+                                resolveRequiredBundles(
                                         checkPoint.newCheckPointUsed(
                                                 resolvedHost, requireDescription));
                     } catch (IncompatibleException ie) {
@@ -426,7 +426,9 @@ public class DefaultResolver implements Resolver {
                 } else {
                     try {
                         BoundHost bound = (BoundHost) candidate;
-                        result = doResolve(checkPoint.newCheckPoint(bound, requireDescription));
+                        result =
+                                resolveRequiredBundles(
+                                        checkPoint.newCheckPoint(bound, requireDescription));
                     } catch (IncompatibleException ie) {
                         LOGGER.log(
                                 Level.FINEST,
@@ -447,7 +449,7 @@ public class DefaultResolver implements Resolver {
                     try {
                         Resolved resolvedHost = (Resolved) candidate;
                         result =
-                                doResolve(
+                                resolveRequiredBundles(
                                         checkPoint.newCheckPointUnused(
                                                 resolvedHost, requireDescription));
                     } catch (IncompatibleException ie) {
@@ -458,7 +460,9 @@ public class DefaultResolver implements Resolver {
                     }
                 } else if (candidate instanceof UnBound) {
                     UnBound unBound = (UnBound) candidate;
-                    result = doResolve(checkPoint.newCheckPoint(unBound, requireDescription));
+                    result =
+                            resolveRequiredBundles(
+                                    checkPoint.newCheckPoint(unBound, requireDescription));
                 } else {
                     assert false;
                 }

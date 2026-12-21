@@ -48,6 +48,7 @@ public class FileStore implements Store {
     private final Properties properties = new Properties();
     private final File root;
     private final Clock clock;
+    private volatile boolean initFailed;
 
     /**
      * Creates a store in the {@code papoose} subdirectory of a root directory. The store uses the
@@ -55,8 +56,8 @@ public class FileStore implements Store {
      *
      * @param root the directory that holds the store directory
      * @throws IllegalArgumentException if {@code root} is null
-     * @throws FatalError if the store cannot create its directories, or cannot read or write its
-     *     properties file
+     * @throws FatalError if the store cannot read or write its properties file
+     * @see #FileStore(File, Clock)
      */
     public FileStore(File root) {
         this(root, Clock.systemUTC());
@@ -69,11 +70,14 @@ public class FileStore implements Store {
      * do not exist. If the store properties file exists, the constructor loads it. Otherwise the
      * constructor writes a new properties file that holds the store version.
      *
+     * <p>If a directory exists and is not a directory, or if the store cannot create a directory,
+     * the constructor keeps the failure. Then {@link #start()} and {@link #clear()} try again and
+     * throw a {@link PapooseException} if they fail.
+     *
      * @param root the directory that holds the store directory
      * @param clock the clock that the store gives to each bundle store that it creates
      * @throws IllegalArgumentException if {@code root} or {@code clock} is null
-     * @throws FatalError if the store cannot create its directories, or cannot read or write its
-     *     properties file
+     * @throws FatalError if the store cannot read or write its properties file
      */
     public FileStore(File root, Clock clock) {
         if (root == null) {
@@ -91,7 +95,12 @@ public class FileStore implements Store {
             LOGGER.config("root: " + this.root);
         }
 
-        init();
+        try {
+            init();
+        } catch (PapooseException pe) {
+            LOGGER.log(Level.WARNING, "Unable to create the store directories", pe);
+            initFailed = true;
+        }
     }
 
     /**
@@ -149,10 +158,23 @@ public class FileStore implements Store {
         }
 
         init();
+        initFailed = false;
     }
 
+    /**
+     * Starts the store. If the constructor could not create the store directories, this method
+     * tries again.
+     *
+     * @throws PapooseException if a store directory exists and is not a directory, or if the store
+     *     cannot create it
+     */
     @Override
-    public void start() throws PapooseException {}
+    public void start() throws PapooseException {
+        if (initFailed) {
+            init();
+            initFailed = false;
+        }
+    }
 
     @Override
     public void stop() throws PapooseException {}
@@ -368,12 +390,8 @@ public class FileStore implements Store {
         return result;
     }
 
-    private void init() {
-        if (!this.root.exists()) {
-            if (!root.mkdirs()) {
-                throw new FatalError("Unable to create non-existant root: " + root);
-            }
-        }
+    private void init() throws PapooseException {
+        createDirectory(root);
 
         File propertiesFile = new File(root, PROPERTIES_FILE);
         if (propertiesFile.exists()) {
@@ -384,8 +402,16 @@ public class FileStore implements Store {
         }
 
         File bundlesRoot = new File(root, BUNDLES_DIR);
-        if (!bundlesRoot.exists() && !bundlesRoot.mkdirs()) {
-            throw new FatalError("Unable to create bundles root: " + bundlesRoot);
+        createDirectory(bundlesRoot);
+    }
+
+    private static void createDirectory(File directory) throws PapooseException {
+        if (directory.exists()) {
+            if (!directory.isDirectory()) {
+                throw new PapooseException(directory + " exists and is not a directory");
+            }
+        } else if (!directory.mkdirs()) {
+            throw new PapooseException("Unable to create directory " + directory);
         }
     }
 

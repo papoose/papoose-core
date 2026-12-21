@@ -815,16 +815,16 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                 int index = description.indexOf(';');
 
                 if (index != -1) {
+                    String symbolName = description.substring(0, index).trim();
                     requireDescription =
-                            new RequireDescription(
-                                    Util.checkSymbolName(description.substring(0, index)),
-                                    parameters);
+                            new RequireDescription(Util.checkSymbolName(symbolName), parameters);
 
                     Util.parseParameters(
                             description.substring(index + 1), requireDescription, parameters, true);
                 } else {
+                    String symbolName = description.trim();
                     requireDescription =
-                            new RequireDescription(Util.checkSymbolName(description), parameters);
+                            new RequireDescription(Util.checkSymbolName(symbolName), parameters);
                 }
 
                 if (requireDescription.getVisibility() == null) {

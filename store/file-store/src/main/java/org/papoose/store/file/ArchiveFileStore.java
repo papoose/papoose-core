@@ -8,6 +8,7 @@ import org.apache.xbean.classloader.AbstractUrlResourceLocation;
 import org.apache.xbean.classloader.ResourceHandle;
 import org.apache.xbean.classloader.ResourceLocation;
 import org.osgi.framework.BundleException;
+import org.osgi.framework.Constants;
 import org.osgi.framework.InvalidSyntaxException;
 import org.papoose.core.AbstractArchiveStore;
 import org.papoose.core.L18nResourceBundle;
@@ -143,17 +144,58 @@ class ArchiveFileStore extends AbstractArchiveStore {
         return result;
     }
 
+    /**
+     * Returns the first path of the selected native code clauses whose file name is a file name of
+     * the library. {@link #libraryNames(String, String)} gives the file names, with the extensions
+     * of the {@code org.osgi.framework.library.extensions} framework property.
+     *
+     * @param libname the name of the library
+     * @return the path in the native code clause, or {@code null} if no path matches
+     */
     public String loadLibrary(String libname) {
-        String fullNativePath = System.mapLibraryName(libname);
+        String extensions =
+                (String) getFramework().getProperty(Constants.FRAMEWORK_LIBRARY_EXTENSIONS);
+        List<String> names = libraryNames(libname, extensions);
 
         for (NativeCodeDescription description : nativeCodeDescriptions) {
             for (String path : description.getPaths()) {
-                if (fullNativePath.endsWith(path)) {
+                String fileName = path.substring(path.lastIndexOf('/') + 1);
+                if (names.contains(fileName)) {
                     return path;
                 }
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the file names of a native library. The first name is the name that {@link
+     * System#mapLibraryName(String)} gives. For each library extension, a further name replaces the
+     * extension of the first name with the library extension.
+     *
+     * @param libname the name of the library
+     * @param extensions a comma separated list of library extensions, or {@code null}
+     * @return the file names
+     */
+    static List<String> libraryNames(String libname, String extensions) {
+        String mapped = System.mapLibraryName(libname);
+
+        List<String> result = new ArrayList<>();
+        result.add(mapped);
+
+        if (extensions != null) {
+            int dot = mapped.lastIndexOf('.');
+            String base = dot < 0 ? mapped : mapped.substring(0, dot);
+
+            for (String entry : extensions.split(",")) {
+                String extension = entry.trim();
+                if (!extension.isEmpty()) {
+                    result.add(base + "." + extension);
+                }
+            }
+        }
+
+        return result;
     }
 
     public Enumeration<URL> findEntries(

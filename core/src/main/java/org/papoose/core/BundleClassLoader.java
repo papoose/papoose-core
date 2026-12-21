@@ -10,12 +10,17 @@ import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.BundleReference;
 import org.osgi.framework.FrameworkEvent;
+import org.osgi.service.permissionadmin.PermissionInfo;
 import org.papoose.core.descriptions.DynamicDescription;
 import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.spi.ArchiveStore;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.AccessController;
 import java.security.CodeSource;
 import java.security.PermissionCollection;
@@ -27,16 +32,25 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * The class loader of a bundle generation. It loads classes through the wires of the generation,
  * the required bundles, the bound class path and the dynamic imports.
  */
 public class BundleClassLoader extends NamedClassLoader implements BundleReference {
+    private static final String CLASS_NAME = BundleClassLoader.class.getName();
+    private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
+    private static final String PERMISSIONS_DIRECTORY = "OSGI-INF";
+    private static final String PERMISSIONS_FILE = "permissions.perm";
+    private static final List<PermissionInfo> NO_LOCAL_PERMISSIONS = Collections.emptyList();
     private static final URL[] EMPTY_URLS = new URL[0];
     private final Papoose framework;
     private final BundleGeneration bundleGeneration;
@@ -46,6 +60,8 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     private final List<DynamicDescription> dynamicImports;
     private final List<ResourceLocation> boundClassPath;
     private final Set<ArchiveStore> archiveStores;
+    private final Map<String, Package> definedPackages = new ConcurrentHashMap<>();
+    private volatile List<PermissionInfo> localPermissions;
     private volatile boolean lazyActivation;
 
     /**
@@ -132,24 +148,32 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         this.lazyActivation = lazyActivation;
     }
 
+    /**
+     * Loads a class. The boot delegation parent of the framework loads the {@code java.*} classes
+     * and is asked first for the classes of the boot delegation entries. If the boot delegation
+     * parent does not have such a class, the search continues as {@link #delegateLoadClass(String)}
+     * says.
+     *
+     * @param className the name of the class
+     * @return the class
+     * @throws ClassNotFoundException if the class loader cannot find the class
+     */
     @Override
     @SuppressWarnings({"EmptyCatchBlock"})
     public Class<?> loadClass(String className) throws ClassNotFoundException {
+        ClassLoader bootDelegationParent = framework.getBootDelegationParent();
+
         if (className.startsWith("java.")) {
-            return getParent().loadClass(className);
+            return bootDelegationParent.loadClass(className);
         }
 
         String packageName = className.substring(0, Math.max(0, className.lastIndexOf('.')));
 
-        for (String delegate : framework.getBootDelegates()) {
-            if ((delegate.endsWith(".")
-                            && packageName.regionMatches(0, delegate, 0, delegate.length() - 1))
-                    || packageName.equals(delegate)) {
-                try {
-                    return getParent().loadClass(className);
-                } catch (ClassNotFoundException doNothing) {
-                    // The boot delegation parent does not have the class.
-                }
+        if (framework.isBootDelegated(packageName)) {
+            try {
+                return bootDelegationParent.loadClass(className);
+            } catch (ClassNotFoundException doNothing) {
+                // The boot delegation parent does not have the class.
             }
         }
 
@@ -170,6 +194,18 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         }
     }
 
+    /**
+     * Finds all the resources with a name in the class space of the bundle, as {@link
+     * #findResources(String)} does. The super parent of this class loader is not searched.
+     *
+     * @param resourceName the name of the resource
+     * @return the URLs of the resources, empty if there are none
+     */
+    @Override
+    public Enumeration<URL> getResources(String resourceName) {
+        return findResources(resourceName);
+    }
+
     @Override
     public Enumeration<URL> findResources(String resourceName) {
         try {
@@ -185,19 +221,19 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
             resourceName = resourceName.substring(1, resourceName.length());
         }
 
+        ClassLoader bootDelegationParent = framework.getBootDelegationParent();
+
         if (resourceName.startsWith("java/")) {
-            return getParent().getResources(resourceName);
+            return bootDelegationParent.getResources(resourceName);
         }
 
-        String packageName = resourceName.substring(0, Math.max(0, resourceName.lastIndexOf('/')));
+        String packagePath = resourceName.substring(0, Math.max(0, resourceName.lastIndexOf('/')));
+        String packageName = packagePath.replace('/', '.');
 
-        for (String delegate : framework.getBootDelegates()) {
-            delegate = delegate.replace(".", "/");
-
-            if ((delegate.endsWith("/")
-                            && packageName.regionMatches(0, delegate, 0, delegate.length() - 1))
-                    || packageName.equals(delegate)) {
-                return getParent().getResources(resourceName);
+        if (framework.isBootDelegated(packageName)) {
+            Enumeration<URL> resources = bootDelegationParent.getResources(resourceName);
+            if (resources.hasMoreElements()) {
+                return resources;
             }
         }
 
@@ -518,9 +554,14 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
 
     /**
      * Activates the bundle of this class loader after a class load. A failure of the activation
-     * gives a framework {@code ERROR} event, and the class load succeeds.
+     * gives a framework {@code ERROR} event, and the class load succeeds. While the framework stops
+     * its bundles, this method does not activate the bundle.
      */
     private void activateLazily() {
+        if (framework.isShuttingDown()) {
+            return;
+        }
+
         BundleManager manager = framework.getBundleManager();
         try {
             manager.performActivation(bundleGeneration);
@@ -546,7 +587,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
             packageAttributes = manifest.getAttributes(packagePath);
             mainAttributes = manifest.getMainAttributes();
         }
-        Package pkg = getPackage(packageName);
+        Package pkg = definedPackages.get(packageName);
         if (pkg != null) {
             if (pkg.isSealed()) {
                 if (!pkg.isSealed(jarUrl)) {
@@ -600,22 +641,81 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
                 sealBase = jarUrl;
             }
 
-            definePackage(
-                    packageName,
-                    specTitle,
-                    specVersion,
-                    specVendor,
-                    implTitle,
-                    implVersion,
-                    implVendor,
-                    sealBase);
+            try {
+                Package defined =
+                        definePackage(
+                                packageName,
+                                specTitle,
+                                specVersion,
+                                specVendor,
+                                implTitle,
+                                implVersion,
+                                implVendor,
+                                sealBase);
+                definedPackages.put(packageName, defined);
+            } catch (IllegalArgumentException iae) {
+                // Java 8 refuses a package that an ancestor class loader defined. The class
+                // still loads in this class loader.
+            }
         }
     }
 
     @Override
     protected PermissionCollection getPermissions(CodeSource codesource) {
-        return new BundlePermissionCollection(
-                codesource.getLocation().toExternalForm(), super.getPermissions(codesource));
+        String location = codesource.getLocation().toExternalForm();
+        PermissionCollection implied = super.getPermissions(codesource);
+        List<PermissionInfo> local = getLocalPermissions();
+
+        return new BundlePermissionCollection(location, implied, local, this);
+    }
+
+    /**
+     * Returns the local permissions of the bundle. The bundle sets them in the permission resource
+     * {@code OSGI-INF/permissions.perm} of its archive. The method ignores comment lines, empty
+     * lines and lines that are not a valid encoded permission info.
+     *
+     * @return the local permissions, or {@code null} if the archive has no permission resource
+     */
+    private List<PermissionInfo> getLocalPermissions() {
+        List<PermissionInfo> result = localPermissions;
+        if (result != null) {
+            return result == NO_LOCAL_PERMISSIONS ? null : result;
+        }
+
+        ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
+        Enumeration<URL> entries =
+                archiveStore.findEntries(PERMISSIONS_DIRECTORY, PERMISSIONS_FILE, false, false);
+
+        if (entries == null || !entries.hasMoreElements()) {
+            localPermissions = NO_LOCAL_PERMISSIONS;
+            return null;
+        }
+
+        result = new ArrayList<>();
+        try (InputStream in =
+                        archiveStore.getInputStreamForEntry(
+                                PERMISSIONS_DIRECTORY + "/" + PERMISSIONS_FILE);
+                BufferedReader reader =
+                        new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("#") || line.startsWith("//")) {
+                    continue;
+                }
+                try {
+                    result.add(new PermissionInfo(line));
+                } catch (IllegalArgumentException iae) {
+                    LOGGER.log(Level.WARNING, "Invalid local permission " + line, iae);
+                }
+            }
+        } catch (IOException ioe) {
+            LOGGER.log(Level.WARNING, "Unable to read the local permissions", ioe);
+        }
+
+        localPermissions = result;
+
+        return result;
     }
 
     private String getAttribute(

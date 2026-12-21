@@ -11,11 +11,13 @@ import org.junit.Test;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.Constants;
 import org.osgi.framework.ServiceFactory;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
 import org.papoose.core.mock.MockStore;
 
+import java.lang.reflect.Field;
 import java.security.AccessControlContext;
 import java.security.AccessController;
 import java.security.Permission;
@@ -58,6 +60,7 @@ public class ServiceRegistryAssignabilityTest {
         parent = new BrokenClassLoader(original);
         papoose = createFramework(parent);
         papoose.start();
+        setBootDelegationParent(papoose, parent);
 
         context = papoose.getSystemBundleContext();
     }
@@ -255,14 +258,35 @@ public class ServiceRegistryAssignabilityTest {
      * @param parent the context class loader, or {@code null} for no context class loader
      * @return the framework
      */
+    /**
+     * Sets the boot delegation parent of an initialized framework. The next initialization of the
+     * framework replaces this class loader.
+     *
+     * @param framework the framework
+     * @param bootDelegationParent the boot delegation parent
+     * @throws ReflectiveOperationException if the framework has no boot delegation parent field
+     */
+    private static void setBootDelegationParent(Papoose framework, ClassLoader bootDelegationParent)
+            throws ReflectiveOperationException {
+        Field field = Papoose.class.getDeclaredField("bootDelegationParent");
+        field.setAccessible(true);
+
+        field.set(framework, bootDelegationParent);
+    }
+
     private static Papoose createFramework(ClassLoader parent) {
         Thread thread = Thread.currentThread();
         ClassLoader original = thread.getContextClassLoader();
 
         thread.setContextClassLoader(parent);
         try {
-            return new Papoose(
-                    new MockStore(), new ScheduledThreadPoolExecutor(1), new Properties());
+            Properties properties = new Properties();
+            properties.setProperty(
+                    Constants.FRAMEWORK_BOOTDELEGATION, "org.papoose.fixture.*,org.osgi.*");
+            properties.setProperty(
+                    Constants.FRAMEWORK_BUNDLE_PARENT, Constants.FRAMEWORK_BUNDLE_PARENT_FRAMEWORK);
+
+            return new Papoose(new MockStore(), new ScheduledThreadPoolExecutor(1), properties);
         } finally {
             thread.setContextClassLoader(original);
         }

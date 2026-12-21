@@ -7,7 +7,6 @@ import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Constants;
 import org.osgi.framework.FrameworkEvent;
-import org.osgi.framework.FrameworkListener;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.Version;
 import org.osgi.framework.launch.Framework;
@@ -16,10 +15,10 @@ import org.papoose.core.util.Util;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.security.AllPermission;
 import java.util.Dictionary;
 import java.util.Enumeration;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -29,8 +28,7 @@ class PapooseFramework implements Framework {
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final Object lock = new Object();
     private final Papoose framework;
-    private final AtomicReference<SystemBundleController> systemBundle = new AtomicReference<>();
-    private volatile NonDaemonThread nonDaemon;
+    private Thread nonDaemon;
 
     PapooseFramework(Papoose framework) {
         assert framework != null;
@@ -42,19 +40,20 @@ class PapooseFramework implements Framework {
         }
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Initializes the framework, as {@link Papoose#init()} says.
+     *
+     * @throws BundleException if the initialization fails
+     * @throws SecurityException if the caller does not have {@link AdminPermission#EXECUTE} for the
+     *     framework or {@link AllPermission}, or if the {@code org.osgi.framework.security}
+     *     property is set and a security manager is installed
+     */
     public void init() throws BundleException {
-        SecurityManager sm = System.getSecurityManager();
-        if (sm != null) {
-            sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
-        }
+        checkExecute();
 
         synchronized (lock) {
             try {
                 framework.init();
-
-                systemBundle.set(
-                        (SystemBundleController) framework.getSystemBundleContext().getBundle());
             } catch (PapooseException pe) {
                 BundleException be = new BundleException("Unable to start framework", pe);
                 LOGGER.throwing(CLASS_NAME, "init", be);
@@ -63,53 +62,64 @@ class PapooseFramework implements Framework {
         }
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Waits until the framework stops. Before the first initialization, this method returns a
+     * {@code STOPPED} event at once.
+     *
+     * @param timeout the maximum time to wait in milliseconds, or 0 to wait with no limit
+     * @return the stop event, or a {@code WAIT_TIMEDOUT} event
+     * @throws InterruptedException if an interrupt stops the wait
+     */
     public FrameworkEvent waitForStop(long timeout) throws InterruptedException {
-        if (systemBundle.get() == null) {
+        if (framework.getLastSystemBundle() == null) {
+            if (timeout < 0) {
+                throw new IllegalArgumentException("Timeout cannot be negative");
+            }
+
             return new FrameworkEvent(FrameworkEvent.STOPPED, this, null);
-        } // todo: ???
+        }
 
         FrameworkEvent frameworkEvent = framework.waitForStop(timeout);
 
         return frameworkEvent;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Starts the framework, as {@link Papoose#start()} says. The framework initializes first if it
+     * is in the {@code INSTALLED} or {@code RESOLVED} state. Until the framework stops, a thread
+     * that is not a daemon thread keeps the VM running.
+     *
+     * @throws BundleException if the framework fails to start
+     * @throws SecurityException if the caller does not have {@link AdminPermission#EXECUTE} for the
+     *     framework or {@link AllPermission}, or if the {@code org.osgi.framework.security}
+     *     property is set and a security manager is installed
+     */
     public void start() throws BundleException {
-        SecurityManager sm = System.getSecurityManager();
-        if (sm != null) {
-            sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
+        checkExecute();
+
+        synchronized (lock) {
+            try {
+                framework.start();
+            } catch (PapooseException pe) {
+                BundleException be = new BundleException("Unable to start framework", pe);
+                LOGGER.throwing(CLASS_NAME, "start", be);
+                throw be;
+            }
+
+            if (nonDaemon == null || !nonDaemon.isAlive()) {
+                nonDaemon =
+                        new Thread(
+                                new NonDaemonThread(framework),
+                                "Daemon thread for " + framework.getFrameworkName());
+                nonDaemon.setDaemon(false);
+                nonDaemon.start();
+            }
         }
-
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        nonDaemon = new NonDaemonThread();
-        Thread t = new Thread(nonDaemon, "Daemon thread for " + framework.getFrameworkName());
-        t.setDaemon(false);
-        t.start();
-
-        systemBundle
-                .get()
-                .addFrameworkListener(
-                        new FrameworkListener() {
-                            public void frameworkEvent(FrameworkEvent event) {
-                                if (event.getType() >= FrameworkEvent.STOPPED) {
-                                    nonDaemon.stop();
-                                    nonDaemon = null;
-                                }
-                            }
-                        });
-
-        systemBundle.get().start();
     }
 
     /** {@inheritDoc} */
     public int getState() {
-        int result = systemBundle.get() == null ? INSTALLED : systemBundle.get().getState();
-
-        return result;
+        return framework.getState();
     }
 
     /** {@inheritDoc} */
@@ -117,18 +127,23 @@ class PapooseFramework implements Framework {
         start();
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Stops the framework, as {@link Papoose#stop()} says. Before the first initialization, this
+     * method does nothing.
+     *
+     * @throws BundleException if the framework fails to stop
+     */
     public void stop() throws BundleException {
         SecurityManager sm = System.getSecurityManager();
         if (sm != null) {
             sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
         }
 
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
+        try {
+            framework.stop();
+        } catch (PapooseException pe) {
+            throw new BundleException("Unable to stop framework", pe);
         }
-
-        systemBundle.get().stop();
     }
 
     /** {@inheritDoc} */
@@ -154,27 +169,28 @@ class PapooseFramework implements Framework {
             sm.checkPermission(new AdminPermission(this, AdminPermission.METADATA));
         }
 
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        Dictionary result = systemBundle.get().getHeaders();
+        Dictionary result = systemBundle().getHeaders();
 
         return result;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Updates the framework, as {@link Papoose#update()} says. Before the first initialization,
+     * this method does nothing.
+     *
+     * @throws BundleException if the update fails
+     */
     public void update() throws BundleException {
         SecurityManager sm = System.getSecurityManager();
         if (sm != null) {
             sm.checkPermission(new AdminPermission(this, AdminPermission.LIFECYCLE));
         }
 
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
+        try {
+            framework.update();
+        } catch (PapooseException pe) {
+            throw new BundleException("Unable to update framework", pe);
         }
-
-        systemBundle.get().update();
     }
 
     /** {@inheritDoc} */
@@ -201,44 +217,28 @@ class PapooseFramework implements Framework {
 
     /** {@inheritDoc} */
     public ServiceReference[] getRegisteredServices() {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        ServiceReference[] result = systemBundle.get().getRegisteredServices();
+        ServiceReference[] result = systemBundle().getRegisteredServices();
 
         return result;
     }
 
     /** {@inheritDoc} */
     public ServiceReference[] getServicesInUse() {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        ServiceReference[] result = systemBundle.get().getServicesInUse();
+        ServiceReference[] result = systemBundle().getServicesInUse();
 
         return result;
     }
 
     /** {@inheritDoc} */
     public boolean hasPermission(Object permission) {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        boolean result = systemBundle.get().hasPermission(permission);
+        boolean result = systemBundle().hasPermission(permission);
 
         return result;
     }
 
     /** {@inheritDoc} */
     public URL getResource(String name) {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        URL result = systemBundle.get().getResource(name);
+        URL result = systemBundle().getResource(name);
 
         return result;
     }
@@ -246,33 +246,24 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Dictionary getHeaders(String locale) {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        Dictionary result = systemBundle.get().getHeaders(locale);
+        Dictionary result = systemBundle().getHeaders(locale);
 
         return result;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Returns the symbolic name of the system bundle. This method also works before the first
+     * initialization.
+     *
+     * @return the symbolic name of the system bundle
+     */
     public String getSymbolicName() {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        String result = systemBundle.get().getSymbolicName();
-
-        return result;
+        return SystemArchiveStore.SYMBOLIC_NAME;
     }
 
     /** {@inheritDoc} */
     public Class<?> loadClass(String name) throws ClassNotFoundException {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        Class<?> result = systemBundle.get().loadClass(name);
+        Class<?> result = systemBundle().loadClass(name);
 
         return result;
     }
@@ -280,11 +271,7 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Enumeration getResources(String name) throws IOException {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        Enumeration result = systemBundle.get().getResources(name);
+        Enumeration result = systemBundle().getResources(name);
 
         return result;
     }
@@ -292,33 +279,21 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Enumeration getEntryPaths(String path) {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        Enumeration result = systemBundle.get().getEntryPaths(path);
+        Enumeration result = systemBundle().getEntryPaths(path);
 
         return result;
     }
 
     /** {@inheritDoc} */
     public URL getEntry(String path) {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        URL result = systemBundle.get().getEntry(path);
+        URL result = systemBundle().getEntry(path);
 
         return result;
     }
 
     /** {@inheritDoc} */
     public long getLastModified() {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        long result = systemBundle.get().getLastModified();
+        long result = systemBundle().getLastModified();
 
         return result;
     }
@@ -326,47 +301,79 @@ class PapooseFramework implements Framework {
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Enumeration findEntries(String path, String filePattern, boolean recurse) {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        Enumeration result = systemBundle.get().findEntries(path, filePattern, recurse);
+        Enumeration result = systemBundle().findEntries(path, filePattern, recurse);
 
         return result;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Returns the bundle context of the system bundle of the current initialization.
+     *
+     * @return the bundle context, or {@code null} if the framework is not in the {@code STARTING},
+     *     {@code ACTIVE} or {@code STOPPING} state
+     */
     public BundleContext getBundleContext() {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
+        int state = framework.getState();
+        if ((state & (STARTING | ACTIVE | STOPPING)) == 0) {
+            return null;
         }
 
-        BundleContext result = systemBundle.get().getBundleContext();
+        BundleController current = framework.getBundleManager().getBundle(0);
+        if (current == null) {
+            return null;
+        }
 
-        return result;
+        return current.getBundleContext();
     }
 
     /** {@inheritDoc} */
     @SuppressWarnings("rawtypes")
     public Map getSignerCertificates(int signersType) {
-        if (systemBundle.get() == null) {
-            throw new IllegalStateException("Framework has not been initialized");
-        }
-
-        Map result = systemBundle.get().getSignerCertificates(signersType);
+        Map result = systemBundle().getSignerCertificates(signersType);
 
         return result;
     }
 
     /** {@inheritDoc} */
     public Version getVersion() {
-        if (systemBundle.get() == null) {
+        Version result = systemBundle().getVersion();
+
+        return result;
+    }
+
+    /**
+     * Checks that the caller has {@link AdminPermission#EXECUTE} for the framework and {@link
+     * AllPermission}, if a security manager is installed.
+     *
+     * @throws SecurityException if the caller does not have a permission
+     */
+    private void checkExecute() {
+        SecurityManager sm = System.getSecurityManager();
+        if (sm != null) {
+            sm.checkPermission(new AdminPermission(this, AdminPermission.EXECUTE));
+            sm.checkPermission(new AllPermission());
+        }
+    }
+
+    /**
+     * Returns the system bundle of the current initialization. After a stop, this method returns
+     * the system bundle of the last initialization.
+     *
+     * @return the system bundle
+     * @throws IllegalStateException if the framework was never initialized
+     */
+    private BundleController systemBundle() {
+        BundleController current = framework.getBundleManager().getBundle(0);
+        if (current != null) {
+            return current;
+        }
+
+        BundleController last = framework.getLastSystemBundle();
+        if (last == null) {
             throw new IllegalStateException("Framework has not been initialized");
         }
 
-        Version result = systemBundle.get().getVersion();
-
-        return result;
+        return last;
     }
 
     @Override

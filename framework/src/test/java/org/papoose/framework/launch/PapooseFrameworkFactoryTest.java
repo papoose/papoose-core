@@ -79,6 +79,8 @@ public class PapooseFrameworkFactoryTest {
 
         framework.start();
 
+        systemBundle = framework.getBundleContext().getBundle(0);
+
         framework.stop();
 
         Thread.sleep(1);

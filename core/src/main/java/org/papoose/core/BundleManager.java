@@ -31,6 +31,7 @@ import org.papoose.core.util.SecurityUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.security.PrivilegedExceptionAction;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -363,10 +364,12 @@ public class BundleManager {
             long bundleId = bundleCounter.incrementAndGet();
 
             try {
-                BundleStore bundleStore = store.allocateBundleStore(bundleId, location);
+                BundleStore bundleStore =
+                        privileged(() -> store.allocateBundleStore(bundleId, location));
 
                 ArchiveStore archiveStore =
-                        store.allocateArchiveStore(framework, bundleId, inputStream);
+                        privileged(
+                                () -> store.allocateArchiveStore(framework, bundleId, inputStream));
 
                 NameVersionKey key = obtainNameVersionKey(archiveStore);
 
@@ -388,6 +391,8 @@ public class BundleManager {
                     SecurityUtils.checkAdminPermission(bundle, AdminPermission.EXTENSIONLIFECYCLE);
                 }
 
+                BundleUtils.confirmBootClasspathSupport(framework, generation);
+
                 if (key != null) {
                     nameVersions.put(key, generation);
                 }
@@ -402,21 +407,21 @@ public class BundleManager {
 
             } catch (BundleException be) {
                 try {
-                    store.removeBundleStore(bundleId);
+                    removeBundleStore(bundleId);
                 } catch (BundleException e) {
                     throw new FatalError("Unable to remove bundle at location " + location, e);
                 }
                 throw be;
             } catch (SecurityException se) {
                 try {
-                    store.removeBundleStore(bundleId);
+                    removeBundleStore(bundleId);
                 } catch (BundleException be) {
                     throw new FatalError("Unable to remove bundle at location " + location, be);
                 }
                 throw se;
             } catch (RuntimeException e) {
                 try {
-                    store.removeBundleStore(bundleId);
+                    removeBundleStore(bundleId);
                 } catch (BundleException be) {
                     throw new FatalError("Unable to remove bundle at location " + location, be);
                 }
@@ -429,6 +434,40 @@ public class BundleManager {
         fireBundleEvent(new BundleEvent(BundleEvent.INSTALLED, bundle));
 
         return bundle;
+    }
+
+    /**
+     * Removes the bundle store of a bundle. The method does the file operations with the
+     * permissions of the framework, not of the caller.
+     *
+     * @param bundleId the id of the bundle
+     * @throws BundleException if the store cannot remove the bundle store
+     */
+    private void removeBundleStore(long bundleId) throws BundleException {
+        privileged(
+                () -> {
+                    store.removeBundleStore(bundleId);
+                    return null;
+                });
+    }
+
+    /**
+     * Runs a store operation with the permissions of the framework, not of the caller.
+     *
+     * @param <T> the result type of the operation
+     * @param action the store operation
+     * @return the result of the operation
+     * @throws BundleException if the operation throws a {@code BundleException}, or a checked
+     *     exception that the method gives as the cause
+     */
+    private <T> T privileged(PrivilegedExceptionAction<T> action) throws BundleException {
+        try {
+            return SecurityUtils.doPrivilegedExceptionAction(action, framework.getAcc());
+        } catch (BundleException | RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BundleException("Store operation failed", e);
+        }
     }
 
     /**
@@ -696,6 +735,8 @@ public class BundleManager {
                 Generation generation =
                         BundleUtils.allocateGeneration(framework, bundle, archiveStore);
 
+                BundleUtils.confirmBootClasspathSupport(framework, generation);
+
                 bundle.getGenerations().put(archiveStore.getGeneration(), generation);
                 bundle.setCurrentGeneration(generation);
 
@@ -727,8 +768,9 @@ public class BundleManager {
     }
 
     /**
-     * Removes all bundles from this bundle manager and sets the bundle counter to 0. The method
-     * does not change the store.
+     * Removes all bundles from this bundle manager and sets the bundle counter to 0. For each
+     * generation of each bundle, the method closes the archive store and removes the class loader.
+     * The method does not change the store.
      */
     public void unloadBundles() {
         try {
@@ -738,6 +780,16 @@ public class BundleManager {
         }
 
         try {
+            for (BundleController bundle : getBundles()) {
+                for (Generation generation : bundle.getGenerations().values()) {
+                    generation.getArchiveStore().close();
+
+                    if (generation instanceof BundleGeneration) {
+                        ((BundleGeneration) generation).setClassLoader(null);
+                    }
+                }
+            }
+
             nameVersions.clear();
             locations.clear();
             installedBundles.clear();
@@ -1130,7 +1182,7 @@ public class BundleManager {
                     assert false;
                 }
 
-                store.removeBundleStore(bundleId);
+                removeBundleStore(bundleId);
             } else {
                 bundleController.getBundleStore().markUninstalled();
             }
@@ -1334,6 +1386,8 @@ public class BundleManager {
             if (newGeneration instanceof ExtensionGeneration) {
                 SecurityUtils.checkAdminPermission(bundle, AdminPermission.EXTENSIONLIFECYCLE);
             }
+
+            BundleUtils.confirmBootClasspathSupport(framework, newGeneration);
         } catch (BundleException | SecurityException e) {
             discardGeneration(bundle, oldGeneration, archiveStore, e);
             throw e;

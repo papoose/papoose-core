@@ -3,6 +3,7 @@
 
 package org.papoose.core;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -10,11 +11,14 @@ import static org.junit.Assert.fail;
 
 import org.junit.After;
 import org.junit.Test;
+import org.osgi.framework.Constants;
 import org.osgi.framework.Version;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.mock.MockStore;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -63,6 +67,29 @@ public class SystemArchiveStoreTest {
         store.getAttributes().putValue("X-Added", "value");
 
         assertNull(store.getAttributes().getValue("X-Added"));
+    }
+
+    @Test
+    public void exportsExtraSystemPackages() throws Exception {
+        Properties properties = new Properties();
+        properties.setProperty(Constants.FRAMEWORK_SYSTEMPACKAGES, "org.acme.system");
+        properties.setProperty(
+                Constants.FRAMEWORK_SYSTEMPACKAGES_EXTRA,
+                "org.acme.foo;version=1.2,org.acme.foo.impl");
+        Papoose framework = new Papoose(new MockStore(), executor, properties);
+
+        SystemArchiveStore store = new SystemArchiveStore(framework, new Version(1, 0, 0));
+
+        Map<String, ExportDescription> descriptions = new HashMap<>();
+        for (ExportDescription description : store.getExportDescriptions()) {
+            for (String packageName : description.getPackageNames()) {
+                descriptions.put(packageName, description);
+            }
+        }
+        assertTrue(descriptions.containsKey("org.acme.system"));
+        assertTrue(descriptions.containsKey("org.acme.foo.impl"));
+        ExportDescription foo = descriptions.get("org.acme.foo");
+        assertEquals(new Version(1, 2, 0), foo.getParameters().get("version"));
     }
 
     private Set<String> exportedPackages(String serviceProperty) throws Exception {

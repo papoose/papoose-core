@@ -23,8 +23,10 @@ import java.io.InputStream;
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.security.AccessControlContext;
 import java.security.AccessController;
+import java.security.Policy;
 import java.security.PrivilegedAction;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +34,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -73,9 +74,15 @@ public final class Papoose {
     private volatile Properties properties;
     private volatile StartManager startManager;
     private volatile int startLevel;
-    private volatile String[] bootDelegates;
+    private volatile String[] bootDelegates = new String[0];
+    private volatile ClassLoader bootDelegationParent;
+    private volatile boolean shuttingDown;
+    private volatile SecurityManager installedSecurityManager;
+    private volatile FrameworkPolicy installedPolicy;
+    private volatile BundleController systemBundle;
     private volatile Parser parser = new Parser();
     private volatile TrustManager trustManager = new DefaultTrustManager();
+    private volatile boolean trustManagerSet;
     private volatile Resolver resolver = new DefaultResolver();
     private final List<Object> bootServices = new ArrayList<>();
 
@@ -92,6 +99,11 @@ public final class Papoose {
                 Constants.FRAMEWORK_OS_VERSION,
                 standardizeVersion(System.getProperty("os.version")));
         DEFAULTS.setProperty(Constants.FRAMEWORK_OS_NAME, System.getProperty("os.name"));
+        DEFAULTS.setProperty(
+                Constants.FRAMEWORK_EXECUTIONENVIRONMENT,
+                executionEnvironment(System.getProperty("java.specification.version")));
+        DEFAULTS.setProperty(
+                Constants.FRAMEWORK_WINDOWSYSTEM, windowSystem(System.getProperty("os.name")));
 
         DEFAULTS.setProperty(Constants.SUPPORTS_FRAMEWORK_EXTENSION, Boolean.TRUE.toString());
         DEFAULTS.setProperty(Constants.SUPPORTS_BOOTCLASSPATH_EXTENSION, Boolean.TRUE.toString());
@@ -191,6 +203,7 @@ public final class Papoose {
         this.executorService = executorService;
         this.clientProperties = properties;
         this.properties = assembleProperties(properties);
+        this.bootDelegationParent = obtainBootDelegationParent(null);
 
         String startLevelValue =
                 properties.getProperty(PapooseConstants.PAPOOSE_FRAMEWORK_START_LEVEL, "1");
@@ -251,6 +264,153 @@ public final class Papoose {
         BootstrapClassLoader() {
             super(null);
         }
+    }
+
+    /**
+     * Returns the class loader that a bundle class loader asks first for the {@code java.*}
+     * packages and for the packages of the boot delegation entries. The {@code
+     * org.osgi.framework.bundle.parent} property sets this class loader when the framework
+     * initializes. Before the first initialization, this is the class loader of the {@code boot}
+     * value.
+     *
+     * @return the boot delegation parent
+     */
+    ClassLoader getBootDelegationParent() {
+        return bootDelegationParent;
+    }
+
+    /**
+     * Returns the class loader for a value of the {@code org.osgi.framework.bundle.parent}
+     * property.
+     *
+     * <ul>
+     *   <li>{@code ext}: the parent of the system class loader
+     *   <li>{@code app}: the system class loader
+     *   <li>{@code framework}: the class loader of the framework classes
+     *   <li>{@code boot}, no value and each other value: the platform class loader on Java 9 and
+     *       later, else a class loader that has only the classes of the bootstrap class loader
+     * </ul>
+     *
+     * <p>If the result is the bootstrap class loader, the method returns a class loader that has
+     * only the classes of the bootstrap class loader.
+     *
+     * @param type the value of the property, or {@code null}
+     * @return the class loader
+     */
+    private static ClassLoader obtainBootDelegationParent(String type) {
+        PrivilegedAction<ClassLoader> obtain =
+                () -> {
+                    ClassLoader result = null;
+                    if (Constants.FRAMEWORK_BUNDLE_PARENT_EXT.equals(type)) {
+                        ClassLoader systemClassLoader = ClassLoader.getSystemClassLoader();
+                        result = systemClassLoader.getParent();
+                    } else if (Constants.FRAMEWORK_BUNDLE_PARENT_APP.equals(type)) {
+                        result = ClassLoader.getSystemClassLoader();
+                    } else if (Constants.FRAMEWORK_BUNDLE_PARENT_FRAMEWORK.equals(type)) {
+                        result = Papoose.class.getClassLoader();
+                    } else {
+                        result = obtainPlatformClassLoader();
+                    }
+
+                    return result == null ? new BootstrapClassLoader() : result;
+                };
+
+        return AccessController.doPrivileged(obtain);
+    }
+
+    /**
+     * Returns the platform class loader. The method finds {@code
+     * ClassLoader.getPlatformClassLoader()} by reflection.
+     *
+     * @return the platform class loader, or {@code null} on Java 8
+     */
+    private static ClassLoader obtainPlatformClassLoader() {
+        Method method;
+        try {
+            method = ClassLoader.class.getMethod("getPlatformClassLoader");
+        } catch (NoSuchMethodException nsme) {
+            LOGGER.log(Level.FINEST, "No platform class loader", nsme);
+            return null;
+        }
+
+        try {
+            return (ClassLoader) method.invoke(null);
+        } catch (IllegalAccessException | InvocationTargetException e) {
+            LOGGER.log(Level.WARNING, "Unable to obtain the platform class loader", e);
+            return null;
+        }
+    }
+
+    /**
+     * Returns the default value of the {@code org.osgi.framework.executionenvironment} property for
+     * a Java specification version. The value names each execution environment that the Java
+     * version gives, from {@code OSGi/Minimum-1.0} to {@code JavaSE-N}.
+     *
+     * @param specificationVersion the value of the {@code java.specification.version} system
+     *     property, for example {@code 1.8} or {@code 17}
+     * @return a comma separated list of execution environment names
+     */
+    static String executionEnvironment(String specificationVersion) {
+        StringBuilder builder =
+                new StringBuilder(
+                        "OSGi/Minimum-1.0,OSGi/Minimum-1.1,OSGi/Minimum-1.2,JRE-1.1,"
+                                + "J2SE-1.2,J2SE-1.3,J2SE-1.4,J2SE-1.5");
+
+        int version = javaVersion(specificationVersion);
+        for (int i = 6; i <= Math.min(version, 8); i++) {
+            builder.append(",JavaSE-1.").append(i);
+        }
+        for (int i = 9; i <= version; i++) {
+            builder.append(",JavaSE-").append(i);
+        }
+
+        return builder.toString();
+    }
+
+    /**
+     * Returns the major Java version of a Java specification version. The method gives 8 for a
+     * value that it cannot parse.
+     *
+     * @param specificationVersion the Java specification version, for example {@code 1.8} or {@code
+     *     17}
+     * @return the major Java version, for example 8 or 17
+     */
+    private static int javaVersion(String specificationVersion) {
+        String number = specificationVersion;
+        if (number.startsWith("1.")) {
+            number = number.substring(2);
+        }
+        int dot = number.indexOf('.');
+        if (dot >= 0) {
+            number = number.substring(0, dot);
+        }
+
+        try {
+            return Integer.parseInt(number);
+        } catch (NumberFormatException nfe) {
+            LOGGER.log(Level.WARNING, "Unable to parse Java version " + specificationVersion, nfe);
+            return 8;
+        }
+    }
+
+    /**
+     * Returns the default value of the {@code org.osgi.framework.windowsystem} property for an
+     * operating system name.
+     *
+     * @param osName the value of the {@code os.name} system property
+     * @return {@code win32} for Windows, {@code cocoa} for Mac OS X and {@code x11} for each other
+     *     operating system
+     */
+    static String windowSystem(String osName) {
+        String name = osName.toLowerCase(Locale.ENGLISH);
+        if (name.startsWith("windows")) {
+            return "win32";
+        }
+        if (name.startsWith("mac")) {
+            return "cocoa";
+        }
+
+        return "x11";
     }
 
     /**
@@ -369,9 +529,9 @@ public final class Papoose {
 
     /**
      * Returns a copy of the boot delegation entries. The framework assembles these entries from the
-     * {@code org.osgi.framework.bootdelegation} property when it initializes. The framework always
-     * adds the {@code org.papoose.} and {@code org.osgi.} entries. The framework removes the {@code
-     * *} from an entry that ends with {@code .*}.
+     * {@code org.osgi.framework.bootdelegation} property when it initializes. The framework removes
+     * the {@code *} from an entry that ends with {@code .*}. An entry {@code *} stays, and it
+     * matches each package.
      *
      * @return a copy of the boot delegation entries
      */
@@ -381,6 +541,26 @@ public final class Papoose {
         System.arraycopy(bootDelegates, 0, result, 0, result.length);
 
         return result;
+    }
+
+    /**
+     * Returns whether a boot delegation entry matches a package. The entry {@code *} matches each
+     * package. An entry that ends with {@code .} matches each package that starts with the entry.
+     * Each other entry matches the package with the same name.
+     *
+     * @param packageName the name of the package
+     * @return {@code true} if an entry matches the package
+     */
+    boolean isBootDelegated(String packageName) {
+        for (String delegate : bootDelegates) {
+            if ("*".equals(delegate)
+                    || (delegate.endsWith(".") && packageName.startsWith(delegate))
+                    || packageName.equals(delegate)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -429,7 +609,8 @@ public final class Papoose {
     }
 
     /**
-     * Sets the trust manager of this framework instance.
+     * Sets the trust manager of this framework instance. A trust manager that this method sets
+     * replaces the trust manager of the {@code org.osgi.framework.trust.repositories} property.
      *
      * @param trustManager the trust manager to use
      * @throws IllegalArgumentException if {@code trustManager} is {@code null}
@@ -448,6 +629,7 @@ public final class Papoose {
             }
 
             this.trustManager = trustManager;
+            this.trustManagerSet = true;
 
             if (LOGGER.isLoggable(Level.CONFIG)) {
                 LOGGER.config("Trust manager: " + trustManager);
@@ -550,13 +732,15 @@ public final class Papoose {
     }
 
     /**
-     * Initializes the framework. In the {@code INSTALLED} state, this method starts the bundle
-     * store, the resolver, the service registry and the boot level services. It also installs the
-     * system bundle and loads the bundles. In the {@code INSTALLED} and {@code RESOLVED} states,
+     * Initializes the framework. In the {@code INSTALLED} and {@code RESOLVED} states, this method
+     * starts the bundle store, the resolver, the service registry and the boot level services. It
+     * also installs a new system bundle and loads the bundles in the {@code INSTALLED} state. Then
      * this method sets the framework to the {@code STARTING} state.
      *
      * @throws PapooseException if the initialization fails, or if the framework is in an invalid
      *     state
+     * @throws SecurityException if the {@code org.osgi.framework.security} property is set and a
+     *     security manager is installed
      */
     public void init() throws PapooseException {
         synchronized (lock) {
@@ -565,30 +749,48 @@ public final class Papoose {
     }
 
     /**
-     * Stops the resolver, unloads the bundles, stops the boot level services and stops the bundle
-     * store.
+     * Stops the boot level services, unregisters the services of the installed bundles, releases
+     * the services that they use and removes their listeners. Then this method stops the resolver,
+     * unloads the bundles, stops the bundle store and removes the security manager that the
+     * framework installed. After this method, the framework must initialize again before it can
+     * run.
      *
      * @throws PapooseException if the bundle store fails to stop
      */
     public void destroy() throws PapooseException {
-        BundleManager manager = getBundleManager();
+        synchronized (lock) {
+            BundleManager manager = getBundleManager();
 
-        resolver.stop();
+            stopBootLevelServices();
 
-        manager.unloadBundles();
+            for (BundleController bundle : manager.getBundles()) {
+                serviceRegistry.unregister(bundle);
+                serviceRegistry.ungetService(bundle);
+                bundle.clearListeners();
+            }
 
-        stopBootLevelServices();
+            resolver.stop();
 
-        manager.getStore().stop();
+            manager.unloadBundles();
+
+            manager.getStore().stop();
+
+            removeSecurityManager();
+        }
     }
 
     /**
      * Starts the framework. In the {@code INSTALLED}, {@code RESOLVED} and {@code STARTING} states,
      * this method gives the start level to the start manager and sets the framework to the {@code
-     * ACTIVE} state. In the {@code INSTALLED} state, this method initializes the framework first.
+     * ACTIVE} state. In the {@code INSTALLED} and {@code RESOLVED} states, this method initializes
+     * the framework first. The framework is in the {@code STARTING} state while the start manager
+     * starts the bundles. If the framework stops during this time, it does not go to the {@code
+     * ACTIVE} state.
      *
      * @throws PapooseException if the framework fails to start, or if the framework is in an
      *     invalid state
+     * @throws SecurityException if the framework initializes, the {@code
+     *     org.osgi.framework.security} property is set and a security manager is installed
      */
     public void start() throws PapooseException {
         synchronized (lock) {
@@ -599,7 +801,11 @@ public final class Papoose {
     /**
      * Stops the framework. In the {@code ACTIVE} state, this method sets the framework to the
      * {@code STOPPING} state. The executor service then stops the framework in a different thread.
-     * In the {@code STARTING} state, this method stops the framework in the current thread.
+     * In the {@code STARTING} state, this method stops the framework in the current thread. While
+     * {@link #start()} starts the bundles, this method acts as in the {@code ACTIVE} state. A stop
+     * sets the start level 0 in the start manager, which stops the bundles. Then the stop destroys
+     * the framework, as {@link #destroy()} says, and the framework goes to the {@code RESOLVED}
+     * state. In the other states, this method does nothing.
      *
      * @throws PapooseException if the framework fails to stop, or if the framework is in an invalid
      *     state
@@ -612,7 +818,9 @@ public final class Papoose {
 
     /**
      * Updates the framework. In the {@code ACTIVE} state, the executor service stops the framework
-     * and then starts it again in a different thread.
+     * and then initializes and starts it again in a different thread. In the {@code STARTING}
+     * state, this method stops and initializes the framework in the current thread. The stop event
+     * of an update is {@code STOPPED_UPDATE}. In the other states, this method does nothing.
      *
      * @throws PapooseException if the update fails, or if the framework is in an invalid state
      */
@@ -622,12 +830,19 @@ public final class Papoose {
         }
     }
 
+    /**
+     * Waits until the framework stops. Before the first initialization, the wait has no end.
+     *
+     * @param timeout the maximum time to wait in milliseconds, or 0 to wait with no limit
+     * @return the stop event, or a {@code WAIT_TIMEDOUT} event
+     * @throws InterruptedException if an interrupt stops the wait
+     */
     FrameworkEvent waitForStop(long timeout) throws InterruptedException {
         if (timeout < 0) {
             throw new IllegalArgumentException("Timeout cannot be negative");
         }
 
-        BundleController systemBundleController = getBundleManager().getBundle(0);
+        BundleController systemBundleController = systemBundle;
         FrameworkEvent frameworkEvent;
         try {
             if (timeout == 0) {
@@ -668,26 +883,50 @@ public final class Papoose {
         startManager.stop(bundle, options);
     }
 
+    /**
+     * Returns the system bundle of the last initialization. The framework keeps this bundle after a
+     * stop.
+     *
+     * @return the system bundle, or {@code null} before the first initialization
+     */
+    BundleController getLastSystemBundle() {
+        return systemBundle;
+    }
+
+    /**
+     * Returns whether the framework stops its bundles. A bundle class loader does not activate a
+     * lazy bundle while this method returns {@code true}.
+     *
+     * @return {@code true} from the start of a stop or an update until the next initialization
+     */
+    boolean isShuttingDown() {
+        return shuttingDown;
+    }
+
     private void doInitialize() throws PapooseException {
         BundleManager manager = getBundleManager();
 
+        properties = assembleProperties(clientProperties);
+
+        String security = properties.getProperty(Constants.FRAMEWORK_SECURITY);
+        if (security != null && System.getSecurityManager() != null) {
+            throw new SecurityException(
+                    Constants.FRAMEWORK_SECURITY + " is set and a security manager is installed");
+        }
+
+        shuttingDown = false;
+
         try {
-            properties = assembleProperties(clientProperties);
+            installSecurityManager(security);
 
-            String bootDelegateString = properties.getProperty(Constants.FRAMEWORK_BOOTDELEGATION);
-            if (bootDelegateString == null) {
-                bootDelegateString = "org.papoose.*,org.osgi.*";
-            } else {
-                bootDelegateString += ",org.papoose.*,org.osgi.*";
-            }
+            bootDelegates = parseBootDelegates(properties);
 
-            bootDelegates = bootDelegateString.split(",");
+            String parentType = properties.getProperty(Constants.FRAMEWORK_BUNDLE_PARENT);
+            bootDelegationParent = obtainBootDelegationParent(parentType);
 
-            for (int i = 0; i < bootDelegates.length; i++) {
-                bootDelegates[i] = bootDelegates[i].trim();
-                if (bootDelegates[i].endsWith(".*")) {
-                    bootDelegates[i] = bootDelegates[i].substring(0, bootDelegates[i].length() - 1);
-                }
+            String repositories = properties.getProperty(Constants.FRAMEWORK_TRUST_REPOSITORIES);
+            if (repositories != null && !trustManagerSet) {
+                trustManager = new KeyStoreTrustManager(repositories);
             }
 
             manager.getStore().start();
@@ -696,12 +935,10 @@ public final class Papoose {
 
             serviceRegistry.start();
 
+            Version version = new Version(properties.getProperty(PapooseConstants.PAPOOSE_VERSION));
             SystemBundleController systemBundleController =
-                    (SystemBundleController)
-                            manager.installSystemBundle(
-                                    new Version(
-                                            properties.getProperty(
-                                                    PapooseConstants.PAPOOSE_VERSION)));
+                    (SystemBundleController) manager.installSystemBundle(version);
+            systemBundle = systemBundleController;
 
             startBootLevelServices();
 
@@ -711,17 +948,153 @@ public final class Papoose {
                     new FrameworkEvent(FrameworkEvent.STARTED, systemBundleController, null));
         } catch (BundleException | RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Framework startup exception", e);
+            removeSecurityManager();
             throw new PapooseException(e);
+        } catch (PapooseException pe) {
+            removeSecurityManager();
+            throw pe;
         }
+    }
+
+    /**
+     * Returns the boot delegation entries of the {@code org.osgi.framework.bootdelegation}
+     * property. The method removes the {@code *} from an entry that ends with {@code .*}.
+     *
+     * @param properties the framework properties
+     * @return the entries, or an empty array if the property is not set
+     */
+    private static String[] parseBootDelegates(Properties properties) {
+        List<String> result = new ArrayList<>();
+
+        String value = properties.getProperty(Constants.FRAMEWORK_BOOTDELEGATION);
+        if (value != null) {
+            for (String entry : value.split(",")) {
+                String delegate = entry.trim();
+                if (delegate.endsWith(".*")) {
+                    delegate = delegate.substring(0, delegate.length() - 1);
+                }
+                if (!delegate.isEmpty()) {
+                    result.add(delegate);
+                }
+            }
+        }
+
+        return result.toArray(new String[0]);
+    }
+
+    /**
+     * Installs a new security manager in the VM if the {@code org.osgi.framework.security} property
+     * is {@code osgi}. Before the security manager, the method installs a {@link FrameworkPolicy},
+     * which grants all permissions to the code that bundle class loaders do not load. For a
+     * different value, the method logs a warning and installs no security manager. The caller makes
+     * sure that no security manager is installed.
+     *
+     * @param security the value of the property, or {@code null}
+     */
+    private void installSecurityManager(String security) {
+        if (security == null) {
+            return;
+        }
+        if (!Constants.FRAMEWORK_SECURITY_OSGI.equals(security)) {
+            LOGGER.warning("Unsupported " + Constants.FRAMEWORK_SECURITY + " value: " + security);
+            return;
+        }
+
+        Policy previousPolicy = Policy.getPolicy();
+        FrameworkPolicy policy = new FrameworkPolicy(previousPolicy);
+        SecurityManager securityManager = new SecurityManager();
+        PrivilegedAction<Void> install =
+                () -> {
+                    Policy.setPolicy(policy);
+                    System.setSecurityManager(securityManager);
+                    return null;
+                };
+        AccessController.doPrivileged(install);
+
+        installedPolicy = policy;
+        installedSecurityManager = securityManager;
+    }
+
+    /**
+     * Removes the security manager of the VM if the framework installed it and it is still
+     * installed. Then the method installs the policy that was installed before the {@link
+     * FrameworkPolicy}, if the framework policy is still installed.
+     */
+    private void removeSecurityManager() {
+        SecurityManager securityManager = installedSecurityManager;
+        FrameworkPolicy policy = installedPolicy;
+        installedSecurityManager = null;
+        installedPolicy = null;
+
+        PrivilegedAction<Void> remove =
+                () -> {
+                    if (securityManager != null && System.getSecurityManager() == securityManager) {
+                        System.setSecurityManager(null);
+                    }
+                    if (policy != null && Policy.getPolicy() == policy) {
+                        Policy.setPolicy(policy.getPrevious());
+                    }
+                    return null;
+                };
+        AccessController.doPrivileged(remove);
     }
 
     private void doStart() throws PapooseException {
         startManager.setStartLevel(startLevel);
     }
 
+    /**
+     * Sets the framework to the {@code STARTING} state and starts the bundles through the start
+     * manager. Then this method sets the framework to the {@code ACTIVE} state, if the framework is
+     * still in the same {@code STARTING} state. The caller holds the lock.
+     *
+     * @throws PapooseException if the framework fails to start
+     */
+    private void startBundles() throws PapooseException {
+        Starting starting = new Starting(true);
+        state = starting;
+
+        doStart();
+
+        if (state == starting) {
+            state = new Active();
+        }
+    }
+
+    /**
+     * Sets the framework to the {@code STOPPING} state. The executor service then stops the
+     * framework in a different thread, after the current holder of the lock releases it. The caller
+     * holds the lock.
+     */
+    private void submitStop() {
+        enterStopping();
+
+        executorService.submit(
+                () -> {
+                    synchronized (lock) {
+                        try {
+                            stopFramework(FrameworkEvent.STOPPED);
+                        } catch (Throwable throwable) {
+                            LOGGER.log(Level.SEVERE, "Problem stopping the framework", throwable);
+                        }
+                    }
+                });
+    }
+
+    /**
+     * Stops the bundles through the start manager, sets the framework to the {@code RESOLVED} state
+     * and destroys the framework. The caller holds the lock and calls {@link #enterStopping()}
+     * first.
+     *
+     * @throws PapooseException if the framework fails to stop
+     */
     private void doStop() throws PapooseException {
         startManager.setStartLevel(0);
         serviceRegistry.stop();
+
+        state = new Resolved();
+
+        destroy();
     }
 
     @Override
@@ -894,7 +1267,7 @@ public final class Papoose {
         Object pojo;
 
         try {
-            for (int i = bootServices.size() - 1; 0 < i; i--) {
+            for (int i = bootServices.size() - 1; 0 <= i; i--) {
                 pojo = bootServices.get(i);
 
                 try {
@@ -948,6 +1321,44 @@ public final class Papoose {
         void update() throws PapooseException;
     }
 
+    /**
+     * Stops the framework in the current thread and completes the stop event of the framework. The
+     * caller holds the lock. If the stop fails, the framework goes to an invalid state and the stop
+     * event is an {@code ERROR} event.
+     *
+     * @param eventType the type of the stop event
+     * @throws PapooseException if the framework fails to stop
+     */
+    private void stopFramework(int eventType) throws PapooseException {
+        BundleController systemBundleController = getBundleManager().getBundle(0);
+        FutureFrameworkEvent stopEvent = futureStop;
+
+        enterStopping();
+
+        try {
+            doStop();
+        } catch (PapooseException | RuntimeException e) {
+            state = new Invalid();
+            stopEvent.setFrameworkEvent(
+                    new FrameworkEvent(FrameworkEvent.ERROR, systemBundleController, e));
+            throw e;
+        }
+
+        if (eventType == FrameworkEvent.STOPPED_UPDATE) {
+            futureStop = new FutureFrameworkEvent();
+        }
+        stopEvent.setFrameworkEvent(new FrameworkEvent(eventType, systemBundleController, null));
+    }
+
+    /**
+     * Turns off lazy activation and sets the framework to the {@code STOPPING} state. Lazy
+     * activation stays off until the next initialization.
+     */
+    private void enterStopping() {
+        shuttingDown = true;
+        state = new Stopping();
+    }
+
     private class Installed implements State {
         public int getState() {
             return Bundle.INSTALLED;
@@ -956,16 +1367,15 @@ public final class Papoose {
         public void init() throws PapooseException {
             doInitialize();
 
-            state = new Starting();
+            state = new Starting(false);
         }
 
         public void start() throws PapooseException {
             futureStop = new FutureFrameworkEvent();
 
             doInitialize();
-            doStart();
 
-            state = new Active();
+            startBundles();
         }
 
         public void stop() throws PapooseException {}
@@ -984,17 +1394,19 @@ public final class Papoose {
         }
 
         public void init() throws PapooseException {
+            doInitialize();
+
             futureStop = new FutureFrameworkEvent();
 
-            state = new Starting();
+            state = new Starting(false);
         }
 
         public void start() throws PapooseException {
+            doInitialize();
+
             futureStop = new FutureFrameworkEvent();
 
-            doStart();
-
-            state = new Active();
+            startBundles();
         }
 
         public void stop() throws PapooseException {}
@@ -1008,6 +1420,17 @@ public final class Papoose {
     }
 
     private final class Starting implements State {
+        private final boolean bundlesStarting;
+
+        /**
+         * Creates the {@code STARTING} state.
+         *
+         * @param bundlesStarting {@code true} while the start manager starts the bundles
+         */
+        private Starting(boolean bundlesStarting) {
+            this.bundlesStarting = bundlesStarting;
+        }
+
         public int getState() {
             return Bundle.STARTING;
         }
@@ -1015,30 +1438,23 @@ public final class Papoose {
         public void init() throws PapooseException {}
 
         public void start() throws PapooseException {
-            futureStop = new FutureFrameworkEvent();
-
-            doStart();
-
-            state = new Active();
+            startBundles();
         }
 
         public void stop() throws PapooseException {
-            BundleController systemBundleController = getBundleManager().getBundle(0);
-
-            doStop();
-
-            state = new Resolved();
-
-            futureStop.setFrameworkEvent(
-                    new FrameworkEvent(FrameworkEvent.STOPPED, systemBundleController, null));
+            if (bundlesStarting) {
+                submitStop();
+            } else {
+                stopFramework(FrameworkEvent.STOPPED);
+            }
         }
 
         public void update() throws PapooseException {
-            futureStop = new FutureFrameworkEvent();
+            stopFramework(FrameworkEvent.STOPPED_UPDATE);
 
-            doStart();
+            doInitialize();
 
-            state = new Active();
+            state = new Starting(false);
         }
 
         @Override
@@ -1048,8 +1464,6 @@ public final class Papoose {
     }
 
     private final class Active implements State {
-        private volatile CountDownLatch latch = new CountDownLatch(0);
-
         public int getState() {
             return Bundle.ACTIVE;
         }
@@ -1059,119 +1473,37 @@ public final class Papoose {
         public void start() throws PapooseException {}
 
         public void stop() throws PapooseException {
-            try {
-                latch.await();
-
-                /*
-                 * By the time we are let through, the running thread could have left the framework
-                 * in an invalid state.
-                 */
-                if (state instanceof Invalid) {
-                    throw new PapooseException("Framework is in an invalid state");
-                }
-
-                state = new Stopping();
-
-                final BundleController systemBundleController = getBundleManager().getBundle(0);
-                latch = new CountDownLatch(1);
-                executorService.submit(
-                        () -> {
-                            synchronized (lock) {
-                                try {
-                                    doStop();
-
-                                    state = new Resolved();
-
-                                    futureStop.setFrameworkEvent(
-                                            new FrameworkEvent(
-                                                    FrameworkEvent.STOPPED,
-                                                    systemBundleController,
-                                                    null));
-                                } catch (Throwable throwable) {
-                                    LOGGER.log(
-                                            Level.SEVERE,
-                                            "Problem stopping the framework",
-                                            throwable);
-
-                                    state = new Invalid();
-
-                                    futureStop.setFrameworkEvent(
-                                            new FrameworkEvent(
-                                                    FrameworkEvent.ERROR,
-                                                    systemBundleController,
-                                                    throwable));
-                                } finally {
-                                    latch.countDown();
-                                }
-                            }
-                        });
-            } catch (InterruptedException ie) {
-                LOGGER.log(Level.WARNING, "Waiting for inflight update interrupted", ie);
-                Thread.currentThread().interrupt();
-            }
+            submitStop();
         }
 
         public void update() throws PapooseException {
-            try {
-                latch.await();
+            enterStopping();
 
-                /*
-                 * By the time we are let through, the running thread could have left the framework
-                 * in an invalid state.
-                 */
-                if (state instanceof Invalid) {
-                    throw new PapooseException("Framework is in an invalid state");
-                }
+            executorService.submit(
+                    () -> {
+                        synchronized (lock) {
+                            try {
+                                stopFramework(FrameworkEvent.STOPPED_UPDATE);
 
-                final BundleController systemBundleController = getBundleManager().getBundle(0);
-                latch = new CountDownLatch(1);
-                executorService.submit(
-                        () -> {
-                            synchronized (lock) {
-                                try {
-                                    doStop();
+                                doInitialize();
+                                startBundles();
+                            } catch (Throwable throwable) {
+                                LOGGER.log(
+                                        Level.SEVERE,
+                                        "Problem stopping and starting (updating) the framework",
+                                        throwable);
 
-                                    futureStop.setFrameworkEvent(
+                                state = new Invalid();
+
+                                FutureFrameworkEvent stopEvent = futureStop;
+                                if (!stopEvent.isDone()) {
+                                    stopEvent.setFrameworkEvent(
                                             new FrameworkEvent(
-                                                    FrameworkEvent.STOPPED_UPDATE,
-                                                    systemBundleController,
-                                                    null));
-
-                                    futureStop = new FutureFrameworkEvent();
-
-                                    doStart();
-                                } catch (Throwable throwable) {
-                                    LOGGER.log(
-                                            Level.SEVERE,
-                                            "Problem stopping and starting (updating) the"
-                                                    + " framework",
-                                            throwable);
-
-                                    state = new Invalid();
-
-                                    futureStop.setFrameworkEvent(
-                                            new FrameworkEvent(
-                                                    FrameworkEvent.ERROR,
-                                                    systemBundleController,
-                                                    throwable));
-
-                                    try {
-                                        doStop();
-                                    } catch (Throwable t) {
-                                        LOGGER.log(
-                                                Level.SEVERE,
-                                                "Problem destroying the framework",
-                                                t);
-                                    }
-                                } finally {
-                                    latch.countDown();
+                                                    FrameworkEvent.ERROR, systemBundle, throwable));
                                 }
                             }
-                        });
-            } catch (InterruptedException ie) {
-                LOGGER.log(Level.WARNING, "Waiting for inflight update interrupted", ie);
-                Thread.currentThread().interrupt();
-            }
+                        }
+                    });
         }
 
         @Override

@@ -104,6 +104,18 @@ public class AbstractArchiveStoreTest {
     }
 
     @Test
+    public void requireBundleIgnoresWhitespaceAroundClauses() throws Exception {
+        Attributes headers =
+                headers(Constants.REQUIRE_BUNDLE, "com.acme.a , com.acme.b;visibility:=reexport");
+
+        List<RequireDescription> descriptions =
+                AbstractArchiveStore.obtainBundleRequireBundle(headers);
+
+        assertEquals("com.acme.a", descriptions.get(0).getSymbolName());
+        assertEquals("com.acme.b", descriptions.get(1).getSymbolName());
+    }
+
+    @Test
     public void fragmentHostReadsBundleVersion() throws Exception {
         Attributes headers =
                 headers(Constants.FRAGMENT_HOST, "com.acme;bundle-version=\"" + RANGE + "\"");

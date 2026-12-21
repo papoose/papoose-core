@@ -143,16 +143,8 @@ class ServiceRegistry {
 
         ServiceEntry serviceEntry = findEntry(serviceId);
 
-        for (String delegate : framework.getBootDelegates()) {
-            if ((delegate.endsWith(".")
-                            && packageName.regionMatches(0, delegate, 0, delegate.length() - 1))
-                    || packageName.equals(delegate)) {
-                if (parentHasClass(serviceEntry, className)) {
-                    return true;
-                }
-
-                break;
-            }
+        if (framework.isBootDelegated(packageName) && parentHasClass(serviceEntry, className)) {
+            return true;
         }
 
         if (serviceEntry == null) {
@@ -194,9 +186,9 @@ class ServiceRegistry {
     }
 
     /**
-     * Returns whether the parent class loader of the bundle class loaders can load a class. For a
-     * class name of the service, the method keeps the result while the service is registered. The
-     * method does not keep a result that comes from a {@link LinkageError}.
+     * Returns whether the boot delegation parent of the framework can load a class. For a class
+     * name of the service, the method keeps the result while the service is registered. The method
+     * does not keep a result that comes from a {@link LinkageError}.
      *
      * @param serviceEntry the entry of the service, or {@code null} if the service is unregistered
      * @param className the name of the class
@@ -214,7 +206,8 @@ class ServiceRegistry {
 
         boolean found;
         try {
-            framework.getClassLoader().loadClass(className);
+            ClassLoader bootDelegationParent = framework.getBootDelegationParent();
+            bootDelegationParent.loadClass(className);
             found = true;
         } catch (ClassNotFoundException e) {
             found = false;

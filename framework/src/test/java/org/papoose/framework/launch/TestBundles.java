@@ -6,6 +6,7 @@ package org.papoose.framework.launch;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Constants;
+import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.launch.Framework;
 import org.papoose.core.PapooseConstants;
 import org.papoose.core.PapooseFrameworkFactory;
@@ -49,6 +50,53 @@ final class TestBundles {
         framework.start();
 
         return framework;
+    }
+
+    /**
+     * Creates a framework with a file store. The framework is not initialized.
+     *
+     * @param storage the directory of the file store
+     * @param properties more framework properties, which replace the properties of this method
+     * @return the framework
+     */
+    static Framework newFramework(File storage, Map<String, String> properties) {
+        Map<String, String> configuration = new HashMap<>();
+        configuration.put(PapooseConstants.PAPOOSE_FRAMEWORK_STORE_TYPE, "FILE");
+        configuration.put(Constants.FRAMEWORK_STORAGE, storage.getAbsolutePath());
+        configuration.putAll(properties);
+
+        return new PapooseFrameworkFactory().newFramework(configuration);
+    }
+
+    /**
+     * Returns the framework properties that configure the Start Level service and the Package Admin
+     * service as boot level services.
+     *
+     * @return a new modifiable map of the properties
+     */
+    static Map<String, String> servicesConfiguration() {
+        Map<String, String> configuration = new HashMap<>();
+        configuration.put(
+                PapooseConstants.PAPOOSE_BOOT_LEVEL_SERVICES, "start-level,package-admin");
+        configuration.put("start-level", "org.papoose.core.StartLevelImpl");
+        configuration.put("package-admin", "org.papoose.core.PackageAdminImpl");
+
+        return configuration;
+    }
+
+    /**
+     * Stops a framework and waits up to 10 seconds for the stop.
+     *
+     * @param framework the framework to stop
+     * @return the event that {@link Framework#waitForStop(long)} returns
+     * @throws BundleException if the stop fails
+     * @throws InterruptedException if an interrupt stops the wait
+     */
+    static FrameworkEvent stopAndWait(Framework framework)
+            throws BundleException, InterruptedException {
+        framework.stop();
+
+        return framework.waitForStop(10000);
     }
 
     /**

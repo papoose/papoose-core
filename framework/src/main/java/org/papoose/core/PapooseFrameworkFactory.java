@@ -15,7 +15,6 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -88,9 +87,10 @@ public class PapooseFrameworkFactory implements FrameworkFactory {
             threadPoolSize = 5;
         }
 
-        ExecutorService executorService =
+        ThreadPoolExecutor executorService =
                 new ThreadPoolExecutor(
                         1, threadPoolSize, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+        executorService.allowCoreThreadTimeOut(true);
 
         String frameworkName = properties.getProperty(PapooseConstants.PAPOOSE_FRAMEWORK_NAME);
 

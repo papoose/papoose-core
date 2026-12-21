@@ -409,7 +409,7 @@ public class BundleController implements Bundle {
     /** {@inheritDoc} */
     public Class<?> loadClass(String name) throws ClassNotFoundException {
         try {
-            SecurityUtils.checkAdminPermission(this, AdminPermission.RESOURCE);
+            SecurityUtils.checkAdminPermission(this, AdminPermission.CLASS);
         } catch (SecurityException se) {
             LOGGER.log(Level.WARNING, "Insufficient permission", se);
             throw new ClassNotFoundException("Insufficient permission", se);
