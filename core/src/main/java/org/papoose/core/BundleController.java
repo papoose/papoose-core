@@ -311,7 +311,7 @@ public class BundleController implements Bundle {
             throw new IllegalStateException("This bundle is uninstalled");
         }
 
-        return new ServiceReference[0]; // TODO: Implement this method.
+        return framework.getServiceRegistry().getServicesInUse(this);
     }
 
     /** {@inheritDoc} */

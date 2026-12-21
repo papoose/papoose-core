@@ -389,6 +389,11 @@ class ServiceRegistry {
             Dictionary<String, ?> properties) {
         for (String clazz : clazzes) {
             SecurityUtils.checkServicePermission(clazz, ServicePermission.REGISTER);
+
+            ServicePermission permission = new ServicePermission(clazz, ServicePermission.REGISTER);
+            if (!bundleController.hasPermission(permission)) {
+                throw new SecurityException("Bundle does not have " + permission);
+            }
         }
 
         checkClasses(service, clazzes);
@@ -494,16 +499,7 @@ class ServiceRegistry {
                 continue;
             }
 
-            boolean secure = true;
-            for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
-                try {
-                    SecurityUtils.checkServicePermission(objectClass, ServicePermission.GET);
-                } catch (SecurityException e) {
-                    secure = false;
-                    break;
-                }
-            }
-            if (!secure) {
+            if (!callerCanGet(reference)) {
                 continue;
             }
 
@@ -567,19 +563,6 @@ class ServiceRegistry {
                     continue;
                 }
 
-                boolean secure = true;
-                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
-                    try {
-                        SecurityUtils.checkServicePermission(objectClass, ServicePermission.GET);
-                    } catch (SecurityException e) {
-                        secure = false;
-                        break;
-                    }
-                }
-                if (!secure) {
-                    continue;
-                }
-
                 if (expr != null && !expr.match(p)) {
                     continue;
                 }
@@ -587,6 +570,8 @@ class ServiceRegistry {
                 result.add(reference);
             }
         }
+
+        result.removeIf(reference -> !callerCanGet(reference));
 
         callFindHooks(context, clazz, filter, true, result);
 
@@ -788,20 +773,73 @@ class ServiceRegistry {
 
         ServiceRegistrationImpl.ServiceReferenceImpl serviceReference =
                 (ServiceRegistrationImpl.ServiceReferenceImpl) sr;
-        SecurityException se = null;
-        for (String objectClass : (String[]) serviceReference.getProperty(Constants.OBJECTCLASS)) {
-            try {
-                SecurityUtils.checkServicePermission(objectClass, ServicePermission.GET);
-                break;
-            } catch (SecurityException e) {
-                se = e;
-            }
-        }
-        if (se != null) {
-            throw se;
-        }
+        checkGetPermission(serviceReference);
 
         return obtainService(bundleController, serviceReference);
+    }
+
+    /**
+     * Gets the references of the services that a bundle uses. The result has only the services for
+     * which the calling code has {@code ServicePermission[ServiceReference, GET]}. The method
+     * checks the permissions without the registry lock, and the caller must not hold that lock.
+     *
+     * @param bundleController the bundle that uses the services
+     * @return the references, or {@code null} if the result is empty
+     */
+    public ServiceReference[] getServicesInUse(BundleController bundleController) {
+        List<ServiceReference> result = new ArrayList<>();
+
+        synchronized (lock) {
+            for (ServiceEntry entry : serviceEntries.values()) {
+                if (entry.getUsingBundles().containsKey(bundleController)) {
+                    ServiceRegistrationImpl registration = entry.getRegistration();
+                    result.add(registration.getReference());
+                }
+            }
+        }
+
+        result.removeIf(reference -> !callerCanGet(reference));
+
+        if (result.isEmpty()) {
+            return null;
+        }
+
+        return result.toArray(new ServiceReference[result.size()]);
+    }
+
+    /**
+     * Checks that the calling code has {@code ServicePermission[ServiceReference, GET]} for a
+     * service. {@code GET} for one class name of the service implies this permission. A {@code GET}
+     * filter that matches the service and its registering bundle also implies it. The method does
+     * nothing if no security manager is installed. The method can get the registry lock and the
+     * locks of bundles, and the caller must not hold the registry lock.
+     *
+     * @param reference the reference of the service
+     * @throws SecurityException if the calling code does not have the permission
+     */
+    private static void checkGetPermission(ServiceReference reference) {
+        SecurityManager sm = System.getSecurityManager();
+        if (sm != null) {
+            sm.checkPermission(new ServicePermission(reference, ServicePermission.GET));
+        }
+    }
+
+    /**
+     * Returns whether the calling code has {@code ServicePermission[ServiceReference, GET]} for a
+     * service. The caller must not hold the registry lock.
+     *
+     * @param reference the reference of the service
+     * @return {@code true} if no security manager is installed, or if the calling code has the
+     *     permission
+     */
+    private static boolean callerCanGet(ServiceReference reference) {
+        try {
+            checkGetPermission(reference);
+
+            return true;
+        } catch (SecurityException e) {
+            return false;
+        }
     }
 
     /**
