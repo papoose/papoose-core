@@ -785,7 +785,8 @@ public final class Papoose {
      * ACTIVE} state. In the {@code INSTALLED} and {@code RESOLVED} states, this method initializes
      * the framework first. The framework is in the {@code STARTING} state while the start manager
      * starts the bundles. If the framework stops during this time, it does not go to the {@code
-     * ACTIVE} state.
+     * ACTIVE} state. After the framework goes to the {@code ACTIVE} state, it fires a framework
+     * {@code STARTED} event.
      *
      * @throws PapooseException if the framework fails to start, or if the framework is in an
      *     invalid state
@@ -943,9 +944,6 @@ public final class Papoose {
             startBootLevelServices();
 
             manager.loadBundles();
-
-            manager.fireFrameworkEvent(
-                    new FrameworkEvent(FrameworkEvent.STARTED, systemBundleController, null));
         } catch (BundleException | RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Framework startup exception", e);
             removeSecurityManager();
@@ -1046,7 +1044,8 @@ public final class Papoose {
     /**
      * Sets the framework to the {@code STARTING} state and starts the bundles through the start
      * manager. Then this method sets the framework to the {@code ACTIVE} state, if the framework is
-     * still in the same {@code STARTING} state. The caller holds the lock.
+     * still in the same {@code STARTING} state. After the framework goes to the {@code ACTIVE}
+     * state, this method fires a framework {@code STARTED} event. The caller holds the lock.
      *
      * @throws PapooseException if the framework fails to start
      */
@@ -1058,6 +1057,12 @@ public final class Papoose {
 
         if (state == starting) {
             state = new Active();
+
+            BundleController systemBundleController = systemBundle;
+            FrameworkEvent startedEvent =
+                    new FrameworkEvent(FrameworkEvent.STARTED, systemBundleController, null);
+            BundleManager manager = getBundleManager();
+            manager.fireFrameworkEvent(startedEvent);
         }
     }
 

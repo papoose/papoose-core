@@ -213,6 +213,18 @@ public class StartLevelAutostartTest {
     }
 
     @Test(timeout = 60000)
+    public void setBundleStartLevelOfSystemBundleThrowsIllegalArgumentException() {
+        Bundle systemBundle = context.getBundle(0);
+
+        try {
+            startLevel.setBundleStartLevel(systemBundle, 42);
+            fail("Expected IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(0, startLevel.getBundleStartLevel(systemBundle));
+        }
+    }
+
+    @Test(timeout = 60000)
     public void frameworkStopStopsBundlesWhileStopping() throws Exception {
         String symbolicName = "recording";
         String stopped = RecordingActivator.STOPPED + symbolicName;

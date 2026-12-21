@@ -42,10 +42,11 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      * <p>This method saves the start manager of the framework. Then it gives the framework a start
      * manager that sends each start and stop request to this object. That start manager changes the
      * active start level in the calling thread, so a framework start or stop returns after the
-     * bundles start or stop. If the system bundle context has a {@link StartLevelStore} service,
-     * this method uses that service as the store. Otherwise it uses a new {@link
-     * DefaultStartLevelStore}. This method starts the store, adds this object as a bundle listener,
-     * and registers this object as a {@link StartLevel} service.
+     * bundles start or stop. A change to a level above 0 through that start manager fires no
+     * framework {@code STARTLEVEL_CHANGED} event. If the system bundle context has a {@link
+     * StartLevelStore} service, this method uses that service as the store. Otherwise it uses a new
+     * {@link DefaultStartLevelStore}. This method starts the store, adds this object as a bundle
+     * listener, and registers this object as a {@link StartLevel} service.
      *
      * @param framework the framework that the service belongs to
      */
@@ -156,7 +157,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      */
     @Override
     public void setStartLevel(int desiredStartLevel) {
-        serialExecutor.execute(new SetStartLevel(desiredStartLevel));
+        serialExecutor.execute(new SetStartLevel(desiredStartLevel, true));
     }
 
     /**
@@ -186,9 +187,15 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      *
      * @param bundle the bundle
      * @param startLevel the new start level of the bundle
+     * @throws IllegalArgumentException if the bundle is the System Bundle
      */
     @Override
     public void setBundleStartLevel(Bundle bundle, int startLevel) {
+        if (bundle.getBundleId() == 0) {
+            throw new IllegalArgumentException(
+                    "Cannot change the start level of the System Bundle");
+        }
+
         store.setBundleStartLevel(bundle, startLevel);
 
         serialExecutor.execute(new ApplyBundleStartLevel((BundleController) bundle));
@@ -315,7 +322,8 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
 
     /**
      * The start manager that the framework uses while this service runs. It changes the active
-     * start level in the calling thread.
+     * start level in the calling thread. A change to a level above 0 fires no framework {@code
+     * STARTLEVEL_CHANGED} event. A change to level 0 fires the event.
      */
     private final class FrameworkStartManager implements StartManager {
         @Override
@@ -329,8 +337,8 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         }
 
         @Override
-        public void setStartLevel(int startlevel) {
-            SetStartLevel change = new SetStartLevel(startlevel);
+        public void setStartLevel(int startLevel) {
+            SetStartLevel change = new SetStartLevel(startLevel, startLevel == 0);
             change.run();
         }
     }
@@ -363,11 +371,20 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
 
     private class SetStartLevel implements Runnable {
         final int desiredStartLevel;
+        final boolean fireEvent;
 
-        private SetStartLevel(int desiredStartLevel) {
+        /**
+         * Creates a change of the active start level.
+         *
+         * @param desiredStartLevel the new active start level
+         * @param fireEvent {@code true} to fire a framework {@code STARTLEVEL_CHANGED} event when
+         *     the change is complete
+         */
+        private SetStartLevel(int desiredStartLevel, boolean fireEvent) {
             assert desiredStartLevel >= 0;
 
             this.desiredStartLevel = desiredStartLevel;
+            this.fireEvent = fireEvent;
         }
 
         public void run() {
@@ -398,11 +415,13 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
                     startLevel--;
                 }
 
-                bundleManager.fireFrameworkEvent(
-                        new FrameworkEvent(
-                                FrameworkEvent.STARTLEVEL_CHANGED,
-                                bundleManager.getBundle(0),
-                                null));
+                if (fireEvent) {
+                    bundleManager.fireFrameworkEvent(
+                            new FrameworkEvent(
+                                    FrameworkEvent.STARTLEVEL_CHANGED,
+                                    bundleManager.getBundle(0),
+                                    null));
+                }
             }
         }
     }
