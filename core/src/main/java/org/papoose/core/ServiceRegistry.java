@@ -15,17 +15,19 @@ import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.framework.hooks.service.FindHook;
 import org.papoose.core.filter.Expr;
-import org.papoose.core.util.ClassUtils;
 import org.papoose.core.util.SecurityUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Dictionary;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Hashtable;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
@@ -42,6 +44,13 @@ class ServiceRegistry {
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final Object lock = new Object();
     private final Map<Long, ServiceEntry> serviceEntries = new HashMap<>();
+
+    /**
+     * The registered services, by each class name of their {@code objectClass} property. It has the
+     * same entries as {@link #serviceEntries}. Guarded by {@link #lock}.
+     */
+    private final Map<String, Map<Long, ServiceEntry>> objectClassIndex = new HashMap<>();
+
     private final ThreadLocal<ServiceEntry> removing = new ThreadLocal<>();
 
     /** The service IDs of the find hooks that the current thread is calling. */
@@ -396,7 +405,11 @@ class ServiceRegistry {
             }
         }
 
-        checkClasses(service, clazzes);
+        checkClasses(bundleController, service, clazzes);
+
+        if (properties != null) {
+            rejectCaseVariants(properties);
+        }
 
         ServiceRegistrationImpl serviceRegistration;
 
@@ -411,7 +424,9 @@ class ServiceRegistry {
                 Enumeration<String> enumeration = properties.keys();
                 while (enumeration.hasMoreElements()) {
                     String key = enumeration.nextElement();
-                    p.put(key, properties.get(key));
+                    if (!isReservedKey(key)) {
+                        p.put(key, properties.get(key));
+                    }
                 }
             }
             p.put(Constants.OBJECTCLASS, c);
@@ -433,8 +448,11 @@ class ServiceRegistry {
 
             serviceRegistration = new ServiceRegistrationImpl(p, this);
 
-            serviceEntries.put(
-                    serviceId, new ServiceEntry(serviceRegistration, bundleController, service));
+            ServiceEntry entry = new ServiceEntry(serviceRegistration, bundleController, service);
+            serviceEntries.put(serviceId, entry);
+            for (String clazz : c) {
+                objectClassIndex.computeIfAbsent(clazz, k -> new HashMap<>()).put(serviceId, entry);
+            }
         }
 
         framework
@@ -476,7 +494,7 @@ class ServiceRegistry {
         List<ServiceEntry> entries;
 
         synchronized (lock) {
-            entries = new ArrayList<>(serviceEntries.values());
+            entries = new ArrayList<>(entriesOf(clazz));
         }
 
         for (ServiceEntry entry : entries) {
@@ -484,20 +502,6 @@ class ServiceRegistry {
             ServiceRegistrationImpl.ServiceReferenceImpl reference =
                     (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
             Dictionary<String, Object> p = reference.getProperties();
-
-            boolean found = true;
-            if (clazz != null) {
-                found = false;
-                for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
-                    if (objectClass.equals(clazz)) {
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            if (!found) {
-                continue;
-            }
 
             if (!callerCanGet(reference)) {
                 continue;
@@ -543,25 +547,11 @@ class ServiceRegistry {
         synchronized (lock) {
             Expr expr = (filter == null ? null : framework.getParser().parse(filter));
 
-            for (ServiceEntry entry : serviceEntries.values()) {
+            for (ServiceEntry entry : entriesOf(clazz)) {
                 ServiceRegistrationImpl registration = entry.getRegistration();
                 ServiceRegistrationImpl.ServiceReferenceImpl reference =
                         (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
                 Dictionary<String, Object> p = reference.getProperties();
-
-                boolean found = true;
-                if (clazz != null) {
-                    found = false;
-                    for (String objectClass : (String[]) p.get(Constants.OBJECTCLASS)) {
-                        if (objectClass.equals(clazz)) {
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-                if (!found) {
-                    continue;
-                }
 
                 if (expr != null && !expr.match(p)) {
                     continue;
@@ -885,7 +875,8 @@ class ServiceRegistry {
                     ServiceFactory factory = (ServiceFactory) service;
                     service = factory.getService(bundleController, entry.getRegistration());
 
-                    checkClasses(service, (String[]) sr.getProperty(Constants.OBJECTCLASS));
+                    String[] objectClass = (String[]) sr.getProperty(Constants.OBJECTCLASS);
+                    checkClasses(entry.getBundle(), service, objectClass);
 
                     reference.setService(service);
                 } catch (Throwable t) {
@@ -987,6 +978,7 @@ class ServiceRegistry {
             }
 
             serviceEntries.remove(serviceId);
+            removeFromObjectClassIndex(entry);
             entry.clearHookService();
         }
 
@@ -1075,27 +1067,133 @@ class ServiceRegistry {
         }
     }
 
-    public static void checkClasses(Object service, String[] clazzes) {
-        Set<Class<?>> classes = ClassUtils.getAllInterfacesAsSet(service);
-        if (!classes.contains(ServiceFactory.class)) {
-            for (String clazz : clazzes) {
-                boolean found = false;
+    /**
+     * Returns the registered services that have a class name in their {@code objectClass} property.
+     * The caller must hold {@link #lock}.
+     *
+     * @param clazz the class name, or {@code null} for all registered services
+     * @return the service entries. The collection is a view and changes with the registry.
+     */
+    private Collection<ServiceEntry> entriesOf(String clazz) {
+        if (clazz == null) {
+            return serviceEntries.values();
+        }
 
-                if (clazz.equals(service.getClass().getName())) {
-                    found = true;
-                } else {
-                    for (Class<?> cls : classes) {
-                        if (clazz.equals(cls.getName())) {
-                            found = true;
-                            break;
-                        }
-                    }
-                }
+        Map<Long, ServiceEntry> entries = objectClassIndex.get(clazz);
+        if (entries == null) {
+            return Collections.emptyList();
+        }
 
-                if (!found) {
-                    throw new IllegalArgumentException();
+        return entries.values();
+    }
+
+    /**
+     * Removes a service from {@link #objectClassIndex}. The caller must hold {@link #lock}.
+     *
+     * @param entry the service entry
+     */
+    private void removeFromObjectClassIndex(ServiceEntry entry) {
+        ServiceRegistrationImpl registration = entry.getRegistration();
+        ServiceRegistrationImpl.ServiceReferenceImpl reference =
+                (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
+        Dictionary<String, Object> properties = reference.getProperties();
+        long serviceId = registration.getServiceId();
+
+        for (String clazz : (String[]) properties.get(Constants.OBJECTCLASS)) {
+            Map<Long, ServiceEntry> entries = objectClassIndex.get(clazz);
+            if (entries != null) {
+                entries.remove(serviceId);
+                if (entries.isEmpty()) {
+                    objectClassIndex.remove(clazz);
                 }
             }
+        }
+    }
+
+    /**
+     * Checks that no two keys of a dictionary differ only in case.
+     *
+     * @param properties the service properties
+     * @throws IllegalArgumentException if two keys differ only in case
+     */
+    static void rejectCaseVariants(Dictionary<?, ?> properties) {
+        Set<String> keys = new HashSet<>();
+        Enumeration<?> enumeration = properties.keys();
+        while (enumeration.hasMoreElements()) {
+            String key = (String) enumeration.nextElement();
+            String lowerCaseKey = key.toLowerCase(Locale.ROOT);
+            if (!keys.add(lowerCaseKey)) {
+                throw new IllegalArgumentException(
+                        "Service properties have keys that differ only in case: " + key);
+            }
+        }
+    }
+
+    /**
+     * Returns whether a key is the {@code objectClass} key or the {@code service.id} key in any
+     * case. The framework sets the values of these keys.
+     *
+     * @param key the property key
+     * @return {@code true} if the key is a reserved key
+     */
+    static boolean isReservedKey(String key) {
+        return Constants.OBJECTCLASS.equalsIgnoreCase(key)
+                || Constants.SERVICE_ID.equalsIgnoreCase(key);
+    }
+
+    /**
+     * Checks that a service object is an instance of each named class. A {@link ServiceFactory}
+     * passes the check for each name.
+     *
+     * @param bundle the registering bundle. Its class loader loads each named class.
+     * @param service the service object
+     * @param clazzes the class names
+     * @throws IllegalArgumentException if the service object is {@code null}, or if it is not an
+     *     instance of a named class
+     */
+    public static void checkClasses(BundleController bundle, Object service, String[] clazzes) {
+        if (service == null) {
+            throw new IllegalArgumentException("Service object must not be null");
+        }
+
+        if (service instanceof ServiceFactory) {
+            return;
+        }
+
+        for (String clazz : clazzes) {
+            Class<?> serviceClass = loadServiceClass(bundle, clazz);
+            if (serviceClass == null || !serviceClass.isInstance(service)) {
+                throw new IllegalArgumentException("Service object is not an instance of " + clazz);
+            }
+        }
+    }
+
+    /**
+     * Returns the class with a name in the class space of the registering bundle. For the system
+     * bundle, the parent class loader of the bundle class loaders loads the class.
+     *
+     * @param bundle the registering bundle
+     * @param className the name of the class
+     * @return the class, or {@code null} if the bundle has no class loader or its class space has
+     *     no class with the name
+     */
+    private static Class<?> loadServiceClass(BundleController bundle, String className) {
+        ClassLoader classLoader;
+        if (bundle instanceof SystemBundleController) {
+            Papoose framework = bundle.getFramework();
+            classLoader = framework.getClassLoader();
+        } else {
+            classLoader = obtainClassLoader(bundle);
+        }
+
+        if (classLoader == null) {
+            return null;
+        }
+
+        try {
+            return classLoader.loadClass(className);
+        } catch (ClassNotFoundException notInClassSpace) {
+            return null;
         }
     }
 

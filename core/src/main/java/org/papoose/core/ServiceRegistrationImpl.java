@@ -66,6 +66,8 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
         try {
             pinnedRegistry.validate(serviceId);
 
+            ServiceRegistry.rejectCaseVariants(properties);
+
             Dictionary<String, Object> old = new Hashtable<>();
 
             Enumeration<String> enumeration = this.properties.keys();
@@ -86,7 +88,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
             enumeration = properties.keys();
             while (enumeration.hasMoreElements()) {
                 String key = enumeration.nextElement();
-                if (!Constants.OBJECTCLASS.equals(key) && !Constants.SERVICE_ID.equals(key)) {
+                if (!ServiceRegistry.isReservedKey(key)) {
                     this.properties.put(key, properties.get(key));
                 }
             }

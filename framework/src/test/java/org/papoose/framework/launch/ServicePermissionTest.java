@@ -124,6 +124,48 @@ public class ServicePermissionTest {
     }
 
     @Test(timeout = 60000)
+    public void findOmitsServiceWhenCallerHasNoGetPermission() throws Exception {
+        context.registerService(RUNNABLE, new RunnableAndCallable(), null);
+        ServiceRegistration callable =
+                context.registerService(CALLABLE, new RunnableAndCallable(), null);
+        ServiceReference expected = callable.getReference();
+        Assume.assumeTrue(installSecurityManager(new ServicePermission(CALLABLE, "get")));
+
+        ServiceReference reference = context.getServiceReference(RUNNABLE);
+        ServiceReference[] references = context.getServiceReferences(RUNNABLE, null);
+        ServiceReference[] allReferences = context.getAllServiceReferences(RUNNABLE, null);
+        ServiceReference[] anyReferences = context.getServiceReferences(null, null);
+        ServiceReference[] allAnyReferences = context.getAllServiceReferences(null, null);
+
+        assertNull(reference);
+        assertNull(references);
+        assertNull(allReferences);
+        assertArrayEquals(new ServiceReference[] {expected}, anyReferences);
+        assertArrayEquals(new ServiceReference[] {expected}, allAnyReferences);
+    }
+
+    @Test(timeout = 60000)
+    public void findReturnsServiceWhenBundleGetPermissionFilterNamesSigner() throws Exception {
+        registerRunnableAndCallable();
+        Bundle bundle = installAndStart();
+        String filter = "(signer=CN=John Smith,O=ACME Inc,C=US)";
+        permissionAdmin.setPermissions(
+                BUNDLE_LOCATION,
+                new PermissionInfo[] {
+                    new PermissionInfo(SERVICE_PERMISSION, filter, ServicePermission.GET)
+                });
+        BundleContext bundleContext = bundle.getBundleContext();
+
+        ServiceReference reference = bundleContext.getServiceReference(RUNNABLE);
+        ServiceReference[] references = bundleContext.getServiceReferences(RUNNABLE, null);
+        ServiceReference[] allReferences = bundleContext.getAllServiceReferences(RUNNABLE, null);
+
+        assertNotNull(reference);
+        assertNotNull(references);
+        assertNotNull(allReferences);
+    }
+
+    @Test(timeout = 60000)
     public void registerWithoutRegisterPermissionThrowsSecurityException() throws Exception {
         Bundle bundle = installAndStart();
         permissionAdmin.setPermissions(BUNDLE_LOCATION, new PermissionInfo[0]);
