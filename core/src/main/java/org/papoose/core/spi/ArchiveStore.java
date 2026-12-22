@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
@@ -261,6 +263,19 @@ public interface ArchiveStore {
      * @return the signer certificates. The result can be {@code null}.
      */
     Certificate[] getCertificates();
+
+    /**
+     * Returns the certificate chains of the signers that sign all resources of the archive with a
+     * valid signature. This method does not check the trust of the chains.
+     *
+     * <p>The default implementation returns an empty list.
+     *
+     * @return the signer chains, signer certificate first. The list is empty if the archive is
+     *     unsigned.
+     */
+    default List<List<X509Certificate>> getSignerChains() {
+        return Collections.emptyList();
+    }
 
     /**
      * Set the native code descriptions that the bundle store is to use when loading native code

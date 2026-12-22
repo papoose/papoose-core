@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -52,6 +53,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
     private final Manifest manifest;
     private final URL codeSource;
     private transient Certificate[] certificates;
+    private transient List<List<X509Certificate>> signerChains;
 
     ArchiveMemoryStore(Papoose framework, long bundleId, int generaton, InputStream inputStream)
             throws BundleException {
@@ -271,11 +273,23 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
 
     public Certificate[] getCertificates() {
         if (certificates == null) {
-            certificates =
-                    SecurityUtils.getCertificates(archiveBytes, getFramework().getTrustManager());
+            List<List<X509Certificate>> chains = getSignerChains();
+            List<List<X509Certificate>> trusted =
+                    SecurityUtils.getTrustedChains(chains, getFramework().getTrustManager());
+            certificates = SecurityUtils.flatten(trusted);
         }
 
         return certificates == null ? null : certificates.clone();
+    }
+
+    @Override
+    public List<List<X509Certificate>> getSignerChains() {
+        if (signerChains == null) {
+            List<List<X509Certificate>> chains = SecurityUtils.getSignerChains(archiveBytes);
+            signerChains = Collections.unmodifiableList(chains);
+        }
+
+        return signerChains;
     }
 
     public void close() {}
@@ -502,7 +516,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
             }
 
             public URL getCodeSourceUrl() {
-                return BundleJarResourceLocation.this.getCodeSource();
+                return ArchiveMemoryStore.this.codeSource;
             }
 
             public InputStream getInputStream() throws IOException {

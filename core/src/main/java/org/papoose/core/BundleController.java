@@ -30,6 +30,7 @@ import org.papoose.core.util.Util;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Dictionary;
@@ -666,18 +667,39 @@ public class BundleController implements Bundle {
     }
 
     /**
-     * Returns the signers of this bundle. The framework does not read the signers of a bundle, so
-     * the result is always an empty map.
+     * Returns the signers of the current generation of this bundle. A signer is in the result only
+     * if it signs all resources of the bundle with a valid signature. {@link
+     * Bundle#SIGNERS_TRUSTED} keeps only the signers whose chain the trust manager of the framework
+     * trusts.
      *
      * @param signersType {@link Bundle#SIGNERS_ALL} or {@link Bundle#SIGNERS_TRUSTED}
-     * @return an empty map
+     * @return a new map from the certificate of each signer to a new list of its certificate chain,
+     *     signer certificate first. The map is empty if the bundle is unsigned.
+     * @throws IllegalArgumentException if {@code signersType} is not {@link Bundle#SIGNERS_ALL} or
+     *     {@link Bundle#SIGNERS_TRUSTED}
      */
     @SuppressWarnings("rawtypes")
     public Map getSignerCertificates(int signersType) {
+        if (signersType != SIGNERS_ALL && signersType != SIGNERS_TRUSTED) {
+            throw new IllegalArgumentException("Unknown signers type " + signersType);
+        }
+
         lock.readLock().lock();
 
         try {
-            return Collections.emptyMap();
+            ArchiveStore archiveStore = getCurrentGeneration().getArchiveStore();
+            List<List<X509Certificate>> chains = archiveStore.getSignerChains();
+
+            if (signersType == SIGNERS_TRUSTED) {
+                chains = SecurityUtils.getTrustedChains(chains, framework.getTrustManager());
+            }
+
+            Map<X509Certificate, List<X509Certificate>> result = new HashMap<>();
+            for (List<X509Certificate> chain : chains) {
+                result.put(chain.get(0), new ArrayList<>(chain));
+            }
+
+            return result;
         } finally {
             lock.readLock().unlock();
         }

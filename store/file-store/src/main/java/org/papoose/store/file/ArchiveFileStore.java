@@ -26,7 +26,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -55,6 +58,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
     private final URL codeSource;
     private SortedSet<NativeCodeDescription> nativeCodeDescriptions;
     private transient Certificate[] certificates;
+    private transient List<List<X509Certificate>> signerChains;
 
     ArchiveFileStore(Papoose framework, long bundleId, int generaton, File archiveRoot)
             throws BundleException {
@@ -336,10 +340,26 @@ class ArchiveFileStore extends AbstractArchiveStore {
 
     public Certificate[] getCertificates() {
         if (certificates == null) {
-            certificates = SecurityUtils.getCertificates(archive, getFramework().getTrustManager());
+            List<List<X509Certificate>> chains = getSignerChains();
+            List<List<X509Certificate>> trusted =
+                    SecurityUtils.getTrustedChains(chains, getFramework().getTrustManager());
+            certificates = SecurityUtils.flatten(trusted);
         }
 
         return certificates == null ? null : certificates.clone();
+    }
+
+    @Override
+    public List<List<X509Certificate>> getSignerChains() {
+        if (signerChains == null) {
+            File archiveFile = new File(archiveRoot, ARCHIVE_JAR_NAME);
+            PrivilegedAction<List<List<X509Certificate>>> action =
+                    () -> SecurityUtils.getSignerChains(archiveFile);
+            List<List<X509Certificate>> chains = AccessController.doPrivileged(action);
+            signerChains = Collections.unmodifiableList(chains);
+        }
+
+        return signerChains;
     }
 
     @SuppressWarnings({"EmptyCatchBlock"})
@@ -522,7 +542,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
 
                 Util.copy(archive.getInputStream(entry), new FileOutputStream(jarLocation));
 
-                this.jarFile = new JarFile(jarLocation);
+                this.jarFile = new JarFile(jarLocation, false);
             } catch (IOException ioe) {
                 throw new BundleException("Unable to save nested jar: " + entry.getName(), ioe);
             }
@@ -574,7 +594,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
             }
 
             public URL getCodeSourceUrl() {
-                return BundleJarResourceLocation.this.getCodeSource();
+                return ArchiveFileStore.this.codeSource;
             }
 
             public InputStream getInputStream() throws IOException {

@@ -16,22 +16,18 @@ import org.osgi.framework.ServiceReference;
 import org.papoose.core.ServiceListenerWithFilter;
 import org.papoose.core.spi.TrustManager;
 
+import java.io.File;
 import java.security.AccessControlContext;
 import java.security.AccessController;
-import java.security.CodeSigner;
 import java.security.PrivilegedAction;
 import java.security.PrivilegedActionException;
 import java.security.PrivilegedExceptionAction;
-import java.security.cert.CertPath;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Dictionary;
-import java.util.Enumeration;
-import java.util.Iterator;
 import java.util.List;
-import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -239,123 +235,131 @@ public class SecurityUtils {
     }
 
     /**
-     * Returns the signer certificates of an archive that a byte array holds.
+     * Returns the signer certificates of an archive that a byte array holds. The rules of {@link
+     * #getSignerChains(byte[])} give the signers.
      *
      * @param archive the content of the archive
      * @param trustManager the trust manager that decides which certificates are trusted or revoked
-     * @return the signer certificates, or {@code null}
+     * @return the certificates of the trusted signer chains, or {@code null} if no trusted signer
+     *     signs the archive
      */
     public static Certificate[] getCertificates(byte[] archive, TrustManager trustManager) {
-        return null; // todo
+        List<List<X509Certificate>> chains = getSignerChains(archive);
+
+        List<List<X509Certificate>> trusted = getTrustedChains(chains, trustManager);
+
+        return flatten(trusted);
     }
 
     /**
-     * Returns the certificates of the trusted signer chains that sign each entry of a JAR file.
-     * This method ignores directories and entries in {@code META-INF}.
-     *
-     * <p>A chain is trusted if the trust manager trusts the last certificate of the chain. The
-     * other certificates of the chain must not be revoked and must be inside their validity
-     * periods.
+     * Returns the signer certificates of a JAR file. The rules of {@link #getSignerChains(File)}
+     * give the signers.
      *
      * @param archive the JAR file
      * @param trustManager the trust manager that decides which certificates are trusted or revoked
-     * @return the certificates of the trusted chains that all entries share, or {@code null} if an
-     *     entry has no certificates or if the entries share no trusted chain
+     * @return the certificates of the trusted signer chains, or {@code null} if no trusted signer
+     *     signs the archive
      */
     public static Certificate[] getCertificates(JarFile archive, TrustManager trustManager) {
-        int numberOfChainsEncountered = 0;
+        List<List<X509Certificate>> chains = getSignerChains(new File(archive.getName()));
 
-        // This is tricky: jdk1.3 doesn't say anything about what is happening
-        // if a bad sig is detected on an entry - later jdk's do say that they
-        // will throw a security Exception. The below should cater for both
-        // behaviors.
-        List<List<Certificate>> certificateChains = new ArrayList<>();
+        List<List<X509Certificate>> trusted = getTrustedChains(chains, trustManager);
 
-        Enumeration<JarEntry> enumeration = archive.entries();
-        JarEntry entry;
-        while (enumeration.hasMoreElements()) {
-            entry = enumeration.nextElement();
+        return flatten(trusted);
+    }
 
-            if (entry.isDirectory() || entry.getName().startsWith("META-INF")) {
-                continue;
+    /**
+     * Returns the certificate chains of the signers of an archive file. This method does not check
+     * the trust of the chains. See {@link #getSignerChains(byte[])} for the rules. The resources
+     * are the entries of the central directory of the file. If the local headers in stream order do
+     * not give the same entries, the archive is unsigned.
+     *
+     * @param archive the archive file
+     * @return the signer chains, signer certificate first. The list is empty if the archive is
+     *     unsigned.
+     */
+    public static List<List<X509Certificate>> getSignerChains(File archive) {
+        return SignedJarVerifier.getSignerChains(archive);
+    }
+
+    /**
+     * Returns the certificate chains of the signers of an archive that a byte array holds. This
+     * method does not check the trust of the chains. The resources are the local headers in stream
+     * order.
+     *
+     * <p>The archive is signed only if all of these conditions are true:
+     *
+     * <ul>
+     *   <li>{@code META-INF/MANIFEST.MF} is the first resource.
+     *   <li>The signature resources come before all other resources. A signature resource is a
+     *       resource directly in {@code META-INF/} with the extension {@code .SF}, {@code .RSA} or
+     *       {@code .DSA}.
+     *   <li>No two resources have the same name.
+     *   <li>The archive has one or more {@code .SF} resources, and each one has one {@code .RSA} or
+     *       {@code .DSA} resource with the same base name.
+     *   <li>Each {@code .RSA} or {@code .DSA} resource is a valid PKCS#7 signature of its {@code
+     *       .SF} resource, with one signer.
+     *   <li>Each {@code .SF} resource has one or more {@code *-Digest-Manifest} main attributes,
+     *       and each one is the digest of the whole manifest. The name sections of the {@code .SF}
+     *       resource are ignored.
+     *   <li>Each resource outside {@code META-INF/} and each resource in a sub directory of {@code
+     *       META-INF/} has a digest in the manifest that agrees with its content.
+     *   <li>Each other resource directly in {@code META-INF/} that has a digest in the manifest
+     *       agrees with that digest.
+     * </ul>
+     *
+     * <p>If the archive is signed, each {@code .SF} resource gives one signer, and each signer
+     * signs all resources.
+     *
+     * @param archive the content of the archive
+     * @return the signer chains, signer certificate first. The list is empty if the archive is
+     *     unsigned.
+     */
+    public static List<List<X509Certificate>> getSignerChains(byte[] archive) {
+        return SignedJarVerifier.getSignerChains(archive);
+    }
+
+    /**
+     * Returns the signer chains that a trust manager trusts. A chain is trusted if the trust
+     * manager trusts the last certificate of the chain. The other certificates of the chain must
+     * not be revoked and must be inside their validity periods.
+     *
+     * @param chains the signer chains, signer certificate first
+     * @param trustManager the trust manager that decides which certificates are trusted or revoked
+     * @return a new list of the trusted chains, in the order of {@code chains}
+     */
+    public static List<List<X509Certificate>> getTrustedChains(
+            List<List<X509Certificate>> chains, TrustManager trustManager) {
+        List<List<X509Certificate>> result = new ArrayList<>();
+
+        for (List<X509Certificate> chain : chains) {
+            Certificate[] certificates = chain.toArray(new Certificate[0]);
+            List<List<Certificate>> rootChains = getRootChains(certificates, trustManager);
+            if (!rootChains.isEmpty()) {
+                result.add(chain);
             }
+        }
 
-            Certificate[] certificates = entry.getCertificates();
+        return result;
+    }
 
-            // Workaround stupid bug in the sun jdk 1.5.x - getCertificates()
-            // returns null there even if there are valid certificates.
-            // This is a regression bug that has been fixed in 1.6.
-            //
-            // We use reflection to see whether we have a SignerCertPath
-            // for the entry (available >= 1.5) and if so check whether
-            // there are valid certificates - don't try this at home.
-            if (certificates == null) {
-                try {
-                    CodeSigner[] signers = entry.getCodeSigners();
-
-                    if (signers != null) {
-                        List<Certificate> certificateList = new ArrayList<>();
-
-                        for (CodeSigner signer : signers) {
-                            CertPath path = signer.getSignerCertPath();
-
-                            certificateList.addAll(path.getCertificates());
-                        }
-
-                        certificates =
-                                certificateList.toArray(new Certificate[certificateList.size()]);
-                    }
-                } catch (RuntimeException e) {
-                    LOGGER.log(Level.WARNING, "Unable to obtain certificates", e);
-                }
-            }
-
-            if (certificates == null || certificates.length == 0) {
-                return null;
-            }
-
-            List<List<Certificate>> chains = getRootChains(certificates, trustManager);
-
-            if (certificateChains.isEmpty()) {
-                certificateChains.addAll(chains);
-                numberOfChainsEncountered = certificateChains.size();
-            } else {
-                for (Iterator<List<Certificate>> iter2 = certificateChains.iterator();
-                        iter2.hasNext(); ) {
-                    X509Certificate cert = (X509Certificate) iter2.next().get(0);
-                    boolean found = false;
-                    for (List<Certificate> chain : chains) {
-                        X509Certificate cert2 = (X509Certificate) ((List) chain).get(0);
-
-                        if (cert.getSubjectDN().equals(cert2.getSubjectDN())
-                                && cert.equals(cert2)) {
-                            found = true;
-                            break;
-                        }
-                    }
-
-                    if (!found) {
-                        iter2.remove();
-                    }
-                }
-            }
-
-            if (certificateChains.isEmpty()) {
-                if (numberOfChainsEncountered > 0) {
-                    LOGGER.warning("Bad signers for " + archive.getName());
-                }
-
-                return null;
-            }
+    /**
+     * Returns the certificates of a list of chains in one array.
+     *
+     * @param chains the certificate chains
+     * @return the certificates of all chains, chain by chain, or {@code null} if the list is empty
+     */
+    public static Certificate[] flatten(List<List<X509Certificate>> chains) {
+        if (chains.isEmpty()) {
+            return null;
         }
 
         List<Certificate> result = new ArrayList<>();
-
-        for (List<Certificate> chain : certificateChains) {
+        for (List<X509Certificate> chain : chains) {
             result.addAll(chain);
         }
 
-        return result.toArray(new Certificate[result.size()]);
+        return result.toArray(new Certificate[0]);
     }
 
     private static List<List<Certificate>> getRootChains(

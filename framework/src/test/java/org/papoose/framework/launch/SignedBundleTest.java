@@ -1,0 +1,338 @@
+// SPDX-FileCopyrightText: the original author or authors
+// SPDX-License-Identifier: Apache-2.0
+
+package org.papoose.framework.launch;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.papoose.framework.launch.TestBundles.manifest;
+import static org.papoose.framework.launch.TestBundles.startIgnoringFailure;
+
+import org.junit.After;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.Constants;
+import org.osgi.framework.PackagePermission;
+import org.osgi.framework.ServiceReference;
+import org.osgi.framework.launch.Framework;
+import org.osgi.service.permissionadmin.PermissionAdmin;
+import org.osgi.service.permissionadmin.PermissionInfo;
+import org.papoose.core.PapooseConstants;
+import org.papoose.core.PapooseFrameworkFactory;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.cert.X509Certificate;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+
+import javax.security.auth.x500.X500Principal;
+
+/** Tests the signers that the framework gives for signed bundles. */
+public class SignedBundleTest {
+    private static final String DATA = "com/acme/shared/data.txt";
+    private static final X500Principal SIGNER_ONE = new X500Principal("CN=Signer One,O=ACME,C=US");
+
+    @Rule public final TemporaryFolder storage = new TemporaryFolder();
+
+    private Framework framework;
+
+    @After
+    public void tearDown() throws Exception {
+        if (framework != null) {
+            framework.stop();
+            framework.waitForStop(10000);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void signedBundleHasSignerCertificates() throws Exception {
+        for (String storeType : new String[] {"FILE", "MEMORY"}) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:signed", fixture("signed-rsa.jar"));
+
+            Map<?, ?> signers = bundle.getSignerCertificates(Bundle.SIGNERS_ALL);
+
+            assertEquals(storeType, 1, signers.size());
+            X509Certificate signer = (X509Certificate) signers.keySet().iterator().next();
+            List<?> chain = (List<?>) signers.get(signer);
+            assertEquals(storeType, SIGNER_ONE, signer.getSubjectX500Principal());
+            assertSame(storeType, signer, chain.get(0));
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void bundleWithMisplacedSignatureResourcesIsUnsigned() throws Exception {
+        BundleContext context = start("FILE", new HashMap<>());
+        byte[] signed = bytes(fixture("signed-rsa.jar"));
+        Map<String, byte[]> entries = entries(signed);
+        entries.put("META-INF/ONE.SF", entries.remove("META-INF/ONE.SF"));
+        entries.put("META-INF/ONE.RSA", entries.remove("META-INF/ONE.RSA"));
+        byte[] moved = zip(entries);
+
+        Map<?, ?> signedSigners = signers(context, signed, Bundle.SIGNERS_ALL);
+        Map<?, ?> movedSigners = signers(context, moved, Bundle.SIGNERS_ALL);
+
+        assertEquals(1, signedSigners.size());
+        assertTrue(movedSigners.isEmpty());
+    }
+
+    @Test(timeout = 60000)
+    public void trustedSignersAreInTrustRepository() throws Exception {
+        BundleContext context = start("FILE", trustRepository());
+
+        byte[] rsa = bytes(fixture("signed-rsa.jar"));
+        byte[] dsa = bytes(fixture("signed-dsa.jar"));
+
+        Map<?, ?> rsaTrusted = signers(context, rsa, Bundle.SIGNERS_TRUSTED);
+        Map<?, ?> dsaTrusted = signers(context, dsa, Bundle.SIGNERS_TRUSTED);
+        Map<?, ?> dsaAll = signers(context, dsa, Bundle.SIGNERS_ALL);
+
+        assertEquals(1, rsaTrusted.size());
+        assertTrue(dsaTrusted.isEmpty());
+        assertEquals(1, dsaAll.size());
+    }
+
+    @Test(timeout = 60000, expected = IllegalArgumentException.class)
+    public void getSignerCertificatesRejectsUnknownSignersType() throws Exception {
+        BundleContext context = start("FILE", new HashMap<>());
+        Bundle bundle = context.installBundle("test:signed", fixture("signed-rsa.jar"));
+
+        bundle.getSignerCertificates(0);
+    }
+
+    @Test(timeout = 60000)
+    public void bundleWithOneInvalidSignatureIsUnsigned() throws Exception {
+        BundleContext context = start("FILE", new HashMap<>());
+        byte[] signed = bytes(fixture("signed-two.jar"));
+        Map<String, byte[]> entries = entries(signed);
+        entries.put("META-INF/TWO.DSA", entries.get("META-INF/ONE.RSA"));
+        byte[] broken = zip(entries);
+
+        Map<?, ?> signedSigners = signers(context, signed, Bundle.SIGNERS_ALL);
+        Map<?, ?> brokenSigners = signers(context, broken, Bundle.SIGNERS_ALL);
+
+        assertEquals(2, signedSigners.size());
+        assertTrue(brokenSigners.isEmpty());
+    }
+
+    @Test(timeout = 60000)
+    public void importerWithSignerFilterResolvesAgainstSignedExporter() throws Exception {
+        assertEquals(Bundle.ACTIVE, importerState("(signer=CN=Signer One,O=ACME,C=US)"));
+        assertEquals(Bundle.ACTIVE, importerState("(signer=CN=\\*,O=ACME,C=US)"));
+        assertEquals(Bundle.INSTALLED, importerState("(signer=CN=\\*,O=Other,C=US)"));
+    }
+
+    @Test(timeout = 60000)
+    public void signatureOfNestedJarIsIgnored() throws Exception {
+        BundleContext context = start("FILE", new HashMap<>());
+        byte[] changedData = "changed data".getBytes(StandardCharsets.UTF_8);
+        Map<String, byte[]> nestedEntries = entries(bytes(fixture("signed-rsa.jar")));
+        nestedEntries.put(DATA, changedData);
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("nested.jar", zip(nestedEntries));
+        Bundle bundle = context.installBundle("test:nested", jar(nestedManifest(), entries));
+
+        URL resource = bundle.getResource(DATA);
+        byte[] content;
+        try (InputStream in = resource.openStream()) {
+            content = bytes(in);
+        }
+
+        assertEquals(new String(changedData, StandardCharsets.UTF_8), new String(content, "UTF-8"));
+        assertTrue(bundle.getSignerCertificates(Bundle.SIGNERS_ALL).isEmpty());
+    }
+
+    @Test(timeout = 60000)
+    public void nestedJarClassSharesProtectionDomainOfBundle() throws Exception {
+        for (String storeType : new String[] {"FILE", "MEMORY"}) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Map<String, byte[]> nestedEntries = new LinkedHashMap<>();
+            nestedEntries.put(classPath(NestedType.class), classBytes(NestedType.class));
+            Map<String, byte[]> entries = new LinkedHashMap<>();
+            entries.put(classPath(RootType.class), classBytes(RootType.class));
+            entries.put("nested.jar", zip(nestedEntries));
+            Bundle bundle = context.installBundle("test:domain", jar(nestedManifest(), entries));
+
+            Class<?> rootType = bundle.loadClass(RootType.class.getName());
+            Class<?> nestedType = bundle.loadClass(NestedType.class.getName());
+
+            assertSame(storeType, rootType.getProtectionDomain(), nestedType.getProtectionDomain());
+
+            stop();
+        }
+    }
+
+    /** A class at the root of a test bundle. */
+    public static class RootType {}
+
+    /** A class in the nested jar of a test bundle. */
+    public static class NestedType {}
+
+    private int importerState(String signerFilter) throws Exception {
+        Map<String, String> configuration = trustRepository();
+        configuration.put(PapooseConstants.PAPOOSE_BOOT_LEVEL_SERVICES, "permission-admin");
+        configuration.put("permission-admin", "org.papoose.core.PermissionAdminImpl");
+        BundleContext context = start("MEMORY", configuration);
+        ServiceReference reference = context.getServiceReference(PermissionAdmin.class.getName());
+        PermissionAdmin permissionAdmin = (PermissionAdmin) context.getService(reference);
+        Manifest manifest = manifest("org.papoose.test.importer");
+        manifest.getMainAttributes().putValue("Import-Package", "com.acme.shared");
+        context.installBundle("test:exporter", fixture("signed-rsa.jar"));
+        Bundle importer =
+                context.installBundle("test:importer", jar(manifest, new LinkedHashMap<>()));
+        permissionAdmin.setPermissions(
+                "test:importer",
+                new PermissionInfo[] {
+                    new PermissionInfo(
+                            PackagePermission.class.getName(),
+                            signerFilter,
+                            PackagePermission.IMPORT)
+                });
+
+        startIgnoringFailure(importer);
+        int state = importer.getState();
+
+        stop();
+
+        return state;
+    }
+
+    /**
+     * Installs a bundle, reads its signers and uninstalls it. The fixtures share one symbolic name
+     * and version, so only one of them can be installed at a time.
+     */
+    private static Map<?, ?> signers(BundleContext context, byte[] jar, int signersType)
+            throws Exception {
+        Bundle bundle = context.installBundle("test:signers", stream(jar));
+        Map<?, ?> signers = bundle.getSignerCertificates(signersType);
+        bundle.uninstall();
+
+        return signers;
+    }
+
+    private BundleContext start(String storeType, Map<String, String> properties) throws Exception {
+        Map<String, String> configuration = new HashMap<>(properties);
+        configuration.put(PapooseConstants.PAPOOSE_FRAMEWORK_STORE_TYPE, storeType);
+        if ("FILE".equals(storeType)) {
+            File directory = storage.newFolder();
+            configuration.put(Constants.FRAMEWORK_STORAGE, directory.getAbsolutePath());
+        }
+
+        framework = new PapooseFrameworkFactory().newFramework(configuration);
+        framework.init();
+        framework.start();
+
+        return framework.getBundleContext();
+    }
+
+    private void stop() throws Exception {
+        framework.stop();
+        framework.waitForStop(10000);
+        framework = null;
+    }
+
+    private static Map<String, String> trustRepository() throws Exception {
+        URL url = SignedBundleTest.class.getClassLoader().getResource("signers.jks");
+        File file = new File(url.toURI());
+        Map<String, String> configuration = new HashMap<>();
+        configuration.put(Constants.FRAMEWORK_TRUST_REPOSITORIES, file.getAbsolutePath());
+
+        return configuration;
+    }
+
+    private static Manifest nestedManifest() {
+        Manifest manifest = manifest("org.papoose.test.nested");
+        manifest.getMainAttributes().putValue("Bundle-ClassPath", ".,nested.jar");
+
+        return manifest;
+    }
+
+    private static InputStream fixture(String name) {
+        return SignedBundleTest.class.getClassLoader().getResourceAsStream(name);
+    }
+
+    private static String classPath(Class<?> type) {
+        return type.getName().replace('.', '/') + ".class";
+    }
+
+    private static byte[] classBytes(Class<?> type) throws IOException {
+        String path = classPath(type);
+        try (InputStream in = SignedBundleTest.class.getClassLoader().getResourceAsStream(path)) {
+            return bytes(in);
+        }
+    }
+
+    private static InputStream jar(Manifest manifest, Map<String, byte[]> entries)
+            throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (JarOutputStream out = new JarOutputStream(bytes, manifest)) {
+            for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+                out.putNextEntry(new JarEntry(entry.getKey()));
+                out.write(entry.getValue());
+                out.closeEntry();
+            }
+        }
+
+        return stream(bytes.toByteArray());
+    }
+
+    private static Map<String, byte[]> entries(byte[] jar) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(jar))) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                entries.put(entry.getName(), bytes(in));
+            }
+        }
+
+        return entries;
+    }
+
+    private static byte[] zip(Map<String, byte[]> entries) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream out = new ZipOutputStream(bytes)) {
+            for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+                out.putNextEntry(new ZipEntry(entry.getKey()));
+                out.write(entry.getValue());
+                out.closeEntry();
+            }
+        }
+
+        return bytes.toByteArray();
+    }
+
+    private static InputStream stream(byte[] bytes) {
+        return new ByteArrayInputStream(bytes);
+    }
+
+    private static byte[] bytes(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int count;
+        while ((count = in.read(buffer)) != -1) {
+            out.write(buffer, 0, count);
+        }
+
+        return out.toByteArray();
+    }
+}
