@@ -3,6 +3,7 @@
 
 package org.papoose.core;
 
+import org.osgi.framework.AdminPermission;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleEvent;
@@ -14,6 +15,7 @@ import org.osgi.framework.SynchronousBundleListener;
 import org.osgi.service.startlevel.StartLevel;
 import org.papoose.core.spi.StartLevelStore;
 import org.papoose.core.spi.StartManager;
+import org.papoose.core.util.SecurityUtils;
 import org.papoose.core.util.SerialExecutor;
 
 import java.security.AccessController;
@@ -156,9 +158,14 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      * service fires a framework {@code STARTLEVEL_CHANGED} event.
      *
      * @param desiredStartLevel the new active start level
+     * @throws SecurityException if a security manager is installed and the caller does not have
+     *     {@link AdminPermission#STARTLEVEL} for the System Bundle
      */
     @Override
     public void setStartLevel(int desiredStartLevel) {
+        Bundle systemBundle = framework.getBundleManager().getBundle(0);
+        SecurityUtils.checkAdminPermission(systemBundle, AdminPermission.STARTLEVEL);
+
         serialExecutor.execute(new SetStartLevel(desiredStartLevel, true));
     }
 
@@ -190,10 +197,14 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      *
      * @param bundle the bundle
      * @param startLevel the new start level of the bundle
+     * @throws SecurityException if a security manager is installed and the caller does not have
+     *     {@link AdminPermission#EXECUTE} for the bundle
      * @throws IllegalArgumentException if the bundle is the System Bundle
      */
     @Override
     public void setBundleStartLevel(Bundle bundle, int startLevel) {
+        SecurityUtils.checkAdminPermission(bundle, AdminPermission.EXECUTE);
+
         if (bundle.getBundleId() == 0) {
             throw new IllegalArgumentException(
                     "Cannot change the start level of the System Bundle");
