@@ -53,6 +53,9 @@ class BundlePermissionCollection extends PermissionCollection {
      * generation} at the time of each check. If the generation has no protection domain, the bundle
      * has {@link AllPermission}.
      *
+     * <p>The collection always implies the implicit admin permission of the bundle, see {@link
+     * Generation#hasImplicitPermission(Permission)}. The local permissions do not limit it.
+     *
      * @param generation the generation that loads the classes of this collection
      * @param permissionCollection the permissions that the bundle always has
      * @param localPermissions the local permissions of the bundle, or {@code null} if the bundle
@@ -88,6 +91,10 @@ class BundlePermissionCollection extends PermissionCollection {
     }
 
     public boolean implies(Permission permission) {
+        if (generation.hasImplicitPermission(permission)) {
+            return true;
+        }
+
         return (isAssigned(permission) && isLocallyPermitted(permission))
                 || permissions.implies(permission);
     }

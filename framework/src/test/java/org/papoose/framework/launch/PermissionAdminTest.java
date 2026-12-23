@@ -13,6 +13,7 @@ import com.acme.fixture.Marker;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.osgi.framework.AdminPermission;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleEvent;
@@ -38,6 +39,7 @@ public class PermissionAdminTest {
     private static final PermissionInfo[] READ_B = {
         new PermissionInfo(PropertyPermission.class.getName(), "b", "read")
     };
+    private static final String IMPLICIT_ACTIONS = "resource,metadata,class,context";
 
     private Framework framework;
     private BundleContext context;
@@ -165,6 +167,34 @@ public class PermissionAdminTest {
         permissionAdmin.setDefaultPermissions(null);
 
         assertTrue(domain.implies(new RuntimePermission("x")));
+    }
+
+    @Test(timeout = 60000)
+    public void codeOfBundleWithoutPermissionsHasAdminPermissionForItself() throws Exception {
+        permissionAdmin.setPermissions("test:code", new PermissionInfo[0]);
+        Bundle code = installBundle("code");
+        Bundle other = installBundle("other");
+
+        ProtectionDomain domain = domainOf(code);
+
+        assertTrue(domain.implies(new AdminPermission(code, AdminPermission.RESOURCE)));
+        assertTrue(domain.implies(new AdminPermission(code, AdminPermission.METADATA)));
+        assertTrue(domain.implies(new AdminPermission(code, AdminPermission.CLASS)));
+        assertTrue(domain.implies(new AdminPermission(code, AdminPermission.CONTEXT)));
+        assertFalse(domain.implies(new AdminPermission(code, AdminPermission.EXECUTE)));
+        assertFalse(domain.implies(new AdminPermission(code, AdminPermission.LIFECYCLE)));
+        assertFalse(domain.implies(new AdminPermission(other, AdminPermission.RESOURCE)));
+    }
+
+    @Test(timeout = 60000)
+    public void hasPermissionReportsImplicitAdminPermission() throws Exception {
+        permissionAdmin.setPermissions("test:code", READ_A);
+        Bundle code = installBundle("code");
+        Bundle other = installBundle("other");
+
+        assertTrue(code.hasPermission(new AdminPermission(code, IMPLICIT_ACTIONS)));
+        assertFalse(code.hasPermission(new AdminPermission(code, AdminPermission.EXECUTE)));
+        assertFalse(code.hasPermission(new AdminPermission(other, AdminPermission.RESOURCE)));
     }
 
     private Bundle installBundle(String name) throws Exception {

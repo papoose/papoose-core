@@ -873,7 +873,11 @@ class ServiceRegistry {
 
                 try {
                     ServiceFactory factory = (ServiceFactory) service;
-                    service = factory.getService(bundleController, entry.getRegistration());
+                    ServiceRegistration registration = entry.getRegistration();
+                    service =
+                            SecurityUtils.doPrivilegedExceptionAction(
+                                    () -> factory.getService(bundleController, registration),
+                                    framework.getAcc());
 
                     String[] objectClass = (String[]) sr.getProperty(Constants.OBJECTCLASS);
                     checkClasses(entry.getBundle(), service, objectClass);
@@ -1006,11 +1010,13 @@ class ServiceRegistry {
     }
 
     /**
-     * Calls {@link ServiceFactory#ungetService} of the entry for the bundle. A {@link
-     * VirtualMachineError} or {@link ThreadDeath} from the factory goes to the caller. The method
-     * reports any other {@code Throwable} from the factory as a {@link FrameworkEvent} of type
-     * {@code ERROR} for the bundle, and does not give it to the caller. If the method cannot fire
-     * the event, it logs the {@code Throwable} as a warning. The caller can hold the registry lock.
+     * Calls {@link ServiceFactory#ungetService} of the entry for the bundle. If a security manager
+     * is installed, the call runs in a privileged region with the access control context of the
+     * framework. A {@link VirtualMachineError} or {@link ThreadDeath} from the factory goes to the
+     * caller. The method reports any other {@code Throwable} from the factory as a {@link
+     * FrameworkEvent} of type {@code ERROR} for the bundle, and does not give it to the caller. If
+     * the method cannot fire the event, it logs the {@code Throwable} as a warning. The caller can
+     * hold the registry lock.
      */
     private void releaseFactoryService(
             ServiceEntry entry, BundleController bundle, Object service) {
@@ -1018,7 +1024,12 @@ class ServiceRegistry {
         ServiceRegistrationImpl registration = entry.getRegistration();
 
         try {
-            factory.ungetService(bundle, registration, service);
+            SecurityUtils.doPrivilegedExceptionAction(
+                    () -> {
+                        factory.ungetService(bundle, registration, service);
+                        return null;
+                    },
+                    framework.getAcc());
         } catch (VirtualMachineError | ThreadDeath e) {
             throw e;
         } catch (Throwable t) {

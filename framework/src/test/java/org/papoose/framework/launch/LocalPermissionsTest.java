@@ -15,6 +15,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.osgi.framework.AdminPermission;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.launch.Framework;
@@ -75,6 +76,17 @@ public class LocalPermissionsTest {
         assertTrue(domain.implies(new PropertyPermission("a", "read")));
         assertFalse(domain.implies(new PropertyPermission("b", "read")));
         assertFalse(domain.implies(new RuntimePermission("anything")));
+    }
+
+    @Test(timeout = 60000)
+    public void localPermissionsDoNotRemoveImplicitAdminPermission() throws Exception {
+        String permissions = "(java.util.PropertyPermission \"a\" \"read\")\n";
+        Bundle bundle = installBundle("limited", null, permissions);
+
+        ProtectionDomain domain = domainOf(bundle);
+
+        assertTrue(domain.implies(new AdminPermission(bundle, "resource,metadata,class,context")));
+        assertFalse(domain.implies(new AdminPermission(bundle, AdminPermission.EXECUTE)));
     }
 
     @Test(timeout = 60000)

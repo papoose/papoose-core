@@ -3,6 +3,7 @@
 
 package org.papoose.core;
 
+import org.osgi.framework.AdminPermission;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Version;
@@ -20,10 +21,19 @@ import java.util.SortedSet;
  * state, and the protection domain of that generation.
  */
 public abstract class Generation {
+    private static final String IMPLICIT_ACTIONS =
+            AdminPermission.RESOURCE
+                    + ","
+                    + AdminPermission.METADATA
+                    + ","
+                    + AdminPermission.CLASS
+                    + ","
+                    + AdminPermission.CONTEXT;
     private final BundleController bundleController;
     private final ArchiveStore archiveStore;
     private volatile int state = Bundle.INSTALLED;
     private volatile ProtectionDomain protectionDomain;
+    private volatile AdminPermission implicitPermission;
 
     /**
      * Creates a generation with the state {@code Bundle.INSTALLED}.
@@ -162,20 +172,47 @@ public abstract class Generation {
 
     /**
      * Returns whether this generation has a permission. A generation without a protection domain
-     * has all permissions.
+     * has all permissions. Each generation also has the implicit admin permission of its bundle,
+     * see {@link #hasImplicitPermission(Permission)}.
      *
      * @param object the permission to check
      * @return {@code false} if {@code object} is not a {@link Permission}. Otherwise {@code true}
-     *     if this generation has no protection domain, or if its protection domain implies the
-     *     permission.
+     *     if this generation has no protection domain, if its protection domain implies the
+     *     permission, or if the implicit admin permission implies it.
      */
     public boolean hasPermission(Object object) {
         if (!(object instanceof Permission)) {
             return false;
         }
 
+        Permission permission = (Permission) object;
         ProtectionDomain domain = getProtectionDomain();
 
-        return domain == null || domain.implies((Permission) object);
+        return domain == null || domain.implies(permission) || hasImplicitPermission(permission);
+    }
+
+    /**
+     * Returns whether the implicit admin permission of the bundle implies a permission. The
+     * implicit permission is {@code AdminPermission("(id=<bundle id>)",
+     * "resource,metadata,class,context")}. The framework gives it to each bundle, and neither the
+     * Permission Admin service nor local permissions can remove it.
+     *
+     * @param permission the permission to check
+     * @return {@code true} if the permission is an {@link AdminPermission} that the implicit
+     *     permission implies
+     */
+    boolean hasImplicitPermission(Permission permission) {
+        if (!(permission instanceof AdminPermission)) {
+            return false;
+        }
+
+        AdminPermission implicit = implicitPermission;
+        if (implicit == null) {
+            String filter = "(id=" + getBundleId() + ")";
+            implicit = new AdminPermission(filter, IMPLICIT_ACTIONS);
+            implicitPermission = implicit;
+        }
+
+        return implicit.implies(permission);
     }
 }

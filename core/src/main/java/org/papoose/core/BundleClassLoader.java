@@ -472,83 +472,109 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
 
     private Class<?> findClass(final ResourceLocation location, final String className)
             throws ClassNotFoundException {
+        ClassDefinition definition;
         try {
-            return AccessController.doPrivileged(
-                    (PrivilegedExceptionAction<Class<?>>)
-                            () -> {
-                                BundleManager manager = framework.getBundleManager();
-
-                                // first think check if we are allowed to define the package
-                                SecurityManager securityManager = System.getSecurityManager();
-                                if (securityManager != null) {
-                                    int packageEnd = className.lastIndexOf('.');
-                                    if (packageEnd >= 0) {
-                                        String packageName = className.substring(0, packageEnd);
-                                        securityManager.checkPackageDefinition(packageName);
-                                    }
-                                }
-
-                                // convert the class name to a file name
-                                String resourceName = className.replace('.', '/') + ".class";
-
-                                // find the class file resource
-                                ResourceHandle resourceHandle =
-                                        location.getResourceHandle(resourceName);
-
-                                if (resourceHandle == null) {
-                                    throw new ClassNotFoundException(className);
-                                }
-
-                                byte[] bytes;
-                                Manifest manifest;
-                                try {
-                                    // get the bytes from the class file
-                                    bytes = resourceHandle.getBytes();
-
-                                    // get the manifest for defining the packages
-                                    manifest = resourceHandle.getManifest();
-                                } catch (IOException e) {
-                                    throw new ClassNotFoundException(className, e);
-                                }
-
-                                // get the certificates for the code source
-                                Certificate[] certificates = resourceHandle.getCertificates();
-
-                                // the code source url is used to define the package and as the
-                                // security context for the class
-                                URL codeSourceUrl = resourceHandle.getCodeSourceUrl();
-
-                                // define the package (required for security)
-                                definePackage(className, codeSourceUrl, manifest);
-
-                                // this is the security context of the class
-                                CodeSource codeSource = new CodeSource(codeSourceUrl, certificates);
-
-                                ProtectionDomain protectionDomain =
-                                        manager.getProtectionDomainFactory()
-                                                .assignProtectionDomain(
-                                                        bundleGeneration,
-                                                        codeSource,
-                                                        getPermissions(codeSource));
-
-                                // load the class into the vm
-                                Class<?> result =
-                                        defineClass(
-                                                className,
-                                                bytes,
-                                                0,
-                                                bytes.length,
-                                                protectionDomain);
-
-                                if (isLazyActivation()) {
-                                    activateLazily();
-                                }
-
-                                return result;
-                            },
-                    bundleGeneration.getBundleController().getFramework().getAcc());
+            definition =
+                    AccessController.doPrivileged(
+                            (PrivilegedExceptionAction<ClassDefinition>)
+                                    () -> readClass(location, className),
+                            bundleGeneration.getBundleController().getFramework().getAcc());
         } catch (PrivilegedActionException e) {
             throw (ClassNotFoundException) e.getException();
+        }
+
+        // The JVM loads the superclass and the interfaces during defineClass, and a lazy
+        // activation loads and creates the bundle activator. Both run on the current stack.
+        definePackage(className, definition.codeSourceUrl, definition.manifest);
+
+        byte[] bytes = definition.bytes;
+        Class<?> result =
+                defineClass(className, bytes, 0, bytes.length, definition.protectionDomain);
+
+        if (isLazyActivation()) {
+            activateLazily();
+        }
+
+        return result;
+    }
+
+    /**
+     * Reads a class file of this bundle and assigns the protection domain of the class. The caller
+     * runs this method in a privileged region.
+     *
+     * @param location the class path location that holds the class file
+     * @param className the name of the class
+     * @return the values that define the class
+     * @throws ClassNotFoundException if the location has no class file for the class, or if the
+     *     method cannot read it
+     */
+    private ClassDefinition readClass(ResourceLocation location, String className)
+            throws ClassNotFoundException {
+        BundleManager manager = framework.getBundleManager();
+
+        // first think check if we are allowed to define the package
+        SecurityManager securityManager = System.getSecurityManager();
+        if (securityManager != null) {
+            int packageEnd = className.lastIndexOf('.');
+            if (packageEnd >= 0) {
+                String packageName = className.substring(0, packageEnd);
+                securityManager.checkPackageDefinition(packageName);
+            }
+        }
+
+        // convert the class name to a file name
+        String resourceName = className.replace('.', '/') + ".class";
+
+        // find the class file resource
+        ResourceHandle resourceHandle = location.getResourceHandle(resourceName);
+
+        if (resourceHandle == null) {
+            throw new ClassNotFoundException(className);
+        }
+
+        byte[] bytes;
+        Manifest manifest;
+        try {
+            // get the bytes from the class file
+            bytes = resourceHandle.getBytes();
+
+            // get the manifest for defining the packages
+            manifest = resourceHandle.getManifest();
+        } catch (IOException e) {
+            throw new ClassNotFoundException(className, e);
+        }
+
+        // get the certificates for the code source
+        Certificate[] certificates = resourceHandle.getCertificates();
+
+        // the code source url is used to define the package and as the
+        // security context for the class
+        URL codeSourceUrl = resourceHandle.getCodeSourceUrl();
+
+        // this is the security context of the class
+        CodeSource codeSource = new CodeSource(codeSourceUrl, certificates);
+
+        ProtectionDomain protectionDomain =
+                manager.getProtectionDomainFactory()
+                        .assignProtectionDomain(
+                                bundleGeneration, codeSource, getPermissions(codeSource));
+
+        return new ClassDefinition(bytes, manifest, codeSourceUrl, protectionDomain);
+    }
+
+    /** The values that define a class of this bundle. */
+    private static final class ClassDefinition {
+        private final byte[] bytes;
+        private final Manifest manifest;
+        private final URL codeSourceUrl;
+        private final ProtectionDomain protectionDomain;
+
+        ClassDefinition(
+                byte[] bytes, Manifest manifest, URL codeSourceUrl, ProtectionDomain domain) {
+            this.bytes = bytes;
+            this.manifest = manifest;
+            this.codeSourceUrl = codeSourceUrl;
+            this.protectionDomain = domain;
         }
     }
 
