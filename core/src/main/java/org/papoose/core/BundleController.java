@@ -30,6 +30,8 @@ import org.papoose.core.util.Util;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -710,8 +712,26 @@ public class BundleController implements Bundle {
         return getCurrentGeneration().getVersion();
     }
 
+    /**
+     * Records the autostart setting in the bundle store. The store operation has the permissions of
+     * the framework, not of the caller.
+     *
+     * @param setting the autostart setting
+     */
     void setAutostart(AutostartSetting setting) {
-        bundleStore.setAutoStart(setting);
+        if (System.getSecurityManager() == null) {
+            bundleStore.setAutoStart(setting);
+            return;
+        }
+
+        Papoose framework = getFramework();
+        AccessController.doPrivileged(
+                (PrivilegedAction<Void>)
+                        () -> {
+                            bundleStore.setAutoStart(setting);
+                            return null;
+                        },
+                framework.getAcc());
     }
 
     /**

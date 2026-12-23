@@ -16,6 +16,7 @@ import org.osgi.framework.ServiceEvent;
 import org.osgi.framework.ServicePermission;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.Version;
+import org.papoose.core.descriptions.DynamicDescription;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.descriptions.LazyActivationDescription;
@@ -452,10 +453,11 @@ public class BundleManager {
     }
 
     /**
-     * Runs a store operation with the permissions of the framework, not of the caller.
+     * Runs a store operation or the creation of a class loader with the permissions of the
+     * framework, not of the caller.
      *
      * @param <T> the result type of the operation
-     * @param action the store operation
+     * @param action the operation
      * @return the result of the operation
      * @throws BundleException if the operation throws a {@code BundleException}, or a checked
      *     exception that the method gives as the cause
@@ -672,16 +674,20 @@ public class BundleManager {
             bundleGeneration.getFragments().add(fragment);
         }
 
+        String[] exports = exportedPackages.toArray(new String[exportedPackages.size()]);
+        List<DynamicDescription> dynamicDescriptions = currentStore.getDynamicDescriptions();
         BundleClassLoader classLoader =
-                new BundleClassLoader(
-                        framework,
-                        bundleGeneration,
-                        wires,
-                        requiredBundles,
-                        exportedPackages.toArray(new String[exportedPackages.size()]),
-                        currentStore.getDynamicDescriptions(),
-                        resourceLocations,
-                        archiveStores);
+                privileged(
+                        () ->
+                                new BundleClassLoader(
+                                        framework,
+                                        bundleGeneration,
+                                        wires,
+                                        requiredBundles,
+                                        exports,
+                                        dynamicDescriptions,
+                                        resourceLocations,
+                                        archiveStores));
 
         bundleGeneration.setClassLoader(classLoader);
 
@@ -1177,7 +1183,12 @@ public class BundleManager {
 
                 removeBundleStore(bundleId);
             } else {
-                bundleController.getBundleStore().markUninstalled();
+                BundleStore bundleStore = bundleController.getBundleStore();
+                privileged(
+                        () -> {
+                            bundleStore.markUninstalled();
+                            return null;
+                        });
             }
 
             currentGeneration.setState(Bundle.UNINSTALLED);
@@ -1346,7 +1357,8 @@ public class BundleManager {
     /**
      * Installs a new generation from a stream and makes it the current generation. The caller holds
      * the write lock of this bundle manager. If the install fails, the old generation stays current
-     * and the method removes the new archive store.
+     * and the method removes the new archive store. The method allocates the archive store with the
+     * permissions of the framework, not of the caller.
      */
     private Generation replaceGeneration(
             BundleController bundle, Generation oldGeneration, InputStream inputStream)
@@ -1355,7 +1367,8 @@ public class BundleManager {
 
         ArchiveStore archiveStore;
         try {
-            archiveStore = store.allocateArchiveStore(framework, bundleId, inputStream);
+            archiveStore =
+                    privileged(() -> store.allocateArchiveStore(framework, bundleId, inputStream));
         } catch (RuntimeException e) {
             throw new BundleException("Unable to update bundle " + bundleId, e);
         }
@@ -1453,7 +1466,11 @@ public class BundleManager {
 
         archiveStore.close();
         try {
-            store.removeArchiveStore(bundle.getBundleId(), generation);
+            privileged(
+                    () -> {
+                        store.removeArchiveStore(bundle.getBundleId(), generation);
+                        return null;
+                    });
         } catch (BundleException be) {
             failure.addSuppressed(be);
         }
@@ -1492,7 +1509,8 @@ public class BundleManager {
      * Removes a generation that is not the current generation of a bundle. The method tells the
      * resolver to remove the generation and subtracts one from the reference count of each export
      * that a wire of the generation uses. It detaches the attached fragments, removes the class
-     * loader, closes the archive store and removes the archive store from the store.
+     * loader, closes the archive store and removes the archive store from the store. The method
+     * removes the archive store with the permissions of the framework, not of the caller.
      */
     private void dropGeneration(BundleController bundle, Generation generation)
             throws BundleException {
@@ -1504,7 +1522,11 @@ public class BundleManager {
         bundle.getGenerations().remove(generation.getGeneration());
 
         generation.getArchiveStore().close();
-        store.removeArchiveStore(bundle.getBundleId(), generation.getGeneration());
+        privileged(
+                () -> {
+                    store.removeArchiveStore(bundle.getBundleId(), generation.getGeneration());
+                    return null;
+                });
     }
 
     /**
@@ -1641,7 +1663,8 @@ public class BundleManager {
      * subtracts one from the reference count of each export that a wire of the generation uses. For
      * a bundle generation, the method also detaches the attached fragments, clears the required
      * bundles and removes the class loader. Then the method removes the bundle from this bundle
-     * manager and from the store.
+     * manager and from the store. The method removes the bundle store with the permissions of the
+     * framework, not of the caller.
      *
      * <p>If this bundle manager does not hold the bundle, the method does nothing. The caller holds
      * the write lock of this bundle manager.
@@ -1663,7 +1686,7 @@ public class BundleManager {
             }
         }
 
-        store.removeBundleStore(bundleId);
+        removeBundleStore(bundleId);
     }
 
     /**

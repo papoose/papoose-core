@@ -10,6 +10,7 @@ import org.papoose.core.descriptions.NativeCodeDescription;
 import org.papoose.core.spi.ArchiveStore;
 
 import java.net.URL;
+import java.security.Permission;
 import java.security.ProtectionDomain;
 import java.util.Enumeration;
 import java.util.SortedSet;
@@ -160,10 +161,21 @@ public abstract class Generation {
     public abstract Class<?> loadClass(String name);
 
     /**
-     * Returns whether this generation has the given permission.
+     * Returns whether this generation has a permission. A generation without a protection domain
+     * has all permissions.
      *
      * @param object the permission to check
-     * @return {@code true} if this generation has the permission
+     * @return {@code false} if {@code object} is not a {@link Permission}. Otherwise {@code true}
+     *     if this generation has no protection domain, or if its protection domain implies the
+     *     permission.
      */
-    public abstract boolean hasPermission(Object object);
+    public boolean hasPermission(Object object) {
+        if (!(object instanceof Permission)) {
+            return false;
+        }
+
+        ProtectionDomain domain = getProtectionDomain();
+
+        return domain == null || domain.implies((Permission) object);
+    }
 }

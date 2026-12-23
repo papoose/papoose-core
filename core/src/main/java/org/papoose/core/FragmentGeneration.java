@@ -66,9 +66,4 @@ public class FragmentGeneration extends Generation {
     public Class<?> loadClass(String name) {
         return null; // TODO: Implement this method.
     }
-
-    @Override
-    public boolean hasPermission(Object object) {
-        return false; // TODO: Implement this method.
-    }
 }

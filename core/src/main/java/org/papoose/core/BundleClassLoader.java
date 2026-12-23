@@ -662,11 +662,10 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
 
     @Override
     protected PermissionCollection getPermissions(CodeSource codesource) {
-        String location = codesource.getLocation().toExternalForm();
         PermissionCollection implied = super.getPermissions(codesource);
         List<PermissionInfo> local = getLocalPermissions();
 
-        return new BundlePermissionCollection(location, implied, local, this);
+        return new BundlePermissionCollection(bundleGeneration, implied, local, this);
     }
 
     /**

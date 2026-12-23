@@ -16,13 +16,10 @@ import java.security.Permission;
 import java.security.PermissionCollection;
 import java.security.Permissions;
 import java.security.PrivilegedAction;
+import java.security.ProtectionDomain;
 import java.util.Collections;
 import java.util.Enumeration;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -31,13 +28,9 @@ class BundlePermissionCollection extends PermissionCollection {
     private static final long serialVersionUID = 1L;
     private static final String CLASS_NAME = BundlePermissionCollection.class.getName();
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
-    private static final Map<String, PermissionInfo> PERMISSION_INFO = new HashMap<>();
-    private static final Set<PermissionInfo> DEFAULT_PERMISSION_INFO = new HashSet<>();
-    private static final Map<String, Permissions> PERMISSIONS = new HashMap<>();
-    private static final Permissions DEFAULT_PERMISSIONS = new Permissions();
     private static final Permissions ALL_PERMISSIONS = new Permissions();
     private final Permissions permissions = new Permissions();
-    private final String location;
+    private final transient Generation generation;
     private final transient List<PermissionInfo> localPermissions;
     private final transient ClassLoader classSpace;
 
@@ -46,8 +39,8 @@ class BundlePermissionCollection extends PermissionCollection {
         ALL_PERMISSIONS.setReadOnly();
     }
 
-    BundlePermissionCollection(String location, PermissionCollection permissionCollection) {
-        this(location, permissionCollection, null, null);
+    BundlePermissionCollection(Generation generation, PermissionCollection permissionCollection) {
+        this(generation, permissionCollection, null, null);
     }
 
     /**
@@ -56,7 +49,11 @@ class BundlePermissionCollection extends PermissionCollection {
      * permission counts only if the class of the checked permission is on the class path of the
      * framework, or if {@code classSpace} loads the same class for its name.
      *
-     * @param location the location of the bundle
+     * <p>The other permissions of the bundle are those of the protection domain of {@code
+     * generation} at the time of each check. If the generation has no protection domain, the bundle
+     * has {@link AllPermission}.
+     *
+     * @param generation the generation that loads the classes of this collection
      * @param permissionCollection the permissions that the bundle always has
      * @param localPermissions the local permissions of the bundle, or {@code null} if the bundle
      *     has no permission resource
@@ -64,14 +61,14 @@ class BundlePermissionCollection extends PermissionCollection {
      *     localPermissions} is not {@code null}
      */
     BundlePermissionCollection(
-            String location,
+            Generation generation,
             PermissionCollection permissionCollection,
             List<PermissionInfo> localPermissions,
             ClassLoader classSpace) {
-        assert location != null;
+        assert generation != null;
         assert localPermissions == null || classSpace != null;
 
-        this.location = location;
+        this.generation = generation;
         this.localPermissions =
                 localPermissions == null ? null : Collections.unmodifiableList(localPermissions);
         this.classSpace = classSpace;
@@ -91,30 +88,32 @@ class BundlePermissionCollection extends PermissionCollection {
     }
 
     public boolean implies(Permission permission) {
-        Permissions p = locationPermissions();
-
-        return (p.implies(permission) && isLocallyPermitted(permission))
+        return (isAssigned(permission) && isLocallyPermitted(permission))
                 || permissions.implies(permission);
     }
 
     public Enumeration<Permission> elements() {
-        Permissions p = locationPermissions();
+        ProtectionDomain domain = generation.getProtectionDomain();
+        if (domain == null) {
+            return ALL_PERMISSIONS.elements();
+        }
 
-        return p.elements();
+        PermissionCollection assigned = domain.getPermissions();
+
+        return assigned.elements();
     }
 
     /**
-     * Returns the permissions of the location of this collection. A location without permissions
-     * uses the default permissions. If no default permissions are set, the location has {@link
-     * AllPermission}.
+     * Returns whether the protection domain that the generation has now implies a permission. A
+     * generation without a protection domain has {@link AllPermission}.
      */
-    private Permissions locationPermissions() {
-        Permissions p = PERMISSIONS.get(location);
-        if (p != null) {
-            return p;
+    private boolean isAssigned(Permission permission) {
+        ProtectionDomain domain = generation.getProtectionDomain();
+        if (domain == null) {
+            return true;
         }
 
-        return DEFAULT_PERMISSION_INFO.isEmpty() ? ALL_PERMISSIONS : DEFAULT_PERMISSIONS;
+        return domain.implies(permission);
     }
 
     private boolean isLocallyPermitted(Permission permission) {
@@ -212,13 +211,5 @@ class BundlePermissionCollection extends PermissionCollection {
      */
     private void readObject(ObjectInputStream in) throws NotSerializableException {
         throw new NotSerializableException(CLASS_NAME);
-    }
-
-    static Map<String, PermissionInfo> getPermissionInfo() {
-        return PERMISSION_INFO;
-    }
-
-    static Set<PermissionInfo> getDefaultPermissionInfo() {
-        return DEFAULT_PERMISSION_INFO;
     }
 }

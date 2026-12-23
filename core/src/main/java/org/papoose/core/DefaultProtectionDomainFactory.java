@@ -29,7 +29,8 @@ public class DefaultProtectionDomainFactory implements ProtectionDomainFactory {
             WeakReference<ProtectionDomain> reference = domains.get(codesource);
             if (reference != null) {
                 ProtectionDomain pinned = reference.get();
-                if (pinned != null) {
+                if (pinned instanceof InternalProtectionDomain
+                        && ((InternalProtectionDomain) pinned).bundle == bundle) {
                     return pinned;
                 }
             }

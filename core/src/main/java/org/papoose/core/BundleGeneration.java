@@ -10,8 +10,6 @@ import org.papoose.core.spi.ArchiveStore;
 import org.papoose.core.util.Util;
 
 import java.net.URL;
-import java.security.Permission;
-import java.security.ProtectionDomain;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
@@ -109,26 +107,6 @@ public class BundleGeneration extends Generation {
     @Override
     public Class<?> loadClass(String name) {
         return null; // TODO: Implement this method.
-    }
-
-    /**
-     * Returns whether this generation has a permission. A generation without a protection domain
-     * has all permissions.
-     *
-     * @param object the permission to check
-     * @return {@code false} if {@code object} is not a {@link Permission}. Otherwise {@code true}
-     *     if this generation has no protection domain, or if its protection domain implies the
-     *     permission.
-     */
-    @Override
-    public boolean hasPermission(Object object) {
-        if (!(object instanceof Permission)) {
-            return false;
-        }
-
-        ProtectionDomain domain = getProtectionDomain();
-
-        return domain == null || domain.implies((Permission) object);
     }
 
     @Override

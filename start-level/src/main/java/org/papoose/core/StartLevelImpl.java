@@ -16,6 +16,8 @@ import org.papoose.core.spi.StartLevelStore;
 import org.papoose.core.spi.StartManager;
 import org.papoose.core.util.SerialExecutor;
 
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -183,7 +185,8 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      * Bundle#START_TRANSIENT}, and also with {@link Bundle#START_ACTIVATION_POLICY} for {@link
      * AutostartSetting#ACTIVATION_POLICY}. If the start level of the bundle is above the active
      * start level, the service stops the bundle with {@link Bundle#STOP_TRANSIENT}. A failure of
-     * the start or the stop gives a framework {@code ERROR} event.
+     * the start or the stop gives a framework {@code ERROR} event. The store write has the
+     * permissions of the service, not of the caller.
      *
      * @param bundle the bundle
      * @param startLevel the new start level of the bundle
@@ -196,7 +199,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
                     "Cannot change the start level of the System Bundle");
         }
 
-        store.setBundleStartLevel(bundle, startLevel);
+        privileged(() -> store.setBundleStartLevel(bundle, startLevel));
 
         serialExecutor.execute(new ApplyBundleStartLevel((BundleController) bundle));
     }
@@ -212,12 +215,31 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
 
     /**
      * Sets the initial bundle start level in the store. A bundle that is already installed keeps
-     * its start level.
+     * its start level. The store write has the permissions of the service, not of the caller.
      *
      * @param initialBundleStartLevel the start level that the service gives to each new bundle
      */
     public void setInitialBundleStartLevel(int initialBundleStartLevel) {
-        store.setInitialBundleStartLevel(initialBundleStartLevel);
+        privileged(() -> store.setInitialBundleStartLevel(initialBundleStartLevel));
+    }
+
+    /**
+     * Runs a store write with the permissions of this service, not of the caller.
+     *
+     * @param write the store write
+     */
+    private static void privileged(Runnable write) {
+        if (System.getSecurityManager() == null) {
+            write.run();
+            return;
+        }
+
+        AccessController.doPrivileged(
+                (PrivilegedAction<Void>)
+                        () -> {
+                            write.run();
+                            return null;
+                        });
     }
 
     @Override
