@@ -12,6 +12,7 @@ import org.osgi.service.permissionadmin.PermissionInfo;
 
 import java.lang.reflect.Constructor;
 import java.security.AccessController;
+import java.security.AllPermission;
 import java.security.Permission;
 import java.security.Permissions;
 import java.security.PrivilegedAction;
@@ -116,9 +117,13 @@ public class PermissionAdminImpl implements PermissionAdmin, SynchronousBundleLi
      * @param location the bundle location
      * @param permissionInfos the permissions, or {@code null} to remove the permissions of the
      *     location
+     * @throws SecurityException if a security manager is installed and the caller does not have
+     *     {@link AllPermission}
      */
     @Override
     public void setPermissions(String location, PermissionInfo[] permissionInfos) {
+        checkAllPermission();
+
         synchronized (lock) {
             if (permissionInfos == null) {
                 permissions.remove(location);
@@ -166,13 +171,24 @@ public class PermissionAdminImpl implements PermissionAdmin, SynchronousBundleLi
      * permissions.
      *
      * @param permissionInfos the default permissions, or {@code null} to remove them
+     * @throws SecurityException if a security manager is installed and the caller does not have
+     *     {@link AllPermission}
      */
     @Override
     public void setDefaultPermissions(PermissionInfo[] permissionInfos) {
+        checkAllPermission();
+
         synchronized (lock) {
             defaultPermissions = permissionInfos == null ? null : permissionInfos.clone();
 
             assignAll();
+        }
+    }
+
+    private static void checkAllPermission() {
+        SecurityManager securityManager = System.getSecurityManager();
+        if (securityManager != null) {
+            securityManager.checkPermission(new AllPermission());
         }
     }
 
