@@ -44,8 +44,8 @@ import java.util.function.Function;
 
 /**
  * Tests the admin permissions that the Start Level service requires of bundle code that changes a
- * bundle start level or the active start level. The framework has a security manager, the Start
- * Level service and the Permission Admin service.
+ * bundle start level, the active start level or the initial bundle start level. The framework has a
+ * security manager, the Start Level service and the Permission Admin service.
  */
 public class StartLevelPermissionTest {
     @Rule public final TemporaryFolder storage = new TemporaryFolder();
@@ -182,6 +182,53 @@ public class StartLevelPermissionTest {
 
         assertNull(systemException);
         assertTrue(targetException instanceof SecurityException);
+    }
+
+    @Test(timeout = 60000)
+    public void setInitialBundleStartLevelWithoutStartlevelThrowsSecurityException()
+            throws Exception {
+        int before = startLevel.getInitialBundleStartLevel();
+        Function<Callable<?>, Exception> runner =
+                restrictedRunner("caller", adminPermission("*", AdminPermission.EXECUTE));
+
+        Exception exception =
+                runner.apply(
+                        () -> {
+                            startLevel.setInitialBundleStartLevel(7);
+                            return null;
+                        });
+
+        assertTrue(exception instanceof SecurityException);
+        assertEquals(before, startLevel.getInitialBundleStartLevel());
+    }
+
+    @Test(timeout = 60000)
+    public void setInitialBundleStartLevelNeedsStartlevelForSystemBundle() throws Exception {
+        Bundle target = install("target");
+        String targetFilter = "(id=" + target.getBundleId() + ")";
+        Function<Callable<?>, Exception> systemRunner =
+                restrictedRunner(
+                        "caller.system", adminPermission("(id=0)", AdminPermission.STARTLEVEL));
+        Function<Callable<?>, Exception> targetRunner =
+                restrictedRunner(
+                        "caller.target", adminPermission(targetFilter, AdminPermission.STARTLEVEL));
+
+        Exception systemException =
+                systemRunner.apply(
+                        () -> {
+                            startLevel.setInitialBundleStartLevel(7);
+                            return null;
+                        });
+        Exception targetException =
+                targetRunner.apply(
+                        () -> {
+                            startLevel.setInitialBundleStartLevel(9);
+                            return null;
+                        });
+
+        assertNull(systemException);
+        assertTrue(targetException instanceof SecurityException);
+        assertEquals(7, startLevel.getInitialBundleStartLevel());
     }
 
     private static PermissionInfo adminPermission(String filter, String actions) {

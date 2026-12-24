@@ -241,8 +241,14 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      * its start level. The store write has the permissions of the service, not of the caller.
      *
      * @param initialBundleStartLevel the start level that the service gives to each new bundle
+     * @throws SecurityException if a security manager is installed and the caller does not have
+     *     {@link AdminPermission#STARTLEVEL} for the System Bundle
      */
+    @Override
     public void setInitialBundleStartLevel(int initialBundleStartLevel) {
+        Bundle systemBundle = framework.getBundleManager().getBundle(0);
+        SecurityUtils.checkAdminPermission(systemBundle, AdminPermission.STARTLEVEL);
+
         privileged(() -> store.setInitialBundleStartLevel(initialBundleStartLevel));
     }
 
