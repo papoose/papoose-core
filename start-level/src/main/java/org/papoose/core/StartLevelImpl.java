@@ -74,7 +74,13 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
 
         store.start(framework);
 
-        systemBundleContext.addBundleListener(this);
+        // A framework thread can have the access control context of a bundle.
+        PrivilegedAction<Void> addListener =
+                () -> {
+                    systemBundleContext.addBundleListener(this);
+                    return null;
+                };
+        AccessController.doPrivileged(addListener);
 
         this.serviceRegistration =
                 systemBundleContext.registerService(StartLevel.class.getName(), this, null);
@@ -92,7 +98,13 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
 
         BundleContext systemBundleContext = framework.getSystemBundleContext();
 
-        systemBundleContext.removeBundleListener(this);
+        // A framework thread can have the access control context of a bundle.
+        PrivilegedAction<Void> removeListener =
+                () -> {
+                    systemBundleContext.removeBundleListener(this);
+                    return null;
+                };
+        AccessController.doPrivileged(removeListener);
 
         store.stop();
 

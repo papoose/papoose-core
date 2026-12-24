@@ -11,8 +11,10 @@ import org.osgi.service.permissionadmin.PermissionAdmin;
 import org.osgi.service.permissionadmin.PermissionInfo;
 
 import java.lang.reflect.Constructor;
+import java.security.AccessController;
 import java.security.Permission;
 import java.security.Permissions;
+import java.security.PrivilegedAction;
 import java.security.ProtectionDomain;
 import java.security.UnresolvedPermission;
 import java.util.HashMap;
@@ -55,7 +57,13 @@ public class PermissionAdminImpl implements PermissionAdmin, SynchronousBundleLi
 
         BundleContext context = framework.getSystemBundleContext();
 
-        context.addBundleListener(this);
+        // A framework thread can have the access control context of a bundle.
+        PrivilegedAction<Void> addListener =
+                () -> {
+                    context.addBundleListener(this);
+                    return null;
+                };
+        AccessController.doPrivileged(addListener);
 
         registration = context.registerService(PermissionAdmin.class.getName(), this, null);
     }
@@ -73,7 +81,14 @@ public class PermissionAdminImpl implements PermissionAdmin, SynchronousBundleLi
         }
 
         registration.unregister();
-        context.removeBundleListener(this);
+
+        // A framework thread can have the access control context of a bundle.
+        PrivilegedAction<Void> removeListener =
+                () -> {
+                    context.removeBundleListener(this);
+                    return null;
+                };
+        AccessController.doPrivileged(removeListener);
 
         registration = null;
     }

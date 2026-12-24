@@ -21,9 +21,11 @@ import java.io.InputStreamReader;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.AccessControlContext;
+import java.security.AccessController;
 import java.security.CodeSource;
 import java.security.PermissionCollection;
 import java.security.Permissions;
+import java.security.PrivilegedAction;
 import java.security.ProtectionDomain;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -59,7 +61,13 @@ public class ConditionalPermissionAdminImpl
 
         BundleContext context = framework.getSystemBundleContext();
 
-        context.addBundleListener(this);
+        // A framework thread can have the access control context of a bundle.
+        PrivilegedAction<Void> addListener =
+                () -> {
+                    context.addBundleListener(this);
+                    return null;
+                };
+        AccessController.doPrivileged(addListener);
 
         this.registration =
                 context.registerService(ConditionalPermissionAdmin.class.getName(), this, null);
@@ -76,7 +84,14 @@ public class ConditionalPermissionAdminImpl
         BundleContext context = framework.getSystemBundleContext();
 
         registration.unregister();
-        context.removeBundleListener(this);
+
+        // A framework thread can have the access control context of a bundle.
+        PrivilegedAction<Void> removeListener =
+                () -> {
+                    context.removeBundleListener(this);
+                    return null;
+                };
+        AccessController.doPrivileged(removeListener);
 
         framework.getBundleManager().setProtectionDomainFactory(savedFactory);
 

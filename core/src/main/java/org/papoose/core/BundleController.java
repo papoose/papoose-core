@@ -806,6 +806,8 @@ public class BundleController implements Bundle {
 
     void addBundleListener(BundleListener bundleListener) {
         if (bundleListener instanceof SynchronousBundleListener) {
+            SecurityUtils.checkAdminPermission(this, AdminPermission.LISTENER);
+
             syncBundleListeners.add((SynchronousBundleListener) bundleListener);
         } else {
             bundleListeners.add(bundleListener);
@@ -815,6 +817,8 @@ public class BundleController implements Bundle {
     @SuppressWarnings({"SuspiciousMethodCalls"})
     void removeBundleListener(BundleListener bundleListener) {
         if (bundleListener instanceof SynchronousBundleListener) {
+            SecurityUtils.checkAdminPermission(this, AdminPermission.LISTENER);
+
             syncBundleListeners.remove(bundleListener);
         } else {
             bundleListeners.remove(bundleListener);
