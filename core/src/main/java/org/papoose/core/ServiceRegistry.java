@@ -769,6 +769,36 @@ class ServiceRegistry {
     }
 
     /**
+     * Gets the references of the services that a bundle registered. The result has only the
+     * services for which the calling code has {@code ServicePermission[ServiceReference, GET]}. The
+     * method checks the permissions without the registry lock, and the caller must not hold that
+     * lock.
+     *
+     * @param bundleController the bundle that registered the services
+     * @return the references, or {@code null} if the result is empty
+     */
+    public ServiceReference[] getRegisteredServices(BundleController bundleController) {
+        List<ServiceReference> result = new ArrayList<>();
+
+        synchronized (lock) {
+            for (ServiceEntry entry : serviceEntries.values()) {
+                if (entry.getBundle() == bundleController) {
+                    ServiceRegistrationImpl registration = entry.getRegistration();
+                    result.add(registration.getReference());
+                }
+            }
+        }
+
+        result.removeIf(reference -> !callerCanGet(reference));
+
+        if (result.isEmpty()) {
+            return null;
+        }
+
+        return result.toArray(new ServiceReference[result.size()]);
+    }
+
+    /**
      * Gets the references of the services that a bundle uses. The result has only the services for
      * which the calling code has {@code ServicePermission[ServiceReference, GET]}. The method
      * checks the permissions without the registry lock, and the caller must not hold that lock.

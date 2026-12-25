@@ -271,6 +271,86 @@ public class ServicePermissionTest {
         assertEquals(runnable.getReference(), inUse[0]);
     }
 
+    @Test(timeout = 60000)
+    public void registeredServicesHasOnlyServicesThatBundleRegistered() throws Exception {
+        registerRunnableAndCallable();
+        Bundle bundle = installAndStart();
+        BundleContext bundleContext = bundle.getBundleContext();
+        String[] classNames = {RUNNABLE, CALLABLE};
+        ServiceRegistration registration =
+                bundleContext.registerService(classNames, new RunnableAndCallable(), null);
+
+        ServiceReference[] registered = bundle.getRegisteredServices();
+
+        assertArrayEquals(new ServiceReference[] {registration.getReference()}, registered);
+    }
+
+    @Test(timeout = 60000)
+    public void registeredServicesIsNullWhenBundleRegisteredNoService() throws Exception {
+        registerRunnableAndCallable();
+        Bundle bundle = installAndStart();
+
+        ServiceReference[] registered = bundle.getRegisteredServices();
+
+        assertNull(registered);
+    }
+
+    @Test(timeout = 60000)
+    public void registeredServicesIsNullAfterUnregister() throws Exception {
+        Bundle bundle = installAndStart();
+        BundleContext bundleContext = bundle.getBundleContext();
+        ServiceRegistration registration =
+                bundleContext.registerService(RUNNABLE, new RunnableAndCallable(), null);
+        registration.unregister();
+
+        ServiceReference[] registered = bundle.getRegisteredServices();
+
+        assertNull(registered);
+    }
+
+    @Test(timeout = 60000)
+    public void registeredServicesHasOnlyServicesThatCallerCanGet() throws Exception {
+        Bundle bundle = installAndStart();
+        BundleContext bundleContext = bundle.getBundleContext();
+        ServiceRegistration runnable =
+                bundleContext.registerService(RUNNABLE, new RunnableAndCallable(), null);
+        bundleContext.registerService(CALLABLE, new RunnableAndCallable(), null);
+        Assume.assumeTrue(installSecurityManager(new ServicePermission(RUNNABLE, "get")));
+
+        ServiceReference[] registered = bundle.getRegisteredServices();
+
+        assertNotNull(registered);
+        assertEquals(1, registered.length);
+        assertEquals(runnable.getReference(), registered[0]);
+    }
+
+    @Test(timeout = 60000)
+    public void registeredServicesHasServiceWhenCallerHasGetPermissionForOneClassName()
+            throws Exception {
+        Bundle bundle = installAndStart();
+        BundleContext bundleContext = bundle.getBundleContext();
+        String[] classNames = {RUNNABLE, CALLABLE};
+        bundleContext.registerService(classNames, new RunnableAndCallable(), null);
+        Assume.assumeTrue(installSecurityManager(new ServicePermission(CALLABLE, "get")));
+
+        ServiceReference[] registered = bundle.getRegisteredServices();
+
+        assertNotNull(registered);
+        assertEquals(1, registered.length);
+    }
+
+    @Test(timeout = 60000)
+    public void registeredServicesIsNullWhenCallerCanGetNoService() throws Exception {
+        Bundle bundle = installAndStart();
+        BundleContext bundleContext = bundle.getBundleContext();
+        bundleContext.registerService(RUNNABLE, new RunnableAndCallable(), null);
+        Assume.assumeTrue(installSecurityManager(new ServicePermission(CALLABLE, "get")));
+
+        ServiceReference[] registered = bundle.getRegisteredServices();
+
+        assertNull(registered);
+    }
+
     private ServiceReference registerRunnableAndCallable() {
         String[] classNames = {RUNNABLE, CALLABLE};
         ServiceRegistration registration =
