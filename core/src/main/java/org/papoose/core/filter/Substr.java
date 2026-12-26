@@ -35,11 +35,8 @@ class Substr implements Expr {
             }
             return false;
         } else if (test instanceof Collection) {
-            for (Object element : (Collection) test) {
-                if (!(element instanceof String)) {
-                    return false;
-                }
-                if (match((String) element)) {
+            for (Object element : (Collection<?>) test) {
+                if (element instanceof String && match((String) element)) {
                     return true;
                 }
             }
@@ -61,7 +58,7 @@ class Substr implements Expr {
             builder.append(attribute);
             builder.append('=');
             if (values[0].length() != 0) {
-                builder.append(values[0]);
+                builder.append(escape(values[0]));
             }
             builder.append('*');
             for (int i = 1; i < values.length - 1; i++) {
@@ -78,7 +75,13 @@ class Substr implements Expr {
         return string;
     }
 
-    private StringBuilder escape(String string) {
+    /**
+     * Adds a backslash before each backslash, '(', ')' and '*' in a filter value.
+     *
+     * @param string the value
+     * @return the value as it appears in a filter string
+     */
+    static StringBuilder escape(String string) {
         StringBuilder builder = new StringBuilder();
 
         for (int i = 0; i < string.length(); i++) {

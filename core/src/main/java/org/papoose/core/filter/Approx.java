@@ -16,12 +16,8 @@ class Approx extends CompareExpr {
         this.algorithm = algorithm;
     }
 
-    protected boolean testPair(Object object, Object value) {
-        return algorithm.test(object, value);
-    }
-
-    protected Object getFalseObject() {
-        return null;
+    protected boolean testPair(Object propertyValue, Object converted) {
+        return isEqual(propertyValue, converted) || algorithm.test(propertyValue, converted);
     }
 
     public String toString() {
@@ -31,7 +27,7 @@ class Approx extends CompareExpr {
             builder.append('(');
             builder.append(attribute);
             builder.append("~=");
-            builder.append(value);
+            builder.append(Substr.escape(value));
             builder.append(')');
 
             string = builder.toString();

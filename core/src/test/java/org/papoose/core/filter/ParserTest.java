@@ -236,4 +236,56 @@ public class ParserTest {
 
         System.err.println("time case insensitive " + (stop - start) * 1000.0 / COUNT3 + "ns");
     }
+
+    @Test
+    public void parseRejectsParenthesisInAttribute() {
+        assertInvalid("(a)b=c)");
+        assertInvalid("(a(b=c)");
+    }
+
+    @Test
+    public void parseRejectsOperationWithoutOperator() {
+        assertInvalid("(345)");
+        assertInvalid("(&(a=b)(345))");
+    }
+
+    @Test
+    public void parseRejectsCharactersAfterFilter() {
+        assertInvalid("(abc = ))");
+        assertInvalid("  (room = b**oo!*m*) ) ");
+    }
+
+    @Test
+    public void parseIgnoresWhitespaceAroundAttribute() throws Exception {
+        Expr filter = parser.parse("(\u2003a\u2003=b)");
+        Dictionary<String, Object> dictionary = new Hashtable<>();
+        dictionary.put("a", "b");
+
+        Assert.assertEquals("(a=b)", filter.toString());
+        Assert.assertTrue(filter.match(dictionary));
+    }
+
+    @Test
+    public void toStringEscapesSpecialCharactersInValue() throws Exception {
+        String[] filters = {
+            "(a=true\\(x\\))", "(a~=\\*b)", "(a>=x\\\\y)", "(a<=\\)z)", "(a=\\(o*\\\\\\)\\*)"
+        };
+
+        for (String filter : filters) {
+            String normalized = parser.parse(filter).toString();
+            String reparsed = parser.parse(normalized).toString();
+
+            Assert.assertEquals(filter, normalized);
+            Assert.assertEquals(filter, reparsed);
+        }
+    }
+
+    private void assertInvalid(String filter) {
+        try {
+            parser.parse(filter);
+            Assert.fail("Expected InvalidSyntaxException for " + filter);
+        } catch (InvalidSyntaxException expected) {
+            // The filter string is not valid.
+        }
+    }
 }

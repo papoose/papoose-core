@@ -130,6 +130,19 @@ public class ServiceRegistryRegisterTest {
     }
 
     @Test
+    public void getAllServiceReferencesMatchesAttributeWithoutCase() throws Exception {
+        Dictionary<String, Object> properties = new Hashtable<>();
+        properties.put("name", "x");
+        ServiceRegistration task = context.registerService(RUNNABLE, new Task(), properties);
+
+        ServiceReference[] references = context.getAllServiceReferences(RUNNABLE, "(NAME=x)");
+
+        Assert.assertNotNull(references);
+        Assert.assertEquals(1, references.length);
+        Assert.assertEquals(task.getReference(), references[0]);
+    }
+
+    @Test
     public void getServiceReferencesOmitsUnregisteredServiceWithDuplicateClassNames()
             throws Exception {
         String[] names = {RUNNABLE, RUNNABLE};

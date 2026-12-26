@@ -16,8 +16,9 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
      *
      * <p>Approximate for numerical values involves a difference of less than APPROX_CRITERIA
      * Approximate for string values is calculated by using the Levenshtein distance between strings
-     * and is case insensitive. Lesser than APPROX_CRITERIA of difference is considered as
-     * approximate.
+     * and is case insensitive. The test removes all white space from both strings before it
+     * calculates the distance. Lesser than APPROX_CRITERIA of difference is considered as
+     * approximate. Two characters that are equal when the test ignores case are approximate.
      *
      * <p>Supported types only include the following subclasses of Number: - Byte - Double - Float -
      * Int - Long - Short - BigInteger - BigDecimal As subclasses of Number must provide methods to
@@ -38,6 +39,10 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
         } else if (obj1 instanceof Character) {
             char value1 = (Character) obj1;
             char value2 = (Character) obj2;
+            if (Character.toLowerCase(value1) == Character.toLowerCase(value2)
+                    || Character.toUpperCase(value1) == Character.toUpperCase(value2)) {
+                return true;
+            }
             return (value2 >= (value1 - ((Math.abs(value1) * (char) APPROX_CRITERIA) / (char) 100))
                     && value2
                             <= (value1
@@ -86,10 +91,10 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
                                     + ((Math.abs(value1) * (short) APPROX_CRITERIA)
                                             / (short) 100)));
         } else if (obj1 instanceof String) {
-            int distance =
-                    levenshteinDistance(
-                            obj1.toString().toLowerCase(), obj2.toString().toLowerCase());
-            int size = ((String) obj1).length();
+            String value1 = removeWhitespace((String) obj1).toLowerCase();
+            String value2 = removeWhitespace(obj2.toString()).toLowerCase();
+            int distance = levenshteinDistance(value1, value2);
+            int size = value1.length();
             return (distance <= ((size * APPROX_CRITERIA) / 100));
         } else {
             return false;
@@ -168,6 +173,19 @@ public class DefaultApproxAlgorithm implements ApproxAlgorithm {
         // Step 7
 
         return d[n][m];
+    }
+
+    private static String removeWhitespace(String string) {
+        StringBuilder builder = new StringBuilder(string.length());
+
+        for (int i = 0; i < string.length(); i++) {
+            char c = string.charAt(i);
+            if (!Character.isWhitespace(c)) {
+                builder.append(c);
+            }
+        }
+
+        return builder.toString();
     }
 
     private static int minimum(int a, int b, int c) {

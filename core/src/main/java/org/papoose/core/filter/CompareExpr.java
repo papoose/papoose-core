@@ -6,6 +6,9 @@ package org.papoose.core.filter;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.util.Collection;
 import java.util.Dictionary;
 
@@ -23,84 +26,131 @@ abstract class CompareExpr implements Expr {
     }
 
     public final boolean match(Dictionary<String, Object> dictionary) {
-        try {
-            Object object = dictionary.get(attribute);
+        Object object = dictionary.get(attribute);
 
-            if (object == null) {
-                return false;
-            }
+        if (isScalar(object)) {
+            return matchScalar(object);
+        } else if (object != null && object.getClass().isArray()) {
+            int length = Array.getLength(object);
 
-            Object test;
-            if (isScalar(object)) {
-                test = convert(object, value);
-            } else if (object.getClass().isArray()) {
-                int length = Array.getLength(object);
-
-                for (int i = 0; i < length; i++) {
-                    Object element = Array.get(object, i);
-                    if (isScalar(element) && testPair(element, convert(element, value))) {
-                        return true;
-                    }
+            for (int i = 0; i < length; i++) {
+                Object element = Array.get(object, i);
+                if (isScalar(element) && matchScalar(element)) {
+                    return true;
                 }
-                return false;
-            } else if (object instanceof Collection) {
-                for (Object element : (Collection) object) {
-                    if (isScalar(element) && testPair(element, convert(element, value))) {
-                        return true;
-                    }
-                }
-                return false;
-            } else {
-                return false;
             }
-
-            return testPair(object, test);
-        } catch (NumberFormatException doNothing) {
+            return false;
+        } else if (object instanceof Collection) {
+            for (Object element : (Collection<?>) object) {
+                if (isScalar(element) && matchScalar(element)) {
+                    return true;
+                }
+            }
+            return false;
+        } else {
             return false;
         }
     }
 
-    protected abstract boolean testPair(Object object, Object value);
+    /**
+     * Compares a property value with the filter value that was converted to the type of the
+     * property value.
+     *
+     * @param propertyValue the scalar property value, never {@code null}
+     * @param converted the filter value as an object of the type of the property value, never
+     *     {@code null}
+     * @return {@code true} if the pair satisfies the operator
+     */
+    protected abstract boolean testPair(Object propertyValue, Object converted);
 
-    protected abstract Object getFalseObject();
-
-    protected final Object convert(Object object, String value) {
-        if (object instanceof String) {
-            return value;
-        } else if (object instanceof Integer) {
-            return Integer.parseInt(value);
-        } else if (object instanceof Long) {
-            return Long.parseLong(value);
-        } else if (object instanceof Float) {
-            return Float.parseFloat(value);
-        } else if (object instanceof Double) {
-            return Double.parseDouble(value);
-        } else if (object instanceof Byte) {
-            return Byte.parseByte(value);
-        } else if (object instanceof Short) {
-            return Short.parseShort(value);
-        } else if (object instanceof Character && value.length() == 1) {
-            return value.charAt(0);
-        } else if (object instanceof Boolean) {
-            return Boolean.parseBoolean(value);
-        } else if (object != null) {
-            try {
-                Constructor<?> constructor = object.getClass().getConstructor(String.class);
-                return constructor.newInstance(value);
-            } catch (NoSuchMethodException e) {
-                return getFalseObject();
-            } catch (SecurityException e) {
-                return getFalseObject();
-            } catch (IllegalAccessException e) {
-                return getFalseObject();
-            } catch (InvocationTargetException e) {
-                return getFalseObject();
-            } catch (InstantiationException e) {
-                return getFalseObject();
-            }
-        } else {
-            return getFalseObject();
+    /**
+     * Returns whether two values are equal by the filter equality rule. A {@link Comparable}
+     * property value uses {@code compareTo}. Other property values use {@code equals}.
+     *
+     * @param propertyValue the scalar property value
+     * @param converted the filter value as an object of the type of the property value
+     * @return {@code true} if the two values are equal
+     */
+    @SuppressWarnings("unchecked")
+    static boolean isEqual(Object propertyValue, Object converted) {
+        if (propertyValue instanceof Comparable) {
+            return ((Comparable<Object>) propertyValue).compareTo(converted) == 0;
         }
+        return propertyValue.equals(converted);
+    }
+
+    private boolean matchScalar(Object propertyValue) {
+        Object converted = convert(propertyValue, value);
+
+        return converted != null && testPair(propertyValue, converted);
+    }
+
+    /**
+     * Converts the filter value to the type of a property value.
+     *
+     * @param object the scalar property value
+     * @param value the filter value
+     * @return the filter value as an object of the type of {@code object}, or {@code null} if the
+     *     filter value does not convert to that type
+     */
+    protected final Object convert(Object object, String value) {
+        try {
+            if (object instanceof String) {
+                return value;
+            } else if (object instanceof Integer) {
+                return Integer.parseInt(value);
+            } else if (object instanceof Long) {
+                return Long.parseLong(value);
+            } else if (object instanceof Float) {
+                return Float.parseFloat(value);
+            } else if (object instanceof Double) {
+                return Double.parseDouble(value);
+            } else if (object instanceof Byte) {
+                return Byte.parseByte(value);
+            } else if (object instanceof Short) {
+                return Short.parseShort(value);
+            } else if (object instanceof Character) {
+                return value.length() == 1 ? value.charAt(0) : null;
+            } else if (object instanceof Boolean) {
+                return Boolean.parseBoolean(value);
+            } else {
+                return construct(object.getClass(), value);
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Object construct(Class<?> type, String value) {
+        try {
+            Constructor<?> constructor = type.getConstructor(String.class);
+
+            if (!Modifier.isPublic(type.getModifiers()) && !makeAccessible(constructor)) {
+                return null;
+            }
+
+            return constructor.newInstance(value);
+        } catch (NoSuchMethodException
+                | SecurityException
+                | IllegalAccessException
+                | InvocationTargetException
+                | InstantiationException e) {
+            return null;
+        }
+    }
+
+    private static boolean makeAccessible(final Constructor<?> constructor) {
+        return AccessController.doPrivileged(
+                (PrivilegedAction<Boolean>)
+                        () -> {
+                            try {
+                                constructor.setAccessible(true);
+                                return true;
+                            } catch (RuntimeException e) {
+                                // The security manager or the module system refuses access.
+                                return false;
+                            }
+                        });
     }
 
     protected static boolean isScalar(Object object) {

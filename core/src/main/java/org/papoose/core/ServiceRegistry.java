@@ -545,7 +545,11 @@ class ServiceRegistry {
         List<ServiceReference> result = new ArrayList<>();
 
         synchronized (lock) {
-            Expr expr = (filter == null ? null : framework.getParser().parse(filter));
+            DefaultFilter defaultFilter = null;
+            if (filter != null) {
+                Expr expr = framework.getParser().parse(filter);
+                defaultFilter = new DefaultFilter(expr);
+            }
 
             for (ServiceEntry entry : entriesOf(clazz)) {
                 ServiceRegistrationImpl registration = entry.getRegistration();
@@ -553,7 +557,7 @@ class ServiceRegistry {
                         (ServiceRegistrationImpl.ServiceReferenceImpl) registration.getReference();
                 Dictionary<String, Object> p = reference.getProperties();
 
-                if (expr != null && !expr.match(p)) {
+                if (defaultFilter != null && !defaultFilter.match(p)) {
                     continue;
                 }
 

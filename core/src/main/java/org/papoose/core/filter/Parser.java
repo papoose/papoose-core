@@ -45,7 +45,16 @@ public final class Parser {
         }
 
         try {
-            return parseFilter(new State(expression));
+            State state = new State(expression);
+            Expr result = parseFilter(state);
+
+            state.eatTrailingWhitespace();
+            if (state.hasMore()) {
+                throw new InvalidSyntaxException(
+                        "Unexpected characters after the filter", expression);
+            }
+
+            return result;
         } catch (StringIndexOutOfBoundsException e) {
             throw new InvalidSyntaxException(
                     "Rolled off the end of the string while parsing the expression", expression);
@@ -94,22 +103,14 @@ public final class Parser {
     And parseAnd(State state) throws InvalidSyntaxException {
         List<Expr> result = new ArrayList<>();
 
-        Expr expression = parseFilter(state);
-
-        while (expression != null) {
-            result.add(expression);
+        while (true) {
+            result.add(parseFilter(state));
 
             state.eatWhitespace();
 
             if (state.peek() == ')') {
                 break;
             }
-
-            expression = parseFilter(state);
-        }
-
-        if (result.isEmpty()) {
-            throw new InvalidSyntaxException("Empty & expression", state.getExpression());
         }
 
         return new And(result.toArray(new Expr[result.size()]));
@@ -118,22 +119,14 @@ public final class Parser {
     Or parseOr(State state) throws InvalidSyntaxException {
         List<Expr> result = new ArrayList<>();
 
-        Expr expression = parseFilter(state);
-
-        while (expression != null) {
-            result.add(expression);
+        while (true) {
+            result.add(parseFilter(state));
 
             state.eatWhitespace();
 
             if (state.peek() == ')') {
                 break;
             }
-
-            expression = parseFilter(state);
-        }
-
-        if (result.isEmpty()) {
-            throw new InvalidSyntaxException("Empty | expression", state.getExpression());
         }
 
         return new Or(result.toArray(new Expr[result.size()]));
@@ -141,10 +134,6 @@ public final class Parser {
 
     Not parseNot(State state) throws InvalidSyntaxException {
         Expr expression = parseFilter(state);
-
-        if (expression == null) {
-            throw new InvalidSyntaxException("Empty ! expression", state.getExpression());
-        }
 
         return new Not(expression);
     }
@@ -177,14 +166,23 @@ public final class Parser {
                     return parseLess(state, attribute);
                 }
             default:
-                break;
+                throw new InvalidSyntaxException("Expected an operator", state.getExpression());
         }
-
-        return null;
     }
 
     String parseAttribute(State state) throws InvalidSyntaxException {
-        return state.eatAttribute().trim();
+        String attribute = state.eatAttribute();
+        int start = 0;
+        int end = attribute.length();
+
+        while (start < end && Character.isWhitespace(attribute.charAt(start))) {
+            start++;
+        }
+        while (end > start && Character.isWhitespace(attribute.charAt(end - 1))) {
+            end--;
+        }
+
+        return attribute.substring(start, end);
     }
 
     Expr parseEqualOrSubstrOrPresent(State state, String attribute) throws InvalidSyntaxException {
@@ -245,6 +243,17 @@ public final class Parser {
             while (Character.isWhitespace(expression.charAt(pointer))) {
                 pointer++;
             }
+        }
+
+        public void eatTrailingWhitespace() {
+            while (pointer < expression.length()
+                    && Character.isWhitespace(expression.charAt(pointer))) {
+                pointer++;
+            }
+        }
+
+        public boolean hasMore() {
+            return pointer < expression.length();
         }
 
         public void eat(String pattern) throws InvalidSyntaxException {

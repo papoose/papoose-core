@@ -6,6 +6,7 @@ package org.papoose.core.filter;
 import org.junit.Assert;
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Dictionary;
 import java.util.Enumeration;
@@ -146,6 +147,27 @@ public class SubstrTest {
 
         dictionary.put("FoO", new Object[] {null, false, 5.0, "nomatch"});
         Assert.assertFalse(test.match(dictionary));
+    }
+
+    @Test
+    public void matchSkipsNonStringElementsOfCollection() {
+        TestSubtr test = new TestSubtr("foo", new String[] {"", "no", "brown", ""});
+        Dictionary<String, Object> dictionary = new Hashtable<>();
+
+        dictionary.put("foo", Arrays.asList(5, "nobrown"));
+        Assert.assertTrue(test.match(dictionary));
+
+        dictionary.put("foo", Arrays.asList(5, "nomatch"));
+        Assert.assertFalse(test.match(dictionary));
+    }
+
+    @Test
+    public void matchSkipsNullElementsOfCollection() {
+        TestSubtr test = new TestSubtr("foo", new String[] {"", "no", "brown", ""});
+        Dictionary<String, Object> dictionary = new Hashtable<>();
+
+        dictionary.put("foo", Arrays.asList(null, "nobrown"));
+        Assert.assertTrue(test.match(dictionary));
     }
 
     static class TestSubtr extends Substr {

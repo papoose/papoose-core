@@ -11,28 +11,13 @@ class Lesser extends CompareExpr {
         super(attribute, value);
     }
 
-    protected boolean testPair(Object value, Object object) {
-        return ((Comparable<Object>) value).compareTo(object) >= 0;
+    @SuppressWarnings("unchecked")
+    protected boolean testPair(Object propertyValue, Object converted) {
+        if (propertyValue instanceof Comparable) {
+            return ((Comparable<Object>) propertyValue).compareTo(converted) <= 0;
+        }
+        return propertyValue.equals(converted);
     }
-
-    protected Object getFalseObject() {
-        return FALSE;
-    }
-
-    private static final Object FALSE =
-            new Comparable<Object>() {
-                public int compareTo(Object o) {
-                    return -1;
-                }
-
-                public boolean equals(Object obj) {
-                    return false;
-                }
-
-                public int hashCode() {
-                    return System.identityHashCode(this);
-                }
-            };
 
     public String toString() {
         if (string == null) {
@@ -40,8 +25,8 @@ class Lesser extends CompareExpr {
 
             builder.append('(');
             builder.append(attribute);
-            builder.append(">=");
-            builder.append(value);
+            builder.append("<=");
+            builder.append(Substr.escape(value));
             builder.append(')');
 
             string = builder.toString();
