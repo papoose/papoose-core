@@ -175,7 +175,7 @@ public class DefaultFilter implements Filter {
 
         @Override
         public Object get(Object key) {
-            return key instanceof String ? map.get(key) : null;
+            return map.get(key);
         }
 
         @Override
