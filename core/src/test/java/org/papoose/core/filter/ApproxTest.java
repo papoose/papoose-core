@@ -53,4 +53,16 @@ public class ApproxTest {
         dictionary.put("x", Arrays.asList(null, "xyz"));
         Assert.assertFalse(test.match(dictionary));
     }
+
+    @Test
+    public void matchUsesEqualsForValueThatIsNotComparableWithItsType() {
+        Dictionary<String, Object> dictionary = new Hashtable<>();
+        Approx test = new Approx("x", "4", new DefaultApproxAlgorithm());
+
+        dictionary.put("x", new TestValues.ComparableWithStringValue("4"));
+        Assert.assertTrue(test.match(dictionary));
+
+        dictionary.put("x", new TestValues.ComparableWithStringValue("5"));
+        Assert.assertFalse(test.match(dictionary));
+    }
 }

@@ -78,4 +78,16 @@ public class LesserTest {
         dictionary.put("x", Arrays.asList(null, 46));
         Assert.assertFalse(test.match(dictionary));
     }
+
+    @Test
+    public void matchUsesEqualsForValueThatIsNotComparableWithItsType() {
+        Dictionary<String, Object> dictionary = new Hashtable<>();
+        Lesser test = new Lesser("x", "4");
+
+        dictionary.put("x", new TestValues.ComparableWithStringValue("4"));
+        Assert.assertTrue(test.match(dictionary));
+
+        dictionary.put("x", new TestValues.ComparableWithStringValue("5"));
+        Assert.assertFalse(test.match(dictionary));
+    }
 }

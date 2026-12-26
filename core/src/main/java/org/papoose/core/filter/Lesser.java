@@ -11,12 +11,8 @@ class Lesser extends CompareExpr {
         super(attribute, value);
     }
 
-    @SuppressWarnings("unchecked")
     protected boolean testPair(Object propertyValue, Object converted) {
-        if (propertyValue instanceof Comparable) {
-            return ((Comparable<Object>) propertyValue).compareTo(converted) <= 0;
-        }
-        return propertyValue.equals(converted);
+        return compare(propertyValue, converted, result -> result <= 0);
     }
 
     public String toString() {

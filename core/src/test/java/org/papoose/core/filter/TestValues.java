@@ -21,6 +21,31 @@ final class TestValues {
         }
     }
 
+    /** A value that is Comparable only with strings and overrides equals. */
+    static final class ComparableWithStringValue implements Comparable<String> {
+        private final String value;
+
+        public ComparableWithStringValue(String value) {
+            this.value = value;
+        }
+
+        @Override
+        public int compareTo(String other) {
+            return value.compareTo(other);
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            return obj instanceof ComparableWithStringValue
+                    && value.equals(((ComparableWithStringValue) obj).value);
+        }
+
+        @Override
+        public int hashCode() {
+            return value.hashCode();
+        }
+    }
+
     /** A value that is not Comparable and overrides equals. */
     static final class EqualsValue {
         private final String value;

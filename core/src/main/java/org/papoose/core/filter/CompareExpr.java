@@ -11,6 +11,7 @@ import java.security.AccessController;
 import java.security.PrivilegedAction;
 import java.util.Collection;
 import java.util.Dictionary;
+import java.util.function.IntPredicate;
 
 /** */
 abstract class CompareExpr implements Expr {
@@ -64,19 +65,42 @@ abstract class CompareExpr implements Expr {
     protected abstract boolean testPair(Object propertyValue, Object converted);
 
     /**
-     * Returns whether two values are equal by the filter equality rule. A {@link Comparable}
-     * property value uses {@code compareTo}. Other property values use {@code equals}.
+     * Returns whether two values are equal by the filter equality rule.
      *
      * @param propertyValue the scalar property value
      * @param converted the filter value as an object of the type of the property value
      * @return {@code true} if the two values are equal
+     * @see #compare(Object, Object, IntPredicate)
+     */
+    static boolean isEqual(Object propertyValue, Object converted) {
+        return compare(propertyValue, converted, result -> result == 0);
+    }
+
+    /**
+     * Compares two values. A {@link Comparable} property value uses {@code compareTo}. Other
+     * property values, and values that are not comparable with their own type, use {@code equals}.
+     *
+     * @param propertyValue the scalar property value
+     * @param converted the filter value as an object of the type of the property value
+     * @param accepts the test for the result of {@code compareTo}
+     * @return {@code true} if {@code accepts} accepts the result of {@code compareTo}, or if {@code
+     *     equals} applies and the two values are equal
      */
     @SuppressWarnings("unchecked")
-    static boolean isEqual(Object propertyValue, Object converted) {
-        if (propertyValue instanceof Comparable) {
-            return ((Comparable<Object>) propertyValue).compareTo(converted) == 0;
+    static boolean compare(Object propertyValue, Object converted, IntPredicate accepts) {
+        if (!(propertyValue instanceof Comparable)) {
+            return propertyValue.equals(converted);
         }
-        return propertyValue.equals(converted);
+
+        int result;
+        try {
+            result = ((Comparable<Object>) propertyValue).compareTo(converted);
+        } catch (ClassCastException e) {
+            // The type implements Comparable for a different type.
+            return propertyValue.equals(converted);
+        }
+
+        return accepts.test(result);
     }
 
     private boolean matchScalar(Object propertyValue) {
