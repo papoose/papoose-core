@@ -25,6 +25,7 @@ import org.papoose.core.descriptions.RequireDescription;
 import org.papoose.core.descriptions.Resolution;
 import org.papoose.core.spi.Resolver;
 import org.papoose.core.spi.Solution;
+import org.papoose.core.util.BundleUtils;
 import org.papoose.core.util.ResolverUtils;
 import org.papoose.core.util.Util;
 
@@ -165,7 +166,10 @@ public class DefaultResolver implements Resolver {
                 throw new IllegalStateException("Framework has not started");
             }
 
-            Set<Candidate> canonicalSet = ResolverUtils.collectCanonicalSet(bundles);
+            BundleUtils.processNativeCodeDescriptions(framework, generation.getArchiveStore());
+
+            Set<Generation> usable = withSatisfiedNativeCode();
+            Set<Candidate> canonicalSet = ResolverUtils.collectCanonicalSet(usable);
 
             CheckPoint result = null;
             try {
@@ -208,7 +212,8 @@ public class DefaultResolver implements Resolver {
                 throw new IllegalStateException("Framework has not started");
             }
 
-            Set<Candidate> canonicalSet = ResolverUtils.collectCanonicalSet(bundles);
+            Set<Generation> usable = withSatisfiedNativeCode();
+            Set<Candidate> canonicalSet = ResolverUtils.collectCanonicalSet(usable);
             CheckPoint result = null;
 
             try {
@@ -229,6 +234,35 @@ public class DefaultResolver implements Resolver {
 
             return solutions;
         }
+    }
+
+    /**
+     * Returns the known generations without each generation in the {@code INSTALLED} state whose
+     * native code clause cannot be selected or whose selected libraries are missing. For each other
+     * generation in the {@code INSTALLED} state, the method gives the selected native code clause
+     * to its archive store.
+     *
+     * @return a new set of generations
+     */
+    private Set<Generation> withSatisfiedNativeCode() {
+        assert Thread.holdsLock(lock);
+
+        Set<Generation> result = new HashSet<>();
+
+        for (Generation generation : bundles) {
+            if (generation.getState() == Bundle.INSTALLED) {
+                try {
+                    BundleUtils.processNativeCodeDescriptions(
+                            framework, generation.getArchiveStore());
+                } catch (BundleException be) {
+                    LOGGER.log(Level.FINEST, "Native code of generation not satisfied", be);
+                    continue;
+                }
+            }
+            result.add(generation);
+        }
+
+        return result;
     }
 
     private static Set<Solution> extractSolutions(CheckPoint result) {

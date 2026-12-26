@@ -100,9 +100,17 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         }
     }
 
+    /**
+     * Accepts an empty set. The memory archive store does not support native code libraries.
+     *
+     * @param nativeCodeDescriptions the selected clause, or an empty set
+     * @throws BundleException if the set is not empty
+     */
     public void assignNativeCodeDescriptions(
             SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException {
-        throw new BundleException("Memory based archive store does not support native code");
+        if (!nativeCodeDescriptions.isEmpty()) {
+            throw new BundleException("Memory based archive store does not support native code");
+        }
     }
 
     public ResourceLocation registerClassPathElement(String path) throws BundleException {
@@ -131,9 +139,14 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         return result;
     }
 
+    /**
+     * Returns {@code null}. The memory archive store never has a selected native code clause.
+     *
+     * @param libname the name of the library
+     * @return {@code null}
+     */
     public String loadLibrary(String libname) {
-        throw new UnsupportedOperationException(
-                "Memory based archive store does not support native code");
+        return null;
     }
 
     public Enumeration<URL> findEntries(

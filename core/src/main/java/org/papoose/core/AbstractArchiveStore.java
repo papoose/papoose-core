@@ -25,12 +25,12 @@ import org.papoose.core.util.Util;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.jar.Attributes;
@@ -41,6 +41,10 @@ import java.util.regex.Pattern;
  * headers, and the getters return the parsed values.
  */
 public abstract class AbstractArchiveStore implements ArchiveStore {
+    private static final Set<String> NATIVE_CODE_PARAMETERS =
+            new HashSet<>(
+                    Arrays.asList(
+                            "osname", "processor", "osversion", "language", "selection-filter"));
     private final Papoose framework;
     private final long bundleId;
     private final int generation;
@@ -319,50 +323,139 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     }
 
     /**
-     * Parses the clauses of the Bundle-NativeCode header. The method converts the {@code osversion}
-     * and {@code selection-filter} parameters to a {@link VersionRange} and the {@code language}
-     * parameter to a {@link Locale}. Each description gets its clause position as its ordinal.
+     * Parses the clauses of the Bundle-NativeCode header. Each description gets its clause position
+     * as its ordinal, and keeps its paths in header order. The optional clause {@code *} must be
+     * the last clause and gives {@link NativeCodeDescription#WILDCARD}.
+     *
+     * <p>A part of a clause with {@code =} outside quotes is a parameter. Each other part is a
+     * path. A parameter value can be quoted. A value that is not quoted continues up to the next
+     * {@code ;}. The method keeps the values of the architected parameters {@code osname}, {@code
+     * processor}, {@code osversion}, {@code language} and {@code selection-filter} as lists, in
+     * header order, and ignores other parameters. It converts each {@code osversion} value to a
+     * {@link VersionRange}. It does not parse the {@code selection-filter} values.
      *
      * @param headers the main attributes of the bundle manifest
      * @return the native code descriptions, or an empty list if the header is absent
-     * @throws BundleException if the parameters of a clause have invalid syntax
+     * @throws BundleException if the header does not conform to the syntax of the header, or if an
+     *     {@code osversion} value is not a valid version range
      */
     protected static List<NativeCodeDescription> obtainBundleNativeCodeList(Attributes headers)
             throws BundleException {
-        List<NativeCodeDescription> result = Collections.emptyList();
-        if (headers.containsKey(Constants.BUNDLE_NATIVECODE)) {
-            String[] nativecodes = Util.split(headers.getValue(Constants.BUNDLE_NATIVECODE), ",");
-            result = new ArrayList<>(nativecodes.length);
-            int ordinal = 0;
+        if (!headers.containsKey(Constants.BUNDLE_NATIVECODE)) {
+            return Collections.emptyList();
+        }
 
-            for (String nativecode : nativecodes) {
-                Set<String> paths = new HashSet<>(1);
-                Map<String, Object> parameters = new HashMap<>();
-                NativeCodeDescription nativeCodeDescription =
-                        new NativeCodeDescription(paths, parameters, ordinal++);
+        String header = headers.getValue(Constants.BUNDLE_NATIVECODE);
+        String[] clauses = Util.split(header, ",");
+        List<NativeCodeDescription> result = new ArrayList<>(clauses.length);
 
-                Util.parseParameters(nativecode, nativeCodeDescription, parameters, false, paths);
+        for (int ordinal = 0; ordinal < clauses.length; ordinal++) {
+            String clause = clauses[ordinal].trim();
 
-                if (parameters.containsKey("osversion")) {
-                    parameters.put(
-                            "osversion",
-                            VersionRange.parseVersionRange((String) parameters.get("osversion")));
+            if ("*".equals(clause)) {
+                if (ordinal != clauses.length - 1) {
+                    throw new BundleException("The optional native code clause is not last");
                 }
-                if (parameters.containsKey("language")) {
-                    parameters.put("language", new Locale((String) parameters.get("language")));
-                }
-                if (parameters.containsKey("selection-filter")) {
-                    parameters.put(
-                            "selection-filter",
-                            VersionRange.parseVersionRange(
-                                    (String) parameters.get("selection-filter")));
-                }
-
-                result.add(nativeCodeDescription);
+                result.add(NativeCodeDescription.WILDCARD);
+            } else {
+                NativeCodeDescription description = parseNativeCodeClause(clause, ordinal);
+                result.add(description);
             }
         }
 
         return result;
+    }
+
+    private static NativeCodeDescription parseNativeCodeClause(String clause, int ordinal)
+            throws BundleException {
+        if (clause.isEmpty()) {
+            throw new BundleException("Empty native code clause");
+        }
+        if (clause.chars().filter(c -> c == '"').count() % 2 != 0) {
+            throw new BundleException("Native code clause has a quote that is not closed");
+        }
+
+        Set<String> paths = new LinkedHashSet<>();
+        Map<String, List<Object>> values = new HashMap<>();
+        boolean hasParameter = false;
+
+        for (String element : Util.split(clause, ";")) {
+            String part = element.trim();
+            int equals = indexOfUnquotedEquals(part);
+
+            if (equals < 0) {
+                if (hasParameter) {
+                    throw new BundleException("Native code path after a parameter: " + part);
+                }
+                String path = unquote(part);
+                if (path.isEmpty()) {
+                    throw new BundleException("Empty native code path");
+                }
+                paths.add(path);
+            } else {
+                String name = part.substring(0, equals).trim();
+                String rawValue = part.substring(equals + 1).trim();
+                String value = unquote(rawValue);
+                if (name.isEmpty() || value.isEmpty()) {
+                    throw new BundleException("Native code parameter without name or value");
+                }
+                hasParameter = true;
+
+                if (NATIVE_CODE_PARAMETERS.contains(name)) {
+                    Object converted = convertNativeCodeValue(name, value);
+                    values.computeIfAbsent(name, k -> new ArrayList<>()).add(converted);
+                }
+            }
+        }
+
+        if (paths.isEmpty()) {
+            throw new BundleException("Native code clause without a path");
+        }
+        if (!hasParameter) {
+            throw new BundleException("Native code clause without a parameter");
+        }
+
+        Map<String, Object> parameters = new HashMap<>();
+        for (Map.Entry<String, List<Object>> entry : values.entrySet()) {
+            List<Object> list = Collections.unmodifiableList(entry.getValue());
+            parameters.put(entry.getKey(), list);
+        }
+
+        return new NativeCodeDescription(paths, parameters, ordinal);
+    }
+
+    private static Object convertNativeCodeValue(String name, String value) throws BundleException {
+        if (!"osversion".equals(name)) {
+            return value;
+        }
+
+        try {
+            return VersionRange.parseVersionRange(value);
+        } catch (IllegalArgumentException iae) {
+            throw new BundleException("Invalid native code osversion: " + value, iae);
+        }
+    }
+
+    private static int indexOfUnquotedEquals(String part) {
+        boolean quoted = false;
+
+        for (int i = 0; i < part.length(); i++) {
+            char c = part.charAt(i);
+            if (c == '"') {
+                quoted = !quoted;
+            } else if (c == '=' && !quoted) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static String unquote(String value) {
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            return value.substring(1, value.length() - 1);
+        }
+        return value;
     }
 
     /**

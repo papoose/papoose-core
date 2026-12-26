@@ -28,6 +28,8 @@ import java.io.OutputStream;
 import java.net.URL;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
+import java.security.PrivilegedActionException;
+import java.security.PrivilegedExceptionAction;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -38,17 +40,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarInputStream;
 import java.util.jar.Manifest;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 
 /** */
 class ArchiveFileStore extends AbstractArchiveStore {
+    private static final Logger LOGGER = Logger.getLogger(ArchiveFileStore.class.getName());
     private static final String ARCHIVE_JAR_NAME = "archive.jar";
-    private static final String ARCHIVE_NAME = "archive";
     private static final String TEMP_NAME = "tmp";
     private final List<ResourceLocation> resourceLocations = new ArrayList<>();
     private final Map<String, ResourceLocation> path2locations = new HashMap<>();
@@ -56,7 +61,8 @@ class ArchiveFileStore extends AbstractArchiveStore {
     private final File tmp;
     private final JarFile archive;
     private final URL codeSource;
-    private SortedSet<NativeCodeDescription> nativeCodeDescriptions;
+    private final Object nativeCodeLock = new Object();
+    private SortedSet<NativeCodeDescription> nativeCodeDescriptions = new TreeSet<>();
     private transient Certificate[] certificates;
     private transient List<List<X509Certificate>> signerChains;
 
@@ -105,18 +111,36 @@ class ArchiveFileStore extends AbstractArchiveStore {
         }
     }
 
+    /**
+     * Sets the selected native code clause. Each path of each description must name a file entry of
+     * the archive. A leading {@code /} of a path is ignored.
+     *
+     * @param nativeCodeDescriptions the selected clause, or an empty set
+     * @throws BundleException with the type {@link BundleException#NATIVECODE_ERROR} if a path does
+     *     not name a file entry of the archive
+     */
     public void assignNativeCodeDescriptions(
             SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException {
-        this.nativeCodeDescriptions = nativeCodeDescriptions;
-
-        File archiveDir = new File(archiveRoot, ARCHIVE_NAME);
         for (NativeCodeDescription description : nativeCodeDescriptions) {
             for (String path : description.getPaths()) {
-                if (!new File(archiveDir, path).exists()) {
-                    throw new BundleException("Native code library " + path + " cannot be found.");
+                JarEntry entry = nativeCodeEntry(path);
+                if (entry == null || entry.isDirectory()) {
+                    throw new BundleException(
+                            "Native code library " + path + " cannot be found.",
+                            BundleException.NATIVECODE_ERROR);
                 }
             }
         }
+
+        synchronized (nativeCodeLock) {
+            this.nativeCodeDescriptions = nativeCodeDescriptions;
+        }
+    }
+
+    private JarEntry nativeCodeEntry(String path) {
+        String name = path.startsWith("/") ? path.substring(1) : path;
+
+        return archive.getJarEntry(name);
     }
 
     public ResourceLocation registerClassPathElement(String path) throws BundleException {
@@ -149,27 +173,68 @@ class ArchiveFileStore extends AbstractArchiveStore {
     }
 
     /**
-     * Returns the first path of the selected native code clauses whose file name is a file name of
-     * the library. {@link #libraryNames(String, String)} gives the file names, with the extensions
-     * of the {@code org.osgi.framework.library.extensions} framework property.
+     * Returns the absolute path of a file that holds a native library of the selected native code
+     * clause. The method uses the first path of the clause, in header order, whose file name is a
+     * file name of the library. {@link #libraryNames(String, String)} gives the file names, with
+     * the extensions of the {@code org.osgi.framework.library.extensions} framework property. The
+     * method copies the archive entry to a file below the temporary directory of the archive store,
+     * if the file does not exist.
      *
      * @param libname the name of the library
-     * @return the path in the native code clause, or {@code null} if no path matches
+     * @return the absolute path of the file, or {@code null} if no path of the selected clause
+     *     matches, or if the copy of the entry fails
      */
     public String loadLibrary(String libname) {
         String extensions =
                 (String) getFramework().getProperty(Constants.FRAMEWORK_LIBRARY_EXTENSIONS);
         List<String> names = libraryNames(libname, extensions);
 
-        for (NativeCodeDescription description : nativeCodeDescriptions) {
-            for (String path : description.getPaths()) {
-                String fileName = path.substring(path.lastIndexOf('/') + 1);
-                if (names.contains(fileName)) {
-                    return path;
+        synchronized (nativeCodeLock) {
+            for (NativeCodeDescription description : nativeCodeDescriptions) {
+                for (String path : description.getPaths()) {
+                    String fileName = path.substring(path.lastIndexOf('/') + 1);
+                    if (names.contains(fileName)) {
+                        return extractLibrary(path);
+                    }
                 }
             }
         }
         return null;
+    }
+
+    private String extractLibrary(String path) {
+        assert Thread.holdsLock(nativeCodeLock);
+
+        JarEntry entry = nativeCodeEntry(path);
+        String name = entry.getName();
+        PrivilegedExceptionAction<String> action =
+                () -> {
+                    File file = new File(tmp, Util.strip(name));
+                    if (!file.exists()) {
+                        FileUtils.buildDirectoriesFromFilePath(tmp, name, '/');
+                        copyEntry(entry, file);
+                    }
+                    return file.getAbsolutePath();
+                };
+
+        try {
+            return AccessController.doPrivileged(action);
+        } catch (PrivilegedActionException pae) {
+            LOGGER.log(Level.WARNING, "Unable to extract native library " + path, pae.getCause());
+            return null;
+        }
+    }
+
+    private void copyEntry(JarEntry entry, File file) throws IOException {
+        try (InputStream in = archive.getInputStream(entry);
+                OutputStream out = new FileOutputStream(file)) {
+            Util.copy(in, out);
+        } catch (IOException ioe) {
+            if (!file.delete()) {
+                LOGGER.log(Level.WARNING, "Unable to delete partial native library " + file);
+            }
+            throw ioe;
+        }
     }
 
     /**

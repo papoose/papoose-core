@@ -198,12 +198,13 @@ public interface ArchiveStore {
     boolean isLazyActivationPolicy();
 
     /**
-     * Returns the path of a native library in this archive. The bundle class loader asks each of
-     * its archive stores in turn. It uses the first result that is not {@code null}.
+     * Returns the absolute path of a file that holds a native library of the selected native code
+     * clause of this archive. The bundle class loader asks each of its archive stores in turn. It
+     * uses the first result that is not {@code null}.
      *
      * @param libname the name of the library
-     * @return the path of the library, or {@code null} if this archive store has no native library
-     *     for the name
+     * @return the absolute path of the file, or {@code null} if the selected clause of this archive
+     *     store has no native library for the name
      */
     String loadLibrary(String libname);
 
@@ -278,11 +279,13 @@ public interface ArchiveStore {
     }
 
     /**
-     * Set the native code descriptions that the bundle store is to use when loading native code
-     * libraries.
+     * Sets the native code clause that {@link #loadLibrary(String)} uses. The framework calls this
+     * method when it resolves the bundle.
      *
-     * @param nativeCodeDescriptions the sorted set of native code descriptions
-     * @throws BundleException if any entry in the set does not have a physical library
+     * @param nativeCodeDescriptions a set that holds the selected native code clause, or an empty
+     *     set if no clause is selected
+     * @throws BundleException if a path of the selected clause does not name a library in this
+     *     archive
      */
     void assignNativeCodeDescriptions(SortedSet<NativeCodeDescription> nativeCodeDescriptions)
             throws BundleException;

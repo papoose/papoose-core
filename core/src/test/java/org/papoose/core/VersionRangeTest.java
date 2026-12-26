@@ -13,6 +13,13 @@ import java.util.Map;
 /** */
 public class VersionRangeTest {
     @Test
+    public void getStartReturnsStartVersion() {
+        VersionRange range = VersionRange.parseVersionRange("[1.2,3)");
+
+        Assert.assertEquals(new Version(1, 2, 0), range.getStart());
+    }
+
+    @Test
     public void testParameters() {
         new VersionRange(new Version(1, 0, 0), new Version(2, 0, 0), false, false);
 

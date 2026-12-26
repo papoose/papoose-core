@@ -6,6 +6,7 @@ package org.papoose.core;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -26,6 +27,7 @@ import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.security.cert.Certificate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -398,6 +400,172 @@ public class AbstractArchiveStoreTest {
         TestArchiveStore store = new TestArchiveStore(manifest);
 
         assertNull(store.getFragmentDescription());
+    }
+
+    @Test
+    public void nativeCodeAcceptsPathWithDirectory() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode("lib/linux/libhttp.so; osname=Linux; processor=mips");
+
+        assertEquals(1, descriptions.size());
+        assertEquals(
+                Arrays.asList("lib/linux/libhttp.so"),
+                new ArrayList<>(descriptions.get(0).getPaths()));
+    }
+
+    @Test
+    public void nativeCodeKeepsPathOrder() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode(
+                        "lib1/http.dll; lib2/http.dll; lib3/foo.dll; osname=Win32; processor=x86");
+
+        assertEquals(
+                Arrays.asList("lib1/http.dll", "lib2/http.dll", "lib3/foo.dll"),
+                new ArrayList<>(descriptions.get(0).getPaths()));
+    }
+
+    @Test
+    public void nativeCodeReadsSpecExampleWithWhiteSpace() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode(
+                        "/lib/http.DLL ; /lib/zlib.dll ; osname = Windows95 ; osname = Windows98 ;"
+                            + " osname = WindowsNT ; processor = x86 ; selection-filter="
+                            + " \"(org.osgi.framework.windowing.system=win32)\" ; language = en ;"
+                            + " language = se , lib/solaris/libhttp.so ; osname = Solaris ; osname"
+                            + " = SunOS ; processor = sparc, lib/linux/libhttp.so ; osname = Linux"
+                            + " ; processor = mips ; selection-filter ="
+                            + " \"(org.osgi.framework.windowing.system=gtk)\"");
+
+        assertEquals(3, descriptions.size());
+        assertEquals(0, descriptions.get(0).getOrdinal());
+        assertEquals(1, descriptions.get(1).getOrdinal());
+        assertEquals(2, descriptions.get(2).getOrdinal());
+        assertEquals(
+                Arrays.asList("/lib/http.DLL", "/lib/zlib.dll"),
+                new ArrayList<>(descriptions.get(0).getPaths()));
+        assertEquals(
+                Arrays.asList("Windows95", "Windows98", "WindowsNT"),
+                descriptions.get(0).getOsNames());
+        assertEquals(Arrays.asList("en", "se"), descriptions.get(0).getLanguages());
+    }
+
+    @Test
+    public void nativeCodeOptionalClauseIsWildcard() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode("a.so; osname=Linux; processor=x86, *");
+
+        assertEquals(2, descriptions.size());
+        assertSame(NativeCodeDescription.WILDCARD, descriptions.get(1));
+    }
+
+    @Test(expected = BundleException.class)
+    public void nativeCodeOptionalClauseBeforeLastClauseIsRejected() throws Exception {
+        nativeCode("*, a.so; osname=Linux; processor=x86");
+    }
+
+    @Test(expected = BundleException.class)
+    public void nativeCodeClauseWithoutParameterIsRejected() throws Exception {
+        nativeCode("a.so");
+    }
+
+    @Test(expected = BundleException.class)
+    public void nativeCodeClauseWithoutPathIsRejected() throws Exception {
+        nativeCode("osname=Linux; processor=x86");
+    }
+
+    @Test(expected = BundleException.class)
+    public void nativeCodePathAfterParameterIsRejected() throws Exception {
+        nativeCode("a.so; osname=Linux; b.so");
+    }
+
+    @Test
+    public void nativeCodeKeepsUnquotedValueWithWhiteSpace() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode(
+                        "windows_arm/Native.dll; osname=\"windows ce\"; processor=arm_le;"
+                                + " language=zz macosx_x86/libNative.jnilib;"
+                                + " osname=\"mac os x\"; processor=x86; language=zz");
+
+        assertEquals(1, descriptions.size());
+        assertEquals(
+                Arrays.asList("zz macosx_x86/libNative.jnilib", "zz"),
+                descriptions.get(0).getLanguages());
+    }
+
+    @Test
+    public void nativeCodeReadsQuotedOsNameWithSpace() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode("a.so; osname=\"mac os x\"; processor=x86");
+
+        assertEquals(Arrays.asList("mac os x"), descriptions.get(0).getOsNames());
+    }
+
+    @Test
+    public void nativeCodeReadsOsVersionAsVersionRange() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode(
+                        "a.so; osname=Linux; processor=x86; osversion=\"[1.0,2.0)\","
+                                + " b.so; osname=Linux; processor=x86; osversion=10000.1.3.10-b_c");
+
+        assertEquals(
+                Arrays.asList(VersionRange.parseVersionRange("[1.0,2.0)")),
+                descriptions.get(0).getOsVersionRanges());
+        assertEquals(
+                Arrays.asList(VersionRange.parseVersionRange("10000.1.3.10-b_c")),
+                descriptions.get(1).getOsVersionRanges());
+    }
+
+    @Test(expected = BundleException.class)
+    public void nativeCodeWithInvalidOsVersionIsRejected() throws Exception {
+        nativeCode("a.so; osname=Linux; processor=x86; osversion=abc");
+    }
+
+    @Test
+    public void nativeCodeReadsLanguagesAsStrings() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode("a.so; osname=Linux; processor=x86; language=en; language=se");
+
+        assertEquals(Arrays.asList("en", "se"), descriptions.get(0).getLanguages());
+        assertEquals("en", descriptions.get(0).getLanguage());
+    }
+
+    @Test
+    public void nativeCodeKeepsSelectionFilterAsString() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode(
+                        "a.so; osname=Linux; processor=x86;"
+                                + " selection-filter=\"(com.acme.windowing=gtk)\"");
+
+        assertEquals(
+                Arrays.asList("(com.acme.windowing=gtk)"),
+                descriptions.get(0).getSelectionFilters());
+    }
+
+    @Test
+    public void nativeCodeKeepsAllValuesOfDuplicateParameter() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode(
+                        "a.dll; osname=Windows95; osname=Windows98; osname=WindowsNT;"
+                                + " processor=x86");
+
+        assertEquals(
+                Arrays.asList("Windows95", "Windows98", "WindowsNT"),
+                descriptions.get(0).getOsNames());
+        assertEquals(Arrays.asList("x86"), descriptions.get(0).getProcessors());
+    }
+
+    @Test
+    public void nativeCodeWithInvalidSelectionFilterIsParsed() throws Exception {
+        List<NativeCodeDescription> descriptions =
+                nativeCode("a.so; osname=Linux; processor=x86; selection-filter=\"(invalid\"");
+
+        assertEquals(Arrays.asList("(invalid"), descriptions.get(0).getSelectionFilters());
+    }
+
+    private static List<NativeCodeDescription> nativeCode(String value) throws BundleException {
+        Attributes headers = headers(Constants.BUNDLE_NATIVECODE, value);
+
+        return AbstractArchiveStore.obtainBundleNativeCodeList(headers);
     }
 
     private static Map<String, Object> importVersions(TestArchiveStore store) {

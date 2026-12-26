@@ -7,18 +7,14 @@ import org.apache.xbean.classloader.ResourceLocation;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Constants;
-import org.osgi.framework.Filter;
-import org.osgi.framework.InvalidSyntaxException;
 import org.papoose.core.BootClassExtensionGeneration;
 import org.papoose.core.BundleClassLoader;
 import org.papoose.core.BundleController;
 import org.papoose.core.BundleGeneration;
-import org.papoose.core.DefaultFilter;
 import org.papoose.core.FragmentGeneration;
 import org.papoose.core.FrameworkExtensionGeneration;
 import org.papoose.core.Generation;
 import org.papoose.core.Papoose;
-import org.papoose.core.VersionRange;
 import org.papoose.core.Wire;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.descriptions.Extension;
@@ -30,7 +26,6 @@ import org.papoose.core.spi.BootClasspathManager;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
@@ -133,23 +128,39 @@ public class BundleUtils {
     }
 
     /**
-     * Gives the archive store the native code descriptions that match the framework properties. If
-     * the archive store has no native code descriptions, this method does nothing.
-     *
-     * <p>A description matches if its {@code osname}, {@code processor}, {@code osversion}, {@code
-     * language}, and {@code selection-filter} parameters agree with the framework properties.
+     * Selects the native code clause of a bundle and gives it to the archive store. If the archive
+     * store has no native code descriptions, this method does nothing. Otherwise the method gives
+     * the archive store a set with the clause that {@link NativeCodeSelector#select(Papoose, List)}
+     * returns, or an empty set if it returns {@code null}.
      *
      * @param framework the framework instance that supplies the properties
      * @param archiveStore the archive store of the bundle
-     * @throws BundleException if a selection filter is not valid, or if the archive store does not
-     *     accept the descriptions
+     * @throws BundleException with the type {@link BundleException#NATIVECODE_ERROR} if the
+     *     selection fails, or if the archive store does not accept the selected clause
      */
     public static void processNativeCodeDescriptions(Papoose framework, ArchiveStore archiveStore)
             throws BundleException {
-        if (!archiveStore.getBundleNativeCodeList().isEmpty()) {
-            archiveStore.assignNativeCodeDescriptions(
-                    resolveNativeCodeDependencies(
-                            framework, archiveStore.getBundleNativeCodeList()));
+        List<NativeCodeDescription> clauses = archiveStore.getBundleNativeCodeList();
+        if (clauses.isEmpty()) {
+            return;
+        }
+
+        NativeCodeDescription selected = NativeCodeSelector.select(framework, clauses);
+        SortedSet<NativeCodeDescription> descriptions = new TreeSet<>();
+        if (selected != null) {
+            descriptions.add(selected);
+        }
+
+        try {
+            archiveStore.assignNativeCodeDescriptions(descriptions);
+        } catch (BundleException be) {
+            if (be.getType() == BundleException.NATIVECODE_ERROR) {
+                throw be;
+            }
+            throw new BundleException(
+                    "Unable to assign the native code clause",
+                    BundleException.NATIVECODE_ERROR,
+                    be);
         }
     }
 
@@ -262,71 +273,6 @@ public class BundleUtils {
             throw new BundleException(
                     "Boot classpath extensions not supported in this framework configuration");
         }
-    }
-
-    /**
-     * Make sure that at least one native code description is valid.
-     *
-     * @param bundleNativeCodeList the raw list of native code descriptions to be processed
-     * @return a list of resolvable native code descriptions
-     * @throws BundleException if the method is unable to find at least one valid native code
-     *     description
-     */
-    private static SortedSet<NativeCodeDescription> resolveNativeCodeDependencies(
-            Papoose framework, List<NativeCodeDescription> bundleNativeCodeList)
-            throws BundleException {
-        SortedSet<NativeCodeDescription> set = new TreeSet<>();
-
-        if (!bundleNativeCodeList.isEmpty()) {
-            VersionRange osVersionRange =
-                    VersionRange.parseVersionRange(
-                            (String) framework.getProperty(Constants.FRAMEWORK_OS_VERSION));
-
-            nextDescription:
-            for (NativeCodeDescription description : bundleNativeCodeList) {
-                Map<String, Object> parameters = description.getParameters();
-                for (Map.Entry<String, Object> parameter : parameters.entrySet()) {
-                    String key = parameter.getKey();
-                    if ("osname".equals(key)
-                            && !framework
-                                    .getProperty(Constants.FRAMEWORK_OS_NAME)
-                                    .equals(parameter.getValue())) {
-                        continue nextDescription;
-                    } else if ("processor".equals(key)
-                            && !framework
-                                    .getProperty(Constants.FRAMEWORK_PROCESSOR)
-                                    .equals(parameter.getValue())) {
-                        continue nextDescription;
-                    } else if ("osversion".equals(key)) {
-                        if (!osVersionRange.includes(description.getOsVersion())) {
-                            continue nextDescription;
-                        }
-                    } else if ("language".equals(key)
-                            && !framework
-                                    .getProperty(Constants.FRAMEWORK_LANGUAGE)
-                                    .equals(description.getLanguage())) {
-                        continue nextDescription;
-                    } else if ("selection-filter".equals(key)) {
-                        try {
-                            Filter selectionFilter =
-                                    new DefaultFilter(
-                                            framework
-                                                    .getParser()
-                                                    .parse((String) parameter.getValue()));
-                            if (!selectionFilter.match(framework.getProperties())) {
-                                continue nextDescription;
-                            }
-                        } catch (InvalidSyntaxException ise) {
-                            throw new BundleException("Invalid selection filter", ise);
-                        }
-                    }
-                }
-
-                set.add(description);
-            }
-        }
-
-        return set;
     }
 
     private BundleUtils() {}

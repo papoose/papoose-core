@@ -57,6 +57,15 @@ public class VersionRange {
     }
 
     /**
+     * Returns the start version of this range.
+     *
+     * @return the start version, never {@code null}
+     */
+    public Version getStart() {
+        return start;
+    }
+
+    /**
      * Returns whether this range includes a version.
      *
      * @param version the version to test. The method uses {@link #DEFAULT_VERSION} when this value

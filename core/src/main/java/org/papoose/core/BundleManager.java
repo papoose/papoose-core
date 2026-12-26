@@ -36,9 +36,11 @@ import java.security.PrivilegedExceptionAction;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -374,8 +376,6 @@ public class BundleManager {
 
                 NameVersionKey key = obtainNameVersionKey(archiveStore);
 
-                BundleUtils.processNativeCodeDescriptions(framework, archiveStore);
-
                 BundleUtils.confirmRequiredExecutionEnvironment(
                         framework, archiveStore.getBundleRequiredExecutionEnvironment());
 
@@ -513,20 +513,23 @@ public class BundleManager {
         }
 
         try {
-            BundleController bundleController = (BundleController) target;
-            Set<Solution> solutions =
-                    framework.getResolver().resolve(bundleController.getCurrentGeneration());
-
-            if (solutions.isEmpty()) {
-                return false;
-            }
-
-            for (Solution solution : solutions) {
-                finishResolution(solution);
-            }
+            return resolveInstalled((BundleController) target);
         } catch (BundleException be) {
             logger.log(Level.WARNING, "Unable to resolve bundle", be);
             return false;
+        }
+    }
+
+    private boolean resolveInstalled(BundleController bundleController) throws BundleException {
+        Generation generation = bundleController.getCurrentGeneration();
+        Set<Solution> solutions = framework.getResolver().resolve(generation);
+
+        if (solutions.isEmpty()) {
+            return false;
+        }
+
+        for (Solution solution : solutions) {
+            finishResolution(solution);
         }
         return true;
     }
@@ -635,10 +638,14 @@ public class BundleManager {
             }
         }
 
-        Set<ArchiveStore> archiveStores = new HashSet<>();
+        List<FragmentGeneration> fragmentsById = new ArrayList<>(solution.getFragments());
+        fragmentsById.sort(
+                Comparator.comparingLong(fragment -> fragment.getBundleController().getBundleId()));
 
+        // The bundle class loader searches the archive stores in iteration order.
+        Set<ArchiveStore> archiveStores = new LinkedHashSet<>();
         archiveStores.add(currentStore);
-        for (FragmentGeneration fragment : solution.getFragments()) {
+        for (FragmentGeneration fragment : fragmentsById) {
             archiveStores.add(fragment.getArchiveStore());
         }
 
@@ -730,8 +737,6 @@ public class BundleManager {
 
                 String location = bundleStore.getLocation();
                 ArchiveStore archiveStore = store.loadArchiveStore(framework, bundleId);
-
-                BundleUtils.processNativeCodeDescriptions(framework, archiveStore);
 
                 BundleUtils.confirmRequiredExecutionEnvironment(
                         framework, archiveStore.getBundleRequiredExecutionEnvironment());
@@ -843,7 +848,16 @@ public class BundleManager {
             bundleController.recordAutostart(options);
 
             if (bundleGeneration.getState() == Bundle.INSTALLED) {
-                if (!resolve(bundleController)) {
+                boolean resolved;
+                try {
+                    resolved = resolveInstalled(bundleController);
+                } catch (BundleException be) {
+                    if (be.getType() == BundleException.NATIVECODE_ERROR) {
+                        throw be;
+                    }
+                    throw new BundleException("Unable to resolve bundle", be);
+                }
+                if (!resolved) {
                     throw new BundleException("Unable to resolve bundle");
                 }
             }
@@ -1377,8 +1391,6 @@ public class BundleManager {
         NameVersionKey key;
         try {
             key = obtainUpdateKey(bundle, archiveStore);
-
-            BundleUtils.processNativeCodeDescriptions(framework, archiveStore);
 
             BundleUtils.confirmRequiredExecutionEnvironment(
                     framework, archiveStore.getBundleRequiredExecutionEnvironment());
