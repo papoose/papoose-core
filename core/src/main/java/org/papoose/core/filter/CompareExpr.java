@@ -15,6 +15,29 @@ import java.util.function.IntPredicate;
 
 /** */
 abstract class CompareExpr implements Expr {
+    /**
+     * The accessible constructor with one {@link String} parameter of each property value type. A
+     * lookup that throws an exception stores no value.
+     */
+    private static final ClassValue<Constructor<?>> STRING_CONSTRUCTORS =
+            new ClassValue<Constructor<?>>() {
+                @Override
+                protected Constructor<?> computeValue(Class<?> type) {
+                    Constructor<?> constructor;
+                    try {
+                        constructor = type.getConstructor(String.class);
+                    } catch (NoSuchMethodException e) {
+                        throw new IllegalArgumentException(e);
+                    }
+
+                    if (!Modifier.isPublic(type.getModifiers())) {
+                        makeAccessible(constructor);
+                    }
+
+                    return constructor;
+                }
+            };
+
     protected final String attribute;
     protected final String value;
 
@@ -146,34 +169,27 @@ abstract class CompareExpr implements Expr {
     }
 
     private static Object construct(Class<?> type, String value) {
+        Constructor<?> constructor;
         try {
-            Constructor<?> constructor = type.getConstructor(String.class);
+            constructor = STRING_CONSTRUCTORS.get(type);
+        } catch (RuntimeException e) {
+            // The security manager or the module system refuses access.
+            return null;
+        }
 
-            if (!Modifier.isPublic(type.getModifiers()) && !makeAccessible(constructor)) {
-                return null;
-            }
-
+        try {
             return constructor.newInstance(value);
-        } catch (NoSuchMethodException
-                | SecurityException
-                | IllegalAccessException
-                | InvocationTargetException
-                | InstantiationException e) {
+        } catch (IllegalAccessException | InvocationTargetException | InstantiationException e) {
             return null;
         }
     }
 
-    private static boolean makeAccessible(final Constructor<?> constructor) {
-        return AccessController.doPrivileged(
-                (PrivilegedAction<Boolean>)
+    private static void makeAccessible(Constructor<?> constructor) {
+        AccessController.doPrivileged(
+                (PrivilegedAction<Void>)
                         () -> {
-                            try {
-                                constructor.setAccessible(true);
-                                return true;
-                            } catch (RuntimeException e) {
-                                // The security manager or the module system refuses access.
-                                return false;
-                            }
+                            constructor.setAccessible(true);
+                            return null;
                         });
     }
 
