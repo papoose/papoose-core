@@ -4,6 +4,7 @@
 package org.papoose.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -48,5 +49,25 @@ public class BundleGenerationTest {
 
         assertEquals(Arrays.asList(first, second), seen);
         assertTrue(host.getFragments().isEmpty());
+    }
+
+    @Test
+    public void requiredBundlesCanChangeDuringAnIteration() {
+        BundleGeneration requiring = new BundleGeneration(null, null);
+        BundleGeneration first = new BundleGeneration(null, null);
+        BundleGeneration second = new BundleGeneration(null, null);
+        requiring.getRequiredBundles().add(first);
+        requiring.getRequiredBundles().add(second);
+
+        List<BundleGeneration> seen = new ArrayList<>();
+        for (BundleGeneration required : requiring.getRequiredBundles()) {
+            seen.add(required);
+            requiring.getRequiredBundles().clear();
+        }
+
+        assertEquals(2, seen.size());
+        assertSame(first, seen.get(0));
+        assertSame(second, seen.get(1));
+        assertTrue(requiring.getRequiredBundles().isEmpty());
     }
 }

@@ -10,7 +10,6 @@ import org.papoose.core.spi.ArchiveStore;
 import org.papoose.core.util.Util;
 
 import java.net.URL;
-import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.SortedSet;
@@ -25,7 +24,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 public class BundleGeneration extends Generation {
     private BundleClassLoader classLoader;
     private final List<FragmentGeneration> fragments = new CopyOnWriteArrayList<>();
-    private final List<BundleGeneration> requiredBundles = new ArrayList<>();
+    private final List<BundleGeneration> requiredBundles = new CopyOnWriteArrayList<>();
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
 
     /**
@@ -80,7 +79,9 @@ public class BundleGeneration extends Generation {
     }
 
     /**
-     * Returns the required bundles of this generation. The caller can change the returned list.
+     * Returns the required bundles of this generation. The caller can change the returned list. A
+     * thread can read the list while a different thread changes it. An iterator of the list shows
+     * the required bundles at the time of its creation.
      *
      * @return the required bundle generations
      */
