@@ -8,6 +8,7 @@ import org.papoose.core.FragmentGeneration;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.spi.ArchiveStore;
+import org.papoose.core.util.ResolverUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,7 +27,9 @@ public class Resolved extends Candidate implements CandidateBundle {
     /**
      * Creates a candidate bundle for a resolved bundle generation. The constructor creates one
      * import wrapper for each package name of each import description in the archive store. It
-     * creates one export wrapper for each export description in the archive store.
+     * creates one export wrapper for each export description in the archive store, and for each
+     * export description that the attached fragments add, see {@link
+     * ResolverUtils#collectFragmentExports(BundleGeneration, List)}.
      *
      * @param bundleGeneration the resolved bundle generation
      */
@@ -40,6 +43,12 @@ public class Resolved extends Candidate implements CandidateBundle {
             }
         }
         for (ExportDescription description : archiveStore.getExportDescriptions()) {
+            exports.add(new ExportDescriptionWrapper(description, this));
+        }
+        List<ExportDescription> fragmentExports =
+                ResolverUtils.collectFragmentExports(
+                        bundleGeneration, bundleGeneration.getFragments());
+        for (ExportDescription description : fragmentExports) {
             exports.add(new ExportDescriptionWrapper(description, this));
         }
     }

@@ -15,12 +15,8 @@ import org.papoose.core.descriptions.DynamicDescription;
 import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.spi.ArchiveStore;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.security.AccessController;
 import java.security.CodeSource;
 import java.security.PermissionCollection;
@@ -31,6 +27,7 @@ import java.security.cert.Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,7 +35,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -48,8 +44,6 @@ import java.util.logging.Logger;
 public class BundleClassLoader extends NamedClassLoader implements BundleReference {
     private static final String CLASS_NAME = BundleClassLoader.class.getName();
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
-    private static final String PERMISSIONS_DIRECTORY = "OSGI-INF";
-    private static final String PERMISSIONS_FILE = "permissions.perm";
     private static final List<PermissionInfo> NO_LOCAL_PERMISSIONS = Collections.emptyList();
     private static final URL[] EMPTY_URLS = new URL[0];
     private final Papoose framework;
@@ -62,6 +56,10 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     private final Set<ArchiveStore> archiveStores;
     private final Map<String, Package> definedPackages = new ConcurrentHashMap<>();
     private volatile List<PermissionInfo> localPermissions;
+    private final Map<FragmentGeneration, List<PermissionInfo>> fragmentLocalPermissions =
+            new ConcurrentHashMap<>();
+    private volatile Map<ResourceLocation, FragmentGeneration> fragmentLocations =
+            Collections.emptyMap();
     private volatile boolean lazyActivation;
 
     /**
@@ -554,10 +552,10 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         // this is the security context of the class
         CodeSource codeSource = new CodeSource(codeSourceUrl, certificates);
 
+        PermissionCollection permissions = getPermissions(location, codeSource);
         ProtectionDomain protectionDomain =
                 manager.getProtectionDomainFactory()
-                        .assignProtectionDomain(
-                                bundleGeneration, codeSource, getPermissions(codeSource));
+                        .assignProtectionDomain(bundleGeneration, codeSource, permissions);
 
         return new ClassDefinition(bytes, manifest, codeSourceUrl, protectionDomain);
     }
@@ -686,6 +684,43 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         }
     }
 
+    /**
+     * Sets the class path locations that come from the archives of the attached fragments. A class
+     * from such a location gets the permissions of its fragment, not of the host.
+     *
+     * @param fragmentLocations the fragment of each class path location of a fragment archive. The
+     *     method keeps a copy that compares the locations by identity.
+     */
+    void setFragmentLocations(Map<ResourceLocation, FragmentGeneration> fragmentLocations) {
+        Map<ResourceLocation, FragmentGeneration> copy = new IdentityHashMap<>(fragmentLocations);
+        this.fragmentLocations = Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * Returns the permissions of a class from a class path location. A location of a fragment
+     * archive gives the permissions of the fragment generation and the local permissions of the
+     * fragment archive. Each other location gives {@link #getPermissions(CodeSource)}.
+     */
+    private PermissionCollection getPermissions(ResourceLocation location, CodeSource codeSource) {
+        FragmentGeneration fragment = fragmentLocations.get(location);
+        if (fragment == null) {
+            return getPermissions(codeSource);
+        }
+
+        PermissionCollection implied = super.getPermissions(codeSource);
+        List<PermissionInfo> local =
+                fragmentLocalPermissions.computeIfAbsent(fragment, this::readLocalPermissions);
+
+        return new BundlePermissionCollection(
+                fragment, implied, local == NO_LOCAL_PERMISSIONS ? null : local, this);
+    }
+
+    private List<PermissionInfo> readLocalPermissions(FragmentGeneration fragment) {
+        List<PermissionInfo> result = LocalPermissions.read(fragment.getArchiveStore());
+
+        return result == null ? NO_LOCAL_PERMISSIONS : result;
+    }
+
     @Override
     protected PermissionCollection getPermissions(CodeSource codesource) {
         PermissionCollection implied = super.getPermissions(codesource);
@@ -707,38 +742,8 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
             return result == NO_LOCAL_PERMISSIONS ? null : result;
         }
 
-        ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
-        Enumeration<URL> entries =
-                archiveStore.findEntries(PERMISSIONS_DIRECTORY, PERMISSIONS_FILE, false, false);
-
-        if (entries == null || !entries.hasMoreElements()) {
-            localPermissions = NO_LOCAL_PERMISSIONS;
-            return null;
-        }
-
-        result = new ArrayList<>();
-        try (InputStream in =
-                        archiveStore.getInputStreamForEntry(
-                                PERMISSIONS_DIRECTORY + "/" + PERMISSIONS_FILE);
-                BufferedReader reader =
-                        new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                line = line.trim();
-                if (line.isEmpty() || line.startsWith("#") || line.startsWith("//")) {
-                    continue;
-                }
-                try {
-                    result.add(new PermissionInfo(line));
-                } catch (IllegalArgumentException iae) {
-                    LOGGER.log(Level.WARNING, "Invalid local permission " + line, iae);
-                }
-            }
-        } catch (IOException ioe) {
-            LOGGER.log(Level.WARNING, "Unable to read the local permissions", ioe);
-        }
-
-        localPermissions = result;
+        result = LocalPermissions.read(bundleGeneration.getArchiveStore());
+        localPermissions = result == null ? NO_LOCAL_PERMISSIONS : result;
 
         return result;
     }

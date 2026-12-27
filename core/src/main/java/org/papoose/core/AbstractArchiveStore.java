@@ -754,6 +754,23 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         return result;
     }
 
+    /**
+     * Returns the symbolic name of the host in the {@code Fragment-Host} header. The method ignores
+     * the whitespace around the name.
+     *
+     * @param text the text of the header before the first {@code ;}
+     * @return the symbolic name
+     * @throws BundleException if the text is not exactly one symbolic name
+     */
+    private static String obtainFragmentHostName(String text) throws BundleException {
+        String symbolicName = text.trim();
+        if (!SymbolicNameClause.SYMBOLIC_NAME.matcher(symbolicName).matches()) {
+            throw new BundleException("Invalid symbolic name in Fragment-Host header: " + text);
+        }
+
+        return symbolicName;
+    }
+
     private static FragmentDescription obtainBundleFragementHost(Attributes headers)
             throws BundleException {
         FragmentDescription fragmentDescription = null;
@@ -764,15 +781,15 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
             int index = description.indexOf(';');
 
             if (index != -1) {
-                fragmentDescription =
-                        new FragmentDescription(
-                                Util.checkSymbolName(description.substring(0, index)), parameters);
+                String hostText = description.substring(0, index);
+                String symbolicName = obtainFragmentHostName(hostText);
+                fragmentDescription = new FragmentDescription(symbolicName, parameters);
 
                 Util.parseParameters(
                         description.substring(index + 1), fragmentDescription, parameters, true);
             } else {
-                fragmentDescription =
-                        new FragmentDescription(Util.checkSymbolName(description), parameters);
+                String symbolicName = obtainFragmentHostName(description);
+                fragmentDescription = new FragmentDescription(symbolicName, parameters);
             }
 
             if (parameters.containsKey("bundle-version")) {

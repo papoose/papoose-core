@@ -27,6 +27,7 @@ import org.papoose.core.spi.ProtectionDomainFactory;
 import org.papoose.core.spi.Solution;
 import org.papoose.core.spi.Store;
 import org.papoose.core.util.BundleUtils;
+import org.papoose.core.util.ResolverUtils;
 import org.papoose.core.util.SecurityUtils;
 
 import java.io.IOException;
@@ -40,6 +41,7 @@ import java.util.Comparator;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +73,10 @@ public class BundleManager {
     private final Store store;
     private volatile ProtectionDomainFactory protectionDomainFactory;
     private final AtomicLong bundleCounter = new AtomicLong(0);
+
+    /** The wires that use an export of a fragment, mapped to the host that the wire goes to. */
+    private final Map<Wire, BundleGeneration> fragmentExportWires =
+            Collections.synchronizedMap(new IdentityHashMap<>());
 
     /**
      * Creates a bundle manager with a {@link DefaultProtectionDomainFactory}.
@@ -499,8 +505,11 @@ public class BundleManager {
 
     /**
      * Resolves an installed bundle. For each generation in the solutions of the resolver, the
-     * method creates a class loader and sets the state to {@code RESOLVED}. Then the method fires a
-     * {@code RESOLVED} bundle event.
+     * method creates a class loader and sets the state to {@code RESOLVED}. Then the method
+     * attaches the fragments of the solution to the generation, in ascending bundle id order. Each
+     * attached fragment in the {@code INSTALLED} state goes to the {@code RESOLVED} state and gets
+     * a {@code RESOLVED} bundle event. Then the method fires a {@code RESOLVED} bundle event for
+     * the generation.
      *
      * @param target the bundle to resolve
      * @return {@code true} if the resolution succeeds. {@code false} if the state of the bundle is
@@ -568,6 +577,7 @@ public class BundleManager {
                 if (solutionGeneration == targetGeneration) {
                     result = solution.getWires().iterator().next();
                     result.getExportDescription().incrementReferenceCount();
+                    recordFragmentExportWire(result);
                 } else {
                     finishResolution(solution);
                 }
@@ -619,10 +629,16 @@ public class BundleManager {
 
         for (Wire wire : wires) {
             wire.getExportDescription().incrementReferenceCount();
+            recordFragmentExportWire(wire);
         }
 
         Set<String> exportedPackages = new HashSet<>();
         for (ExportDescription desc : currentStore.getExportDescriptions()) {
+            exportedPackages.addAll(desc.getPackageNames());
+        }
+        List<ExportDescription> fragmentExports =
+                ResolverUtils.collectFragmentExports(bundleGeneration, solution.getFragments());
+        for (ExportDescription desc : fragmentExports) {
             exportedPackages.addAll(desc.getPackageNames());
         }
 
@@ -650,6 +666,7 @@ public class BundleManager {
         }
 
         List<ResourceLocation> resourceLocations = new ArrayList<>();
+        Map<ResourceLocation, FragmentGeneration> fragmentLocations = new IdentityHashMap<>();
 
         for (String element : currentStore.getBundleClassPath()) {
             ResourceLocation resourceLocation = currentStore.registerClassPathElement(element);
@@ -658,6 +675,7 @@ public class BundleManager {
                     resourceLocation = fragment.getArchiveStore().registerClassPathElement(element);
 
                     if (resourceLocation != null) {
+                        fragmentLocations.put(resourceLocation, fragment);
                         break;
                     }
                 }
@@ -673,12 +691,10 @@ public class BundleManager {
             for (String element : archiveStore.getBundleClassPath()) {
                 ResourceLocation resourceLocation = archiveStore.registerClassPathElement(element);
                 if (resourceLocation != null) {
+                    fragmentLocations.put(resourceLocation, fragment);
                     resourceLocations.add(resourceLocation);
                 }
             }
-
-            fragment.setHost(bundleGeneration);
-            bundleGeneration.getFragments().add(fragment);
         }
 
         String[] exports = exportedPackages.toArray(new String[exportedPackages.size()]);
@@ -696,10 +712,26 @@ public class BundleManager {
                                         resourceLocations,
                                         archiveStores));
 
+        classLoader.setFragmentLocations(fragmentLocations);
         bundleGeneration.setClassLoader(classLoader);
 
         bundleGeneration.setState(Bundle.RESOLVED);
 
+        // A fragment is attached only after the class loader of its host exists.
+        List<FragmentGeneration> resolvedFragments = new ArrayList<>();
+        for (FragmentGeneration fragment : fragmentsById) {
+            fragment.addHost(bundleGeneration);
+            bundleGeneration.getFragments().add(fragment);
+
+            if (fragment.getState() == Bundle.INSTALLED) {
+                fragment.setState(Bundle.RESOLVED);
+                resolvedFragments.add(fragment);
+            }
+        }
+
+        for (FragmentGeneration fragment : resolvedFragments) {
+            fireBundleEvent(new BundleEvent(BundleEvent.RESOLVED, fragment.getBundleController()));
+        }
         fireBundleEvent(
                 new BundleEvent(BundleEvent.RESOLVED, bundleGeneration.getBundleController()));
     }
@@ -1105,15 +1137,20 @@ public class BundleManager {
      * Uninstalls a bundle. If the current generation is {@code ACTIVE}, the method stops it first.
      * A failure of the stop gives a framework {@code ERROR} event. The method tells the resolver to
      * remove each generation that no bundle uses. A bundle uses a generation if it imports an
-     * export of the generation, or if one of its generations requires the generation through {@code
-     * Require-Bundle}. For each removed generation, the method subtracts one from the reference
-     * count of each export that a wire of the generation uses.
+     * export of the generation or of a fragment that is attached to the generation, or if one of
+     * its generations requires the generation through {@code Require-Bundle}. A host uses each
+     * fragment generation that is attached to it. For each removed generation, the method subtracts
+     * one from the reference count of each export that a wire of the generation uses. For each
+     * removed bundle generation, the method also detaches the attached fragments.
      *
      * <p>If no bundle uses a generation of the bundle, the method removes the bundle from this
      * bundle manager and from the store. Otherwise, the method marks the bundle store as
-     * uninstalled, and {@link #loadBundles()} removes it at the next launch of the framework. The
-     * method then sets the state to {@code UNINSTALLED} and fires an {@code UNINSTALLED} bundle
-     * event. The current generation can be a fragment generation.
+     * uninstalled, and {@link #loadBundles()} removes it at the next launch of the framework. If
+     * the state of the current generation is {@code RESOLVED} after the stop, the method fires an
+     * {@code UNRESOLVED} bundle event. The method then sets the state to {@code UNINSTALLED} and
+     * fires an {@code UNINSTALLED} bundle event. Last, the method fires an {@code UNRESOLVED}
+     * bundle event for each detached fragment that has no host left. The current generation can be
+     * a fragment generation.
      *
      * @param bundle the bundle to uninstall
      * @throws BundleException if the wait for the write lock of the current bundle generation takes
@@ -1141,6 +1178,8 @@ public class BundleManager {
                 }
             }
 
+            boolean resolved = currentGeneration.getState() == Bundle.RESOLVED;
+
             Set<Generation> unused = new HashSet<>(bundleController.getGenerations().values());
             boolean remove = true;
             for (Generation generation : bundleController.getGenerations().values()) {
@@ -1150,8 +1189,13 @@ public class BundleManager {
                 }
             }
 
+            List<FragmentGeneration> detached = new ArrayList<>();
             for (Generation generation : unused) {
                 removeGeneration(generation);
+
+                if (generation instanceof BundleGeneration) {
+                    detached.addAll(detachFragments((BundleGeneration) generation));
+                }
             }
 
             // Uninstall always removes the location and the name and version of the bundle. It
@@ -1205,9 +1249,18 @@ public class BundleManager {
                         });
             }
 
+            if (resolved) {
+                fireBundleEvent(new BundleEvent(BundleEvent.UNRESOLVED, bundleController));
+            }
+
             currentGeneration.setState(Bundle.UNINSTALLED);
 
             fireBundleEvent(new BundleEvent(BundleEvent.UNINSTALLED, bundleController));
+
+            for (FragmentGeneration fragment : detached) {
+                fireBundleEvent(
+                        new BundleEvent(BundleEvent.UNRESOLVED, fragment.getBundleController()));
+            }
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Interrupted while waiting to start bundle", ie);
@@ -1237,7 +1290,9 @@ public class BundleManager {
      *       the method removes the old generation and its archive store. Otherwise, the old
      *       generation stays in the resolver until {@link
      *       #removeStaleGenerations(BundleController)} removes it.
-     *   <li>The method fires an {@code UPDATED} bundle event.
+     *   <li>The method fires an {@code UPDATED} bundle event. Then it fires an {@code UNRESOLVED}
+     *       bundle event for each fragment that the removal of the old generation detached and that
+     *       has no host left.
      *   <li>If the old generation was {@code ACTIVE}, the method starts the new generation with
      *       {@link Bundle#START_TRANSIENT}. If the old generation waited for lazy activation, the
      *       method also gives {@link Bundle#START_ACTIVATION_POLICY}. A failure of this start gives
@@ -1271,14 +1326,20 @@ public class BundleManager {
         }
 
         Generation newGeneration;
+        List<FragmentGeneration> detached = new ArrayList<>();
         try {
-            newGeneration = installUpdate(bundle, oldGeneration, inputStream);
+            newGeneration = installUpdate(bundle, oldGeneration, inputStream, detached);
         } catch (BundleException | SecurityException e) {
             restart(bundle, oldGeneration, restartOptions);
             throw e;
         }
 
         fireBundleEvent(new BundleEvent(BundleEvent.UPDATED, bundle));
+
+        for (FragmentGeneration fragment : detached) {
+            fireBundleEvent(
+                    new BundleEvent(BundleEvent.UNRESOLVED, fragment.getBundleController()));
+        }
 
         restart(bundle, newGeneration, restartOptions);
     }
@@ -1324,7 +1385,10 @@ public class BundleManager {
     }
 
     private Generation installUpdate(
-            BundleController bundle, Generation oldGeneration, InputStream inputStream)
+            BundleController bundle,
+            Generation oldGeneration,
+            InputStream inputStream,
+            List<FragmentGeneration> detached)
             throws BundleException {
         InputStream source = inputStream;
         try {
@@ -1340,7 +1404,7 @@ public class BundleManager {
             }
 
             try {
-                return replaceGeneration(bundle, oldGeneration, source);
+                return replaceGeneration(bundle, oldGeneration, source, detached);
             } finally {
                 writeUnlock();
             }
@@ -1372,10 +1436,14 @@ public class BundleManager {
      * Installs a new generation from a stream and makes it the current generation. The caller holds
      * the write lock of this bundle manager. If the install fails, the old generation stays current
      * and the method removes the new archive store. The method allocates the archive store with the
-     * permissions of the framework, not of the caller.
+     * permissions of the framework, not of the caller. If the method removes the old generation, it
+     * adds each detached fragment that has no host left to {@code detached}.
      */
     private Generation replaceGeneration(
-            BundleController bundle, Generation oldGeneration, InputStream inputStream)
+            BundleController bundle,
+            Generation oldGeneration,
+            InputStream inputStream,
+            List<FragmentGeneration> detached)
             throws BundleException {
         long bundleId = bundle.getBundleId();
 
@@ -1422,7 +1490,7 @@ public class BundleManager {
 
         if (!isInUse(oldGeneration)) {
             try {
-                dropGeneration(bundle, oldGeneration);
+                dropGeneration(bundle, oldGeneration, detached);
             } catch (BundleException be) {
                 logger.log(Level.WARNING, "Unable to remove old generation of " + bundleId, be);
             }
@@ -1490,17 +1558,24 @@ public class BundleManager {
 
     /**
      * Returns {@code true} if a bundle uses a generation. A bundle uses a generation if it imports
-     * an export of the generation, or if one of its generations requires the generation through
-     * {@code Require-Bundle}. The caller holds the write lock of this bundle manager.
+     * an export of the generation or of a fragment that is attached to the generation, or if one of
+     * its generations requires the generation through {@code Require-Bundle}. A host uses each
+     * fragment generation that is attached to it. The caller holds the write lock of this bundle
+     * manager.
      *
      * @param generation the generation
      * @return {@code true} if a bundle uses the generation
      */
     private boolean isInUse(Generation generation) {
-        for (ExportDescription description : generation.getArchiveStore().getExportDescriptions()) {
-            if (description.getReferenceCount() > 0) {
-                return true;
-            }
+        if (generation instanceof FragmentGeneration) {
+            return !((FragmentGeneration) generation).getHosts().isEmpty();
+        }
+
+        if (isImported(generation)) {
+            return true;
+        }
+        if (fragmentExportWires.containsValue(generation)) {
+            return true;
         }
 
         for (BundleController bundle : installedBundles.values()) {
@@ -1517,17 +1592,31 @@ public class BundleManager {
         return false;
     }
 
+    private static boolean isImported(Generation generation) {
+        for (ExportDescription description : generation.getArchiveStore().getExportDescriptions()) {
+            if (description.getReferenceCount() > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Removes a generation that is not the current generation of a bundle. The method tells the
      * resolver to remove the generation and subtracts one from the reference count of each export
      * that a wire of the generation uses. It detaches the attached fragments, removes the class
      * loader, closes the archive store and removes the archive store from the store. The method
-     * removes the archive store with the permissions of the framework, not of the caller.
+     * removes the archive store with the permissions of the framework, not of the caller. Each
+     * detached fragment that has no other host goes to the {@code INSTALLED} state, and the method
+     * adds it to {@code detached}. The method fires no bundle event.
      */
-    private void dropGeneration(BundleController bundle, Generation generation)
+    private void dropGeneration(
+            BundleController bundle, Generation generation, List<FragmentGeneration> detached)
             throws BundleException {
         removeGeneration(generation);
         if (generation instanceof BundleGeneration) {
+            detached.addAll(detachFragments((BundleGeneration) generation));
             detach((BundleGeneration) generation);
         }
 
@@ -1562,7 +1651,7 @@ public class BundleManager {
         BundleException failure = null;
         for (Generation generation : stale) {
             try {
-                dropGeneration(bundle, generation);
+                dropGeneration(bundle, generation, new ArrayList<>());
             } catch (BundleException be) {
                 if (failure == null) {
                     failure = be;
@@ -1590,12 +1679,51 @@ public class BundleManager {
         }
     }
 
+    /**
+     * Records a wire if it uses an export of a fragment. A wire to an export that the archive of
+     * the exporter declares is not recorded. For each other wire, the method compares the export
+     * description of the wire with the export descriptions of each fragment generation of each
+     * installed bundle.
+     *
+     * @param wire the wire
+     */
+    private void recordFragmentExportWire(Wire wire) {
+        ExportDescription description = wire.getExportDescription();
+        if (declares(wire.getBundleGeneration(), description)) {
+            return;
+        }
+
+        List<BundleController> bundles;
+        synchronized (installedBundles) {
+            bundles = new ArrayList<>(installedBundles.values());
+        }
+
+        for (BundleController bundle : bundles) {
+            for (Generation generation : bundle.getGenerations().values()) {
+                if (generation instanceof FragmentGeneration && declares(generation, description)) {
+                    fragmentExportWires.put(wire, wire.getBundleGeneration());
+                    return;
+                }
+            }
+        }
+    }
+
+    private static boolean declares(Generation generation, ExportDescription description) {
+        for (ExportDescription candidate : generation.getArchiveStore().getExportDescriptions()) {
+            if (candidate == description) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void removeGeneration(Generation generation) {
         framework.getResolver().removed(generation);
         releaseWires(generation);
     }
 
-    private static void releaseWires(Generation generation) {
+    private void releaseWires(Generation generation) {
         if (!(generation instanceof BundleGeneration)) {
             return;
         }
@@ -1607,23 +1735,52 @@ public class BundleManager {
 
         for (Wire wire : classLoader.getWires()) {
             wire.getExportDescription().decrementReferenceCount();
+            fragmentExportWires.remove(wire);
         }
     }
 
+    /**
+     * Detaches the fragments of a bundle generation, clears its required bundles and removes its
+     * class loader. The method fires no bundle event.
+     *
+     * @param bundleGeneration the host bundle generation
+     * @see #detachFragments(BundleGeneration)
+     */
     private static void detach(BundleGeneration bundleGeneration) {
-        for (FragmentGeneration fragment : bundleGeneration.getFragments()) {
-            fragment.setHost(null);
-        }
-        bundleGeneration.getFragments().clear();
+        detachFragments(bundleGeneration);
         bundleGeneration.getRequiredBundles().clear();
         bundleGeneration.setClassLoader(null);
+    }
+
+    /**
+     * Detaches the fragments of a bundle generation. Each detached fragment that has no other host
+     * and is {@code RESOLVED} goes to the {@code INSTALLED} state. The method does not change the
+     * class loader of the bundle generation and fires no bundle event.
+     *
+     * @param bundleGeneration the host bundle generation
+     * @return the fragments that went to the {@code INSTALLED} state
+     */
+    private static List<FragmentGeneration> detachFragments(BundleGeneration bundleGeneration) {
+        List<FragmentGeneration> unresolved = new ArrayList<>();
+        for (FragmentGeneration fragment : bundleGeneration.getFragments()) {
+            fragment.removeHost(bundleGeneration);
+
+            if (fragment.getHosts().isEmpty() && fragment.getState() == Bundle.RESOLVED) {
+                fragment.setState(Bundle.INSTALLED);
+                unresolved.add(fragment);
+            }
+        }
+        bundleGeneration.getFragments().clear();
+
+        return unresolved;
     }
 
     /**
      * Returns a resolved bundle to the {@code INSTALLED} state. The method subtracts one from the
      * reference count of each export that a wire of the current generation uses. It detaches the
      * attached fragments, clears the required bundles and removes the class loader of the
-     * generation. The method fires no bundle event.
+     * generation. Each detached fragment that has no other host goes to the {@code INSTALLED}
+     * state. The method fires no bundle event.
      *
      * <p>If the current generation is not a {@link BundleGeneration}, or if its state is {@code
      * INSTALLED} or {@code UNINSTALLED}, the method does nothing. The caller holds the write lock

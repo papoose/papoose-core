@@ -65,8 +65,9 @@ public class CheckPoint {
     /**
      * Creates a check point with a bound host for a bundle generation and one import description.
      * The constructor adds a wiring to the bound host for each package name of each wire of the
-     * class loader of the bundle generation. The constructor moves the bound host and its fragments
-     * from the unused candidates to the used candidate bundles.
+     * class loader of the bundle generation. The constructor moves the bound host from the unused
+     * candidates to the used candidate bundles, and removes each of its fragments that is in the
+     * unused candidates.
      *
      * @param bundleGeneration the bundle generation of the bound host
      * @param importDescription the import description that supplies the imports of the bound host
@@ -109,8 +110,9 @@ public class CheckPoint {
         assertTrue(used.add(resolving));
 
         assertTrue(unused.remove(resolving));
+        // An attached fragment that is uninstalled or is an old generation is not in the set.
         for (FragmentGeneration fragmentGeneration : resolving.getFragments()) {
-            assertTrue(unused.remove(new Candidate(fragmentGeneration)));
+            unused.remove(new Candidate(fragmentGeneration));
         }
 
         checkSingltonViolation(bundleGeneration);

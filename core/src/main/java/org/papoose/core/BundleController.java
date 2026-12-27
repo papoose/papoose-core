@@ -447,8 +447,7 @@ public class BundleController implements Bundle {
                 if (currentGeneration instanceof BundleGeneration) {
                     bundleGeneration = (BundleGeneration) currentGeneration;
                 } else if (currentGeneration instanceof FragmentGeneration) {
-                    FragmentGeneration fragmentGeneration = (FragmentGeneration) currentGeneration;
-                    bundleGeneration = fragmentGeneration.getHost();
+                    throw new ClassNotFoundException("A fragment bundle cannot load classes");
                 } else {
                     bundleGeneration =
                             (BundleGeneration)
@@ -494,7 +493,7 @@ public class BundleController implements Bundle {
             }
 
             if (getState() == Bundle.INSTALLED) {
-                return currentGeneration.getResources(name);
+                return nullIfEmpty(currentGeneration.getResources(name));
             } else {
                 BundleGeneration bundleGeneration;
 
@@ -509,11 +508,21 @@ public class BundleController implements Bundle {
                                             .getCurrentGeneration();
                 }
 
-                return bundleGeneration.getClassLoader().findResources(name);
+                Enumeration<URL> resources = bundleGeneration.getClassLoader().findResources(name);
+
+                return nullIfEmpty(resources);
             }
         } finally {
             lock.readLock().unlock();
         }
+    }
+
+    private static Enumeration<URL> nullIfEmpty(Enumeration<URL> resources) {
+        if (resources == null || !resources.hasMoreElements()) {
+            return null;
+        }
+
+        return resources;
     }
 
     /** {@inheritDoc} */

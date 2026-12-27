@@ -78,4 +78,27 @@ public class DynamicWireTest {
         assertEquals(2, wires.size());
         assertNotNull(iterator.next());
     }
+
+    @Test(timeout = 60000)
+    public void dynamicImportResolvesAfterAttachedFragmentIsUninstalled() throws Exception {
+        String markerPackage = Marker.class.getPackage().getName();
+        Manifest exporterManifest = manifest("exporter.marker");
+        exporterManifest.getMainAttributes().putValue("Export-Package", markerPackage);
+        InputStream exporterJar = jar(exporterManifest, Marker.class);
+        context.installBundle("test:exporter.marker", exporterJar);
+        Manifest fragmentManifest = manifest("fragment");
+        fragmentManifest.getMainAttributes().putValue("Fragment-Host", "host");
+        InputStream fragmentJar = jar(fragmentManifest, FragmentMarker.class);
+        Bundle fragment = context.installBundle("test:fragment", fragmentJar);
+        Manifest hostManifest = manifest("host");
+        hostManifest.getMainAttributes().putValue("DynamicImport-Package", markerPackage);
+        InputStream hostJar = jar(hostManifest);
+        Bundle host = context.installBundle("test:host", hostJar);
+        host.start();
+        fragment.uninstall();
+
+        Class<?> marker = host.loadClass(Marker.class.getName());
+
+        assertNotNull(marker);
+    }
 }

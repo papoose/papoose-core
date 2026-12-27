@@ -4,8 +4,12 @@
 package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+
+import com.acme.fixture.fragment.FragmentMarker;
 
 import org.junit.After;
 import org.junit.Before;
@@ -85,6 +89,45 @@ public class BundleControllerTest {
         } catch (BundleException expected) {
             assertEquals(Bundle.INSTALLED, fragment.getState());
         }
+    }
+
+    @Test(timeout = 10000)
+    public void loadClassOfAttachedFragmentThrowsClassNotFoundException() throws Exception {
+        String className = FragmentMarker.class.getName();
+        String classFile = className.replace('.', '/') + ".class";
+        Manifest fragmentManifest = TestBundles.manifest("f");
+        fragmentManifest.getMainAttributes().putValue("Fragment-Host", "h");
+        InputStream fragmentJar = TestBundles.jar(fragmentManifest, FragmentMarker.class);
+        Bundle fragment = context.installBundle("test:f", fragmentJar);
+        InputStream hostJar = TestBundles.jar(TestBundles.manifest("h"));
+        Bundle host = context.installBundle("test:h", hostJar);
+        host.start();
+        assertEquals(Bundle.RESOLVED, fragment.getState());
+
+        try {
+            fragment.loadClass(className);
+            fail("A fragment must not load a class");
+        } catch (ClassNotFoundException expected) {
+            // A fragment has no class loader.
+        }
+        assertNull(fragment.getResource(classFile));
+        assertNull(fragment.getResources(classFile));
+        assertNotNull(host.loadClass(className));
+    }
+
+    @Test(timeout = 10000)
+    public void getResourcesOfMissingResourceReturnsNull() throws Exception {
+        InputStream resolvableJar = TestBundles.jar(TestBundles.manifest("resolvable"));
+        Bundle resolvable = context.installBundle("test:resolvable", resolvableJar);
+        resolvable.start();
+        Manifest unresolvableManifest = TestBundles.manifest("unresolvable");
+        unresolvableManifest.getMainAttributes().putValue("Import-Package", "com.acme.missing");
+        InputStream unresolvableJar = TestBundles.jar(unresolvableManifest);
+        Bundle unresolvable = context.installBundle("test:unresolvable", unresolvableJar);
+
+        assertNull(resolvable.getResources("no/such/resource.txt"));
+        assertNull(unresolvable.getResources("no/such/resource.txt"));
+        assertEquals(Bundle.INSTALLED, unresolvable.getState());
     }
 
     /** Adds itself as a service listener when its bundle starts. */

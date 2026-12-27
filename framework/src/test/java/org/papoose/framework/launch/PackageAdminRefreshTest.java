@@ -268,6 +268,70 @@ public class PackageAdminRefreshTest {
         }
     }
 
+    @Test(timeout = 60000)
+    public void refreshFiresUnresolvedForEachBundleOfGraph() throws Exception {
+        Framework framework = TestBundles.startFrameworkWithServices(storage.getRoot());
+        try {
+            BundleContext context = framework.getBundleContext();
+            PackageAdmin packageAdmin = packageAdmin(context);
+            Bundle exporter = install(context, "exporter", "Export-Package", SHARED_PACKAGE);
+            Bundle importer = install(context, "importer", "Import-Package", SHARED_PACKAGE);
+            exporter.start();
+            importer.start();
+            BundleEventLog log = BundleEventLog.record(context);
+
+            refreshAndWait(context, packageAdmin, new Bundle[] {exporter});
+
+            List<String> events = log.get();
+            assertEquals(
+                    events.toString(), 1, Collections.frequency(events, "UNRESOLVED exporter"));
+            assertEquals(
+                    events.toString(), 1, Collections.frequency(events, "UNRESOLVED importer"));
+        } finally {
+            stop(framework);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void refreshFiresUnresolvedAfterStopsAndBeforeStarts() throws Exception {
+        Framework framework = TestBundles.startFrameworkWithServices(storage.getRoot());
+        try {
+            BundleContext context = framework.getBundleContext();
+            PackageAdmin packageAdmin = packageAdmin(context);
+            Bundle exporter = install(context, "exporter", "Export-Package", SHARED_PACKAGE);
+            Bundle importer = install(context, "importer", "Import-Package", SHARED_PACKAGE);
+            exporter.start();
+            importer.start();
+            BundleEventLog log = BundleEventLog.record(context);
+
+            refreshAndWait(context, packageAdmin, new Bundle[] {exporter});
+
+            List<String> events = log.get();
+            int firstUnresolved =
+                    Math.min(
+                            events.indexOf("UNRESOLVED exporter"),
+                            events.indexOf("UNRESOLVED importer"));
+            int lastUnresolved =
+                    Math.max(
+                            events.indexOf("UNRESOLVED exporter"),
+                            events.indexOf("UNRESOLVED importer"));
+            int firstStarting =
+                    Math.min(
+                            events.indexOf("STARTING exporter"),
+                            events.indexOf("STARTING importer"));
+            int stoppedExporter = events.indexOf("STOPPED exporter");
+            int stoppedImporter = events.indexOf("STOPPED importer");
+            assertTrue(events.toString(), stoppedExporter >= 0 && stoppedImporter >= 0);
+            assertTrue(events.toString(), firstUnresolved >= 0);
+            assertTrue(events.toString(), stoppedExporter < firstUnresolved);
+            assertTrue(events.toString(), stoppedImporter < firstUnresolved);
+            assertTrue(events.toString(), firstStarting >= 0);
+            assertTrue(events.toString(), lastUnresolved < firstStarting);
+        } finally {
+            stop(framework);
+        }
+    }
+
     private static PackageAdmin packageAdmin(BundleContext context) {
         ServiceReference reference = context.getServiceReference(PackageAdmin.class.getName());
         assertNotNull(reference);

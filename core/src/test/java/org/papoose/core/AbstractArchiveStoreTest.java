@@ -24,6 +24,7 @@ import org.papoose.core.descriptions.RequireDescription;
 import org.papoose.core.util.AttributesWrapper;
 
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.security.cert.Certificate;
@@ -129,6 +130,35 @@ public class AbstractArchiveStoreTest {
         FragmentDescription description = (FragmentDescription) method.invoke(null, headers);
 
         assertEquals(VersionRange.parseVersionRange(RANGE), description.getVersionRange());
+    }
+
+    @Test
+    public void fragmentHostIgnoresWhitespaceAroundSymbolicName() throws Exception {
+        Attributes headers = headers(Constants.FRAGMENT_HOST, "host ; bundle-version=1.0");
+
+        FragmentDescription description = obtainFragmentHost(headers);
+
+        assertEquals("host", description.getSymbolName());
+    }
+
+    @Test(expected = BundleException.class)
+    public void fragmentHostWithTextAfterSymbolicNameIsRejected() throws Throwable {
+        Attributes headers = headers(Constants.FRAGMENT_HOST, "host other");
+
+        try {
+            obtainFragmentHost(headers);
+        } catch (InvocationTargetException ite) {
+            throw ite.getCause();
+        }
+    }
+
+    private static FragmentDescription obtainFragmentHost(Attributes headers) throws Exception {
+        Method method =
+                AbstractArchiveStore.class.getDeclaredMethod(
+                        "obtainBundleFragementHost", Attributes.class);
+        method.setAccessible(true);
+
+        return (FragmentDescription) method.invoke(null, headers);
     }
 
     @Test

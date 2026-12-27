@@ -5,6 +5,7 @@ package org.papoose.core;
 
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleEvent;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.ServiceReference;
@@ -23,15 +24,21 @@ import java.util.logging.Logger;
  * A runnable that the package admin service submits for a package refresh.
  *
  * <p>The {@link #run()} method computes the graph of the bundles to refresh: the root bundles and
- * each bundle that depends on a bundle of the graph through a wire or a required bundle. It stops
- * each active bundle of the graph and removes each uninstalled bundle of the graph. It removes the
- * old generations of each other bundle of the graph and returns the bundle to the {@code INSTALLED}
- * state. Then it starts again each bundle that it stopped, and each bundle that waited for lazy
- * activation. Last, it fires a {@code PACKAGES_REFRESHED} framework event from the system bundle.
+ * each bundle that depends on a bundle of the graph through a wire, a required bundle, or the
+ * attachment of a fragment to a host. It stops each active bundle of the graph and removes each
+ * uninstalled bundle of the graph. It removes the old generations of each other bundle of the graph
+ * and returns the bundle to the {@code INSTALLED} state. It fires an {@code UNRESOLVED} bundle
+ * event for each bundle that it unresolved. Then it starts again each bundle that it stopped, and
+ * each bundle that waited for lazy activation. It resolves again each host that had an attached
+ * fragment of a root bundle and that is still in the {@code INSTALLED} state. Last, it fires a
+ * {@code PACKAGES_REFRESHED} framework event from the system bundle.
  */
 public class RefreshPackagesRunnable implements Runnable {
     private static final String CLASSNAME = RefreshPackagesRunnable.class.getName();
     private static final Logger LOGGER = Logger.getLogger(CLASSNAME);
+    private static final Comparator<BundleController> HOSTS_FIRST =
+            Comparator.comparing(
+                    bundle -> !(bundle.getCurrentGeneration() instanceof BundleGeneration));
     private final Papoose framework;
     private final Bundle[] bundles;
 
@@ -70,6 +77,20 @@ public class RefreshPackagesRunnable implements Runnable {
      * of bundle start level and starts them in ascending order. For the same start level, the order
      * is the order of bundle id.
      *
+     * <p>The method removes and unresolves each bundle of the graph whose current generation is a
+     * bundle generation before the other bundles of the graph. When the method removes the old
+     * generation of a fragment, that generation has no host. After the write lock is free again,
+     * and before the restarts, the method fires an {@code UNRESOLVED} bundle event for each bundle
+     * of the graph that was not uninstalled and had a generation that was not in the {@code
+     * INSTALLED} state. A bundle for which the removal or the unresolve fails gets no {@code
+     * UNRESOLVED} event. A bundle that still has a generation that is not in the {@code INSTALLED}
+     * state after the unresolve, for example a fragment that is still attached to a host, gets no
+     * {@code UNRESOLVED} event.
+     *
+     * <p>After the restarts, the method resolves again each host of the graph that had an attached
+     * fragment of a root bundle, that is not uninstalled and that is in the {@code INSTALLED}
+     * state. Then the remaining fragments attach to the host again.
+     *
      * <p>A failure for one bundle gives a framework {@code ERROR} event from that bundle, and the
      * refresh continues. An interrupt of the wait for the lock gives a framework {@code ERROR}
      * event from the system bundle and ends the refresh without a {@code PACKAGES_REFRESHED} event.
@@ -79,6 +100,7 @@ public class RefreshPackagesRunnable implements Runnable {
         BundleManager manager = framework.getBundleManager();
         List<BundleController> graph = new ArrayList<>();
         List<Restart> restarts = new ArrayList<>();
+        List<BundleController> hosts = new ArrayList<>();
 
         if (!writeLock(manager)) {
             return;
@@ -95,10 +117,15 @@ public class RefreshPackagesRunnable implements Runnable {
                 if (restart != null) {
                     restarts.add(restart);
                 }
+                if (hasRootFragment(bundleController, roots)) {
+                    hosts.add(bundleController);
+                }
             }
         } finally {
             manager.writeUnlock();
         }
+
+        graph.sort(HOSTS_FIRST);
 
         assignStartLevels(restarts);
         Collections.sort(restarts, Restart.ORDER);
@@ -117,7 +144,14 @@ public class RefreshPackagesRunnable implements Runnable {
         if (!writeLock(manager)) {
             return;
         }
+        List<BundleController> unresolved = new ArrayList<>();
         try {
+            for (BundleController bundleController : graph) {
+                if (isResolved(bundleController)) {
+                    unresolved.add(bundleController);
+                }
+            }
+
             for (BundleController bundleController : graph) {
                 try {
                     if (bundleController.getState() == Bundle.UNINSTALLED) {
@@ -127,11 +161,18 @@ public class RefreshPackagesRunnable implements Runnable {
                         manager.unresolve(bundleController);
                     }
                 } catch (BundleException | RuntimeException e) {
+                    unresolved.remove(bundleController);
                     fireError(manager, bundleController, e);
                 }
             }
+
+            unresolved.removeIf(RefreshPackagesRunnable::isResolved);
         } finally {
             manager.writeUnlock();
+        }
+
+        for (BundleController bundleController : unresolved) {
+            manager.fireBundleEvent(new BundleEvent(BundleEvent.UNRESOLVED, bundleController));
         }
 
         for (Restart restart : restarts) {
@@ -148,16 +189,67 @@ public class RefreshPackagesRunnable implements Runnable {
             }
         }
 
+        for (BundleController host : hosts) {
+            if (host.getState() != Bundle.INSTALLED) {
+                continue;
+            }
+
+            try {
+                manager.resolve(host);
+            } catch (RuntimeException e) {
+                fireError(manager, host, e);
+            }
+        }
+
         BundleController systemBundle = manager.getBundle(0);
         manager.fireFrameworkEvent(
                 new FrameworkEvent(FrameworkEvent.PACKAGES_REFRESHED, systemBundle, null));
     }
 
     /**
+     * Returns whether the current generation of a bundle is a bundle generation with an attached
+     * fragment of a root bundle.
+     */
+    private static boolean hasRootFragment(BundleController bundleController, Set<Bundle> roots) {
+        Generation generation = bundleController.getCurrentGeneration();
+        if (!(generation instanceof BundleGeneration)) {
+            return false;
+        }
+
+        for (FragmentGeneration fragment : ((BundleGeneration) generation).getFragments()) {
+            if (roots.contains(fragment.getBundleController())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Returns whether a bundle is not uninstalled and has a generation that is not in the {@code
+     * INSTALLED} state.
+     */
+    private static boolean isResolved(BundleController bundleController) {
+        if (bundleController.getState() == Bundle.UNINSTALLED) {
+            return false;
+        }
+
+        for (Generation generation : bundleController.getGenerations().values()) {
+            if (generation.getState() != Bundle.INSTALLED) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Returns the set of bundles that {@link #run()} processes. The result holds the given bundles
      * and each installed bundle, except the system bundle, that has a generation with a wire to a
      * generation of a bundle in the result, or that requires a generation of a bundle in the
-     * result. The caller holds the write lock of the bundle manager.
+     * result. The result also holds each host that has a generation with an attached fragment of a
+     * bundle in the result, and each fragment that has a generation attached to a host of a bundle
+     * in the result. The caller holds the write lock of the bundle manager.
      *
      * @param bundles the root bundles
      * @return the root bundles and the bundles that depend on them, directly or indirectly
@@ -219,6 +311,14 @@ public class RefreshPackagesRunnable implements Runnable {
 
     private static boolean dependsOn(BundleController candidate, Set<Bundle> bundles) {
         for (Generation generation : candidate.getGenerations().values()) {
+            if (generation instanceof FragmentGeneration) {
+                for (BundleGeneration host : ((FragmentGeneration) generation).getHosts()) {
+                    if (bundles.contains(host.getBundleController())) {
+                        return true;
+                    }
+                }
+                continue;
+            }
             if (!(generation instanceof BundleGeneration)) {
                 continue;
             }
@@ -236,6 +336,12 @@ public class RefreshPackagesRunnable implements Runnable {
 
             for (BundleGeneration required : bundleGeneration.getRequiredBundles()) {
                 if (bundles.contains(required.getBundleController())) {
+                    return true;
+                }
+            }
+
+            for (FragmentGeneration fragment : bundleGeneration.getFragments()) {
+                if (bundles.contains(fragment.getBundleController())) {
                     return true;
                 }
             }

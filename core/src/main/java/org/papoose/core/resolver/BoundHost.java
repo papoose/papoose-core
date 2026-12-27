@@ -3,11 +3,13 @@
 
 package org.papoose.core.resolver;
 
+import org.osgi.framework.Constants;
 import org.papoose.core.BundleGeneration;
 import org.papoose.core.FragmentGeneration;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.descriptions.ImportDescription;
 import org.papoose.core.descriptions.RequireDescription;
+import org.papoose.core.util.ResolverUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,6 +17,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -36,11 +39,15 @@ public class BoundHost extends UnResolved implements CandidateBundle {
     /**
      * Creates a bound host for a host bundle generation and its fragments. The constructor collects
      * the imports and exports of the host and of the fragments. It also collects the require
-     * descriptions of the host.
+     * descriptions of the host, and then the require descriptions of each fragment in list order.
+     * The constructor skips a require description of a fragment if an earlier require description
+     * has the same symbolic name, an equal {@code bundle-version} range, the same visibility and
+     * the same resolution.
      *
      * @param bundleGeneration the host bundle generation
      * @param fragments the fragment generations to bind to the host
-     * @throws IncompatibleException if the host is incompatible with its fragments
+     * @throws IncompatibleException if a require description of a fragment has the same symbolic
+     *     name as an earlier require description and a different {@code bundle-version} range
      */
     public BoundHost(BundleGeneration bundleGeneration, List<FragmentGeneration> fragments)
             throws IncompatibleException {
@@ -54,9 +61,51 @@ public class BoundHost extends UnResolved implements CandidateBundle {
 
         this.requireDescriptions.addAll(
                 bundleGeneration.getArchiveStore().getRequireDescriptions());
+        for (FragmentGeneration fragment : fragments) {
+            for (RequireDescription description :
+                    fragment.getArchiveStore().getRequireDescriptions()) {
+                if (!isPresent(description)) {
+                    requireDescriptions.add(description);
+                }
+            }
+        }
 
         initializeImports();
         initializeExports();
+    }
+
+    /**
+     * Returns whether the require descriptions already have a description with the same symbolic
+     * name, an equal {@code bundle-version} range, the same visibility and the same resolution.
+     *
+     * @param target the require description of a fragment
+     * @return {@code true} if an equal require description is present
+     * @throws IncompatibleException if a require description with the same symbolic name has a
+     *     different {@code bundle-version} range
+     */
+    private boolean isPresent(RequireDescription target) throws IncompatibleException {
+        Object targetRange = target.getParameters().get(Constants.BUNDLE_VERSION_ATTRIBUTE);
+
+        for (RequireDescription description : requireDescriptions) {
+            if (!description.getSymbolName().equals(target.getSymbolName())) {
+                continue;
+            }
+
+            Object range = description.getParameters().get(Constants.BUNDLE_VERSION_ATTRIBUTE);
+            if (!Objects.equals(range, targetRange)) {
+                throw new IncompatibleException(
+                        "Fragment requires bundle "
+                                + target.getSymbolName()
+                                + " with a different version range");
+            }
+
+            if (description.getVisibility() == target.getVisibility()
+                    && description.getResolution() == target.getResolution()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -341,20 +390,18 @@ public class BoundHost extends UnResolved implements CandidateBundle {
             }
         }
 
-        for (FragmentGeneration fragmentGeneration : fragments) {
-            for (ExportDescription description :
-                    fragmentGeneration.getArchiveStore().getExportDescriptions()) {
-                for (String packageName : description.getPackageNames()) {
-                    List<ExportDescription> list = descriptions.get(packageName);
-                    if (list == null) {
-                        descriptions.put(packageName, list = new ArrayList<>());
-                    }
-                    if (!list.contains(description)) {
-                        list.add(description);
-                    }
-                    if (!set.contains(description)) {
-                        set.add(description);
-                    }
+        for (ExportDescription description :
+                ResolverUtils.collectFragmentExports(getBundleGeneration(), fragments)) {
+            for (String packageName : description.getPackageNames()) {
+                List<ExportDescription> list = descriptions.get(packageName);
+                if (list == null) {
+                    descriptions.put(packageName, list = new ArrayList<>());
+                }
+                if (!list.contains(description)) {
+                    list.add(description);
+                }
+                if (!set.contains(description)) {
+                    set.add(description);
                 }
             }
         }

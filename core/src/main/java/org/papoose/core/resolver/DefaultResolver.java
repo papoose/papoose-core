@@ -284,9 +284,14 @@ public class DefaultResolver implements Resolver {
             for (RequiredBundleWrapper requiredBundle :
                     candidateBundle.getCandidateRequiredBundles()) {
                 BundleGeneration bundleGeneration = requiredBundle.getBundleGeneration();
+                List<ExportDescription> descriptions =
+                        new ArrayList<>(bundleGeneration.getArchiveStore().getExportDescriptions());
+                List<ExportDescription> fragmentExports =
+                        ResolverUtils.collectFragmentExports(
+                                bundleGeneration, requiredBundle.getFragments());
+                descriptions.addAll(fragmentExports);
 
-                for (ExportDescription description :
-                        bundleGeneration.getArchiveStore().getExportDescriptions()) {
+                for (ExportDescription description : descriptions) {
                     for (String packageName : description.getPackageNames()) {
                         Wire wire = new Wire(packageName, description, bundleGeneration);
                         requiredBundles.add(
@@ -335,9 +340,18 @@ public class DefaultResolver implements Resolver {
                 BundleGeneration host = (BundleGeneration) generation;
                 List<FragmentGeneration> availableFragments =
                         ResolverUtils.collectAvailableFragments(host, checkPoint.getUnused());
+                Set<FragmentGeneration> wiredFragments =
+                        collectWiredFragments(host, unbound, availableFragments, checkPoint);
+                if (wiredFragments == null) {
+                    return null;
+                }
 
                 result = null;
                 for (List<FragmentGeneration> fragments : Util.combinations(availableFragments)) {
+                    if (!fragments.containsAll(wiredFragments)) {
+                        continue;
+                    }
+
                     try {
                         result = doResolveBundle(checkPoint.newCheckPoint(host, fragments));
                     } catch (IncompatibleException ie) {
@@ -412,6 +426,67 @@ public class DefaultResolver implements Resolver {
         }
 
         return result;
+    }
+
+    /**
+     * Returns the fragments whose exports a candidate wiring of the check point uses through an
+     * unbound host. A binding of the host must include each of these fragments.
+     *
+     * @param host the bundle generation of the unbound host
+     * @param unbound the unbound host
+     * @param fragments the fragments that can attach to the host
+     * @param checkPoint the check point of the resolver
+     * @return a new set of the fragments, or {@code null} if a candidate wiring uses an export
+     *     through the unbound host that neither the host nor one of the fragments declares
+     */
+    private static Set<FragmentGeneration> collectWiredFragments(
+            BundleGeneration host,
+            UnBound unbound,
+            List<FragmentGeneration> fragments,
+            CheckPoint checkPoint) {
+        List<ExportDescription> hostExports = host.getArchiveStore().getExportDescriptions();
+
+        List<BoundHost> boundHosts = new ArrayList<>(checkPoint.getResolved());
+        if (checkPoint.getResolving() != null) {
+            boundHosts.add(checkPoint.getResolving());
+        }
+
+        Set<FragmentGeneration> result = new HashSet<>();
+        for (BoundHost boundHost : boundHosts) {
+            for (CandidateWiring wiring : boundHost.getCandidateWirings()) {
+                if (!unbound.equals(wiring.getCandidate())) {
+                    continue;
+                }
+
+                ExportDescription description = wiring.getExportDescription();
+                boolean declared = declares(hostExports, description);
+                for (FragmentGeneration fragment : fragments) {
+                    List<ExportDescription> fragmentExports =
+                            fragment.getArchiveStore().getExportDescriptions();
+                    if (declares(fragmentExports, description)) {
+                        result.add(fragment);
+                        declared = true;
+                    }
+                }
+
+                if (!declared) {
+                    return null;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static boolean declares(
+            List<ExportDescription> descriptions, ExportDescription description) {
+        for (ExportDescription candidate : descriptions) {
+            if (candidate == description) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -522,6 +597,19 @@ public class DefaultResolver implements Resolver {
 
         if (!imports.isEmpty()) {
             ImportDescriptionWrapper targetImport = imports.remove(0);
+
+            // A host and its fragments can import the same package. All of these imports use
+            // the one wiring that the first of them got.
+            CandidateWiring existing = findCandidateWiring(checkPoint, targetImport);
+            if (existing != null) {
+                ExportDescriptionWrapper existingExport =
+                        new ExportDescriptionWrapper(
+                                existing.getExportDescription(), existing.getCandidate());
+                if (!matches(targetImport, existingExport)) {
+                    return null;
+                }
+                return resolveWires(checkPoint);
+            }
 
             boolean importExportOverlap = false;
 
@@ -689,6 +777,27 @@ public class DefaultResolver implements Resolver {
         }
 
         return isConsistent(checkPoint) ? checkPoint : null;
+    }
+
+    /**
+     * Returns the candidate wiring of the current bound host for the package of an import.
+     *
+     * @param checkPoint the check point
+     * @param targetImport the import
+     * @return the candidate wiring, or {@code null} if the current bound host has no candidate
+     *     wiring for the package
+     */
+    private static CandidateWiring findCandidateWiring(
+            CheckPoint checkPoint, ImportDescriptionWrapper targetImport) {
+        String packageName = targetImport.getPackageName();
+
+        for (CandidateWiring wiring : checkPoint.getResolving().getCandidateWirings()) {
+            if (packageName.equals(wiring.getPackageName())) {
+                return wiring;
+            }
+        }
+
+        return null;
     }
 
     /**

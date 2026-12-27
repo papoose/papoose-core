@@ -14,6 +14,7 @@ import org.osgi.service.packageadmin.ExportedPackage;
 import org.osgi.service.packageadmin.PackageAdmin;
 import org.osgi.service.packageadmin.RequiredBundle;
 import org.papoose.core.descriptions.ExportDescription;
+import org.papoose.core.util.ResolverUtils;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -428,7 +429,15 @@ public class PackageAdminImpl implements PackageAdmin {
         return result;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Returns the host bundles of a fragment bundle. The method reads only the current generation
+     * of the fragment bundle. The old generation of an updated fragment stays attached to its hosts
+     * until a refresh, but the method does not return those hosts.
+     *
+     * @param bundle the fragment bundle
+     * @return the host bundles of the current generation, or {@code null} if the bundle is not a
+     *     fragment, has no host, or does not belong to this framework instance
+     */
     public Bundle[] getHosts(Bundle bundle) {
         Bundle[] result = null;
         if (bundle instanceof BundleController) {
@@ -436,12 +445,10 @@ public class PackageAdminImpl implements PackageAdmin {
             if (fragmentBundle.getFramework() == framework) {
                 Set<BundleController> hosts = new HashSet<>();
 
-                for (Generation generation : fragmentBundle.getGenerations().values()) {
-                    if (generation instanceof FragmentGeneration) {
-                        BundleGeneration host = ((FragmentGeneration) generation).getHost();
-                        if (host != null) {
-                            hosts.add(host.getBundleController());
-                        }
+                Generation generation = fragmentBundle.getCurrentGeneration();
+                if (generation instanceof FragmentGeneration) {
+                    for (BundleGeneration host : ((FragmentGeneration) generation).getHosts()) {
+                        hosts.add(host.getBundleController());
                     }
                 }
                 if (!hosts.isEmpty()) {
@@ -493,9 +500,11 @@ public class PackageAdminImpl implements PackageAdmin {
 
     /**
      * Adds the exported packages of each resolved generation of a bundle to a collection. The
-     * method skips a package for which the generation does not have {@code
-     * PackagePermission[<package>, EXPORTONLY]}, and a package that the generation imports from a
-     * different generation. The caller holds the read lock of the bundle manager.
+     * exports of a generation include the exports that its attached fragments add, see {@link
+     * ResolverUtils#collectFragmentExports(BundleGeneration, List)}. The method skips a package for
+     * which the generation does not have {@code PackagePermission[<package>, EXPORTONLY]}, and a
+     * package that the generation imports from a different generation. The caller holds the read
+     * lock of the bundle manager.
      *
      * @param bundleController the bundle
      * @param targetPackageName the name of the package to add, or {@code null} for all packages
@@ -532,8 +541,13 @@ public class PackageAdminImpl implements PackageAdmin {
                 }
             }
 
-            for (ExportDescription export :
-                    bundleGeneration.getArchiveStore().getExportDescriptions()) {
+            List<ExportDescription> descriptions =
+                    new ArrayList<>(bundleGeneration.getArchiveStore().getExportDescriptions());
+            descriptions.addAll(
+                    ResolverUtils.collectFragmentExports(
+                            bundleGeneration, bundleGeneration.getFragments()));
+
+            for (ExportDescription export : descriptions) {
                 Version version = (Version) export.getParameters().get(Constants.VERSION_ATTRIBUTE);
 
                 for (String packageName : export.getPackageNames()) {

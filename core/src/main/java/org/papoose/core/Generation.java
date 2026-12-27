@@ -7,13 +7,19 @@ import org.osgi.framework.AdminPermission;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Version;
+import org.osgi.service.permissionadmin.PermissionInfo;
 import org.papoose.core.descriptions.NativeCodeDescription;
 import org.papoose.core.spi.ArchiveStore;
 
 import java.net.URL;
+import java.security.AccessController;
 import java.security.Permission;
+import java.security.Permissions;
+import java.security.PrivilegedAction;
 import java.security.ProtectionDomain;
+import java.util.Collections;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.SortedSet;
 
 /**
@@ -21,6 +27,8 @@ import java.util.SortedSet;
  * state, and the protection domain of that generation.
  */
 public abstract class Generation {
+    // Marks an archive without a permission resource. Compare by identity.
+    private static final List<PermissionInfo> NO_LOCAL_PERMISSIONS = Collections.emptyList();
     private static final String IMPLICIT_ACTIONS =
             AdminPermission.RESOURCE
                     + ","
@@ -34,6 +42,7 @@ public abstract class Generation {
     private volatile int state = Bundle.INSTALLED;
     private volatile ProtectionDomain protectionDomain;
     private volatile AdminPermission implicitPermission;
+    private volatile List<PermissionInfo> localPermissions;
 
     /**
      * Creates a generation with the state {@code Bundle.INSTALLED}.
@@ -53,6 +62,15 @@ public abstract class Generation {
      */
     public BundleController getBundleController() {
         return bundleController;
+    }
+
+    /**
+     * Returns whether this generation is the current generation of its bundle.
+     *
+     * @return {@code true} if the bundle controller has this generation as its current generation
+     */
+    public boolean isCurrent() {
+        return bundleController.getCurrentGeneration() == this;
     }
 
     /**
@@ -189,6 +207,47 @@ public abstract class Generation {
         ProtectionDomain domain = getProtectionDomain();
 
         return domain == null || domain.implies(permission) || hasImplicitPermission(permission);
+    }
+
+    /**
+     * Returns whether this generation has a permission, with the local permissions of its archive
+     * as a limit. Without a security manager, each generation has all permissions. A generation
+     * without a protection domain has all permissions. An archive without the permission resource
+     * {@code OSGI-INF/permissions.perm} sets no limit. The implicit admin permission of the bundle
+     * is not limited, see {@link #hasImplicitPermission(Permission)}. The method reads the
+     * permission resource only at the first call.
+     *
+     * @param permission the permission to check
+     * @return {@code true} if no security manager is installed, if the protection domain and the
+     *     local permissions both imply the permission, or if the implicit admin permission implies
+     *     it
+     */
+    public boolean isPermitted(Permission permission) {
+        if (System.getSecurityManager() == null) {
+            return true;
+        }
+
+        List<PermissionInfo> local = getLocalPermissions();
+        ClassLoader classSpace = Generation.class.getClassLoader();
+        BundlePermissionCollection collection =
+                new BundlePermissionCollection(this, new Permissions(), local, classSpace);
+
+        return collection.implies(permission);
+    }
+
+    private List<PermissionInfo> getLocalPermissions() {
+        List<PermissionInfo> result = localPermissions;
+        if (result == null) {
+            ArchiveStore store = getArchiveStore();
+            List<PermissionInfo> read =
+                    AccessController.doPrivileged(
+                            (PrivilegedAction<List<PermissionInfo>>)
+                                    () -> LocalPermissions.read(store));
+            result = read == null ? NO_LOCAL_PERMISSIONS : Collections.unmodifiableList(read);
+            localPermissions = result;
+        }
+
+        return result == NO_LOCAL_PERMISSIONS ? null : result;
     }
 
     /**

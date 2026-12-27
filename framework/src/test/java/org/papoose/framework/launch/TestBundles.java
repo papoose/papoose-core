@@ -4,10 +4,14 @@
 package org.papoose.framework.launch;
 
 import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Constants;
 import org.osgi.framework.FrameworkEvent;
+import org.osgi.framework.FrameworkListener;
+import org.osgi.framework.ServiceReference;
 import org.osgi.framework.launch.Framework;
+import org.osgi.service.packageadmin.PackageAdmin;
 import org.papoose.core.PapooseConstants;
 import org.papoose.core.PapooseFrameworkFactory;
 
@@ -16,9 +20,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
@@ -187,6 +194,106 @@ final class TestBundles {
         }
 
         return new ByteArrayInputStream(bytes.toByteArray());
+    }
+
+    /**
+     * Creates a jar with a manifest, text entries and the class files of classes.
+     *
+     * @param manifest the manifest of the jar
+     * @param entries the text entries, from path to content in UTF-8
+     * @param classes the classes whose class files go into the jar
+     * @return a stream of the jar bytes
+     * @throws IOException if a class file cannot be read
+     */
+    static InputStream jarWithEntries(
+            Manifest manifest, Map<String, String> entries, Class<?>... classes)
+            throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (JarOutputStream out = new JarOutputStream(bytes, manifest)) {
+            for (Map.Entry<String, String> entry : entries.entrySet()) {
+                out.putNextEntry(new JarEntry(entry.getKey()));
+                byte[] content = entry.getValue().getBytes(StandardCharsets.UTF_8);
+                out.write(content);
+                out.closeEntry();
+            }
+            for (Class<?> type : classes) {
+                String path = type.getName().replace('.', '/') + ".class";
+                out.putNextEntry(new JarEntry(path));
+                try (InputStream in =
+                        TestBundles.class.getClassLoader().getResourceAsStream(path)) {
+                    byte[] buffer = new byte[4096];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, count);
+                    }
+                }
+                out.closeEntry();
+            }
+        }
+
+        return new ByteArrayInputStream(bytes.toByteArray());
+    }
+
+    /**
+     * Reads the content of a URL as UTF-8 text.
+     *
+     * @param url the URL to read
+     * @return the text
+     * @throws IOException if the URL cannot be read
+     */
+    static String read(URL url) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (InputStream in = url.openStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = in.read(buffer)) != -1) {
+                bytes.write(buffer, 0, count);
+            }
+        }
+
+        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Calls {@link PackageAdmin#refreshPackages(Bundle[])} and waits up to 30 seconds for the
+     * {@code PACKAGES_REFRESHED} event.
+     *
+     * @param context the bundle context that gets the framework listener
+     * @param packageAdmin the package admin service
+     * @param bundles the bundles to refresh, or {@code null}
+     * @return {@code true} if the event came in time
+     * @throws InterruptedException if an interrupt stops the wait
+     */
+    static boolean refreshAndWait(
+            BundleContext context, PackageAdmin packageAdmin, Bundle[] bundles)
+            throws InterruptedException {
+        CountDownLatch refreshed = new CountDownLatch(1);
+        FrameworkListener listener =
+                event -> {
+                    if (event.getType() == FrameworkEvent.PACKAGES_REFRESHED) {
+                        refreshed.countDown();
+                    }
+                };
+        context.addFrameworkListener(listener);
+        try {
+            packageAdmin.refreshPackages(bundles);
+
+            return refreshed.await(30, TimeUnit.SECONDS);
+        } finally {
+            context.removeFrameworkListener(listener);
+        }
+    }
+
+    /**
+     * Returns the package admin service of a bundle context.
+     *
+     * @param context the bundle context
+     * @return the service
+     */
+    static PackageAdmin packageAdmin(BundleContext context) {
+        ServiceReference reference = context.getServiceReference(PackageAdmin.class.getName());
+
+        return (PackageAdmin) context.getService(reference);
     }
 
     /**

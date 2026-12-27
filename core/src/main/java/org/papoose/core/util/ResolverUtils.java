@@ -4,6 +4,7 @@
 package org.papoose.core.util;
 
 import org.osgi.framework.Bundle;
+import org.osgi.framework.BundlePermission;
 import org.osgi.framework.Constants;
 import org.osgi.framework.Version;
 import org.papoose.core.BundleGeneration;
@@ -24,9 +25,12 @@ import org.papoose.core.resolver.Resolved;
 import org.papoose.core.resolver.UnBound;
 import org.papoose.core.resolver.UnResolved;
 
+import java.security.Permission;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -38,8 +42,10 @@ public class ResolverUtils {
             Comparator.comparingLong(Generation::getBundleId);
 
     /**
-     * Returns a set of resolved and unresolved bundles. If a fragment is resolved to its host it is
-     * not included in this set. Extensions are also not included in this set.
+     * Returns a set of resolved and unresolved bundles. A fragment is in the set only if it is the
+     * current generation of its bundle and its state is {@link Bundle#INSTALLED} or {@link
+     * Bundle#RESOLVED}. A resolved fragment can attach to one more host. Extensions are not in the
+     * set.
      *
      * @param bundles the original, full, set of bundles
      * @return the "cleaned" set of bundles
@@ -57,7 +63,7 @@ public class ResolverUtils {
                     result.add(new UnBound(generation));
                 }
             } else if (generation instanceof FragmentGeneration
-                    && generation.getState() == Bundle.INSTALLED) {
+                    && isAttachable((FragmentGeneration) generation)) {
                 result.add(new UnBound(generation));
             }
         }
@@ -65,12 +71,27 @@ public class ResolverUtils {
         return result;
     }
 
+    private static boolean isAttachable(FragmentGeneration fragment) {
+        int state = fragment.getState();
+        if (state != Bundle.INSTALLED && state != Bundle.RESOLVED) {
+            return false;
+        }
+
+        return fragment.isCurrent();
+    }
+
     /**
      * Returns the fragments in the canonical set that can attach to a host. A fragment can attach
-     * if it is in the {@link Bundle#INSTALLED} state, its fragment description names the symbolic
-     * name of the host, and the version range of its fragment description includes the version of
-     * the host. If the {@code fragment-attachment} directive of the host is {@code never}, no
-     * fragment can attach.
+     * if it is the current generation of its bundle, it is in the {@link Bundle#INSTALLED} or the
+     * {@link Bundle#RESOLVED} state, its fragment description names the symbolic name of the host,
+     * and the version range of its fragment description includes the version of the host. The
+     * fragment must have {@code BundlePermission[<host symbolic name>, FRAGMENT]}. For each
+     * fragment symbolic name, only the fragment with the highest version can attach.
+     *
+     * <p>No fragment can attach if the {@code fragment-attachment} directive of the host is {@code
+     * never}, if the host has no symbolic name, or if the host does not have {@code
+     * BundlePermission[<host symbolic name>, HOST]}. The permission checks include the local
+     * permissions of each archive, see {@link Generation#isPermitted(Permission)}.
      *
      * @param host the host bundle generation
      * @param canonicalSet the canonical set of candidates
@@ -80,35 +101,130 @@ public class ResolverUtils {
             BundleGeneration host, Set<Candidate> canonicalSet) {
         List<FragmentGeneration> result = new ArrayList<>();
 
-        if (host.getArchiveStore().getFragmentAttachmentDirective()
-                == FragmentAttachmentDirective.NEVER) {
+        String hostSymbolName = host.getSymbolicName();
+        if (hostSymbolName == null
+                || host.getArchiveStore().getFragmentAttachmentDirective()
+                        == FragmentAttachmentDirective.NEVER) {
             return result;
         }
 
-        String hostSymbolName = host.getSymbolicName();
         Version hostVersion = host.getVersion();
+        Permission fragmentPermission =
+                new BundlePermission(hostSymbolName, BundlePermission.FRAGMENT);
+        Map<String, FragmentGeneration> highest = new HashMap<>();
 
         for (Candidate candidate : canonicalSet) {
-            Generation generation;
+            if (!(candidate instanceof UnResolved)) {
+                continue;
+            }
 
-            if (candidate instanceof UnResolved) {
-                generation = ((UnResolved) candidate).getToBeResolved();
+            Generation generation = ((UnResolved) candidate).getToBeResolved();
+            if (!(generation instanceof FragmentGeneration)) {
+                continue;
+            }
 
-                if (generation instanceof FragmentGeneration) {
-                    FragmentGeneration fragmentGeneration = (FragmentGeneration) generation;
-                    FragmentDescription description =
-                            fragmentGeneration.getArchiveStore().getFragmentDescription();
+            FragmentGeneration fragmentGeneration = (FragmentGeneration) generation;
+            FragmentDescription description =
+                    fragmentGeneration.getArchiveStore().getFragmentDescription();
 
-                    if (fragmentGeneration.getState() == Bundle.INSTALLED
-                            && description.getSymbolName().equals(hostSymbolName)
-                            && description.getVersionRange().includes(hostVersion)) {
-                        result.add(fragmentGeneration);
-                    }
+            if (isAttachable(fragmentGeneration)
+                    && description.getSymbolName().equals(hostSymbolName)
+                    && description.getVersionRange().includes(hostVersion)
+                    && fragmentGeneration.isPermitted(fragmentPermission)) {
+                String name = fragmentGeneration.getSymbolicName();
+                FragmentGeneration other = highest.get(name);
+
+                if (other == null
+                        || fragmentGeneration.getVersion().compareTo(other.getVersion()) > 0) {
+                    highest.put(name, fragmentGeneration);
                 }
             }
         }
 
+        if (highest.isEmpty()) {
+            return result;
+        }
+
+        Permission hostPermission = new BundlePermission(hostSymbolName, BundlePermission.HOST);
+        if (!host.isPermitted(hostPermission)) {
+            return result;
+        }
+
+        result.addAll(highest.values());
         Collections.sort(result, BY_BUNDLE_ID);
+
+        return result;
+    }
+
+    /**
+     * Returns the export descriptions of fragments that a host adds to its own exports. The result
+     * has the export descriptions of each fragment, in list order. It does not have an export
+     * description whose exact definition is already in the exports of the host or of an earlier
+     * fragment. Two definitions are equal if they have the same package names, the same {@code
+     * uses}, {@code mandatory}, {@code include} and {@code exclude} directives, and the same
+     * parameters other than {@code bundle-symbolic-name} and {@code bundle-version}.
+     *
+     * @param host the host bundle generation
+     * @param fragments the fragment generations of the host
+     * @return a new list of the export descriptions that the fragments add
+     */
+    public static List<ExportDescription> collectFragmentExports(
+            BundleGeneration host, List<FragmentGeneration> fragments) {
+        List<ExportDescription> present =
+                new ArrayList<>(host.getArchiveStore().getExportDescriptions());
+        List<ExportDescription> result = new ArrayList<>();
+
+        for (FragmentGeneration fragment : fragments) {
+            for (ExportDescription description :
+                    fragment.getArchiveStore().getExportDescriptions()) {
+                if (!containsDefinition(present, description)) {
+                    present.add(description);
+                    result.add(description);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static boolean containsDefinition(
+            List<ExportDescription> descriptions, ExportDescription target) {
+        for (ExportDescription description : descriptions) {
+            if (isSameDefinition(description, target)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isSameDefinition(ExportDescription first, ExportDescription second) {
+        return first.getPackageNames().equals(second.getPackageNames())
+                && first.getUses().equals(second.getUses())
+                && first.getMandatory().equals(second.getMandatory())
+                && isSamePatterns(first.getInclude(), second.getInclude())
+                && isSamePatterns(first.getExclude(), second.getExclude())
+                && definingParameters(first).equals(definingParameters(second));
+    }
+
+    private static boolean isSamePatterns(List<String[]> first, List<String[]> second) {
+        if (first.size() != second.size()) {
+            return false;
+        }
+
+        for (int i = 0; i < first.size(); i++) {
+            if (!Arrays.equals(first.get(i), second.get(i))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static Map<String, Object> definingParameters(ExportDescription description) {
+        Map<String, Object> result = new HashMap<>(description.getParameters());
+        result.remove(Constants.BUNDLE_SYMBOLICNAME_ATTRIBUTE);
+        result.remove(Constants.BUNDLE_VERSION_ATTRIBUTE);
 
         return result;
     }
@@ -302,7 +418,10 @@ public class ResolverUtils {
 
     /**
      * Returns the exports of the unused candidates that export the package of an import. Each
-     * returned wrapper holds the export description and the candidate that declares it.
+     * returned wrapper holds the export description and the candidate that declares it. A resolved
+     * candidate also offers the exports of its attached fragments, and an unbound host also offers
+     * the exports of the fragments that can attach to it, see {@link
+     * #collectFragmentExports(BundleGeneration, List)}.
      *
      * @param targetImport the import to match
      * @param checkPoint the check point of the resolver
@@ -317,10 +436,13 @@ public class ResolverUtils {
         for (Candidate candidate : checkPoint.getUnused()) {
             if (candidate instanceof Resolved) {
                 Resolved resolved = (Resolved) candidate;
-                Generation generation = resolved.getBundleGeneration();
+                BundleGeneration generation = resolved.getBundleGeneration();
+                List<ExportDescription> exportDescriptions =
+                        new ArrayList<>(generation.getArchiveStore().getExportDescriptions());
+                exportDescriptions.addAll(
+                        collectFragmentExports(generation, generation.getFragments()));
 
-                for (ExportDescription exportDescription :
-                        generation.getArchiveStore().getExportDescriptions()) {
+                for (ExportDescription exportDescription : exportDescriptions) {
                     for (String exportPackage : exportDescription.getPackageNames()) {
                         if (importPackage.equals(exportPackage)) {
                             results.add(new ExportDescriptionWrapper(exportDescription, candidate));
@@ -330,10 +452,10 @@ public class ResolverUtils {
                 }
             } else {
                 UnBound unBound = (UnBound) candidate;
-                Generation generation = unBound.getToBeResolved();
+                List<ExportDescription> exportDescriptions =
+                        collectUnboundExports(unBound, checkPoint);
 
-                for (ExportDescription exportDescription :
-                        generation.getArchiveStore().getExportDescriptions()) {
+                for (ExportDescription exportDescription : exportDescriptions) {
                     for (String exportPackage : exportDescription.getPackageNames()) {
                         if (importPackage.equals(exportPackage)) {
                             results.add(new ExportDescriptionWrapper(exportDescription, candidate));
@@ -352,7 +474,8 @@ public class ResolverUtils {
     /**
      * Returns the exports of the unresolved bundles of the check point that export the package of
      * an import. Each returned wrapper holds the export description and the unresolved bundle that
-     * declares it.
+     * declares it. An unresolved host also offers the exports of the fragments that can attach to
+     * it, see {@link #collectFragmentExports(BundleGeneration, List)}.
      *
      * @param targetImport the import to match
      * @param checkPoint the check point of the resolver
@@ -365,10 +488,9 @@ public class ResolverUtils {
         List<ExportDescriptionWrapper> results = new ArrayList<>();
 
         for (UnBound unBound : checkPoint.getUnResolved()) {
-            Generation generation = unBound.getToBeResolved();
+            List<ExportDescription> exportDescriptions = collectUnboundExports(unBound, checkPoint);
 
-            for (ExportDescription exportDescription :
-                    generation.getArchiveStore().getExportDescriptions()) {
+            for (ExportDescription exportDescription : exportDescriptions) {
                 for (String exportPackage : exportDescription.getPackageNames()) {
                     if (importPackage.equals(exportPackage)) {
                         results.add(new ExportDescriptionWrapper(exportDescription, unBound));
@@ -381,6 +503,32 @@ public class ResolverUtils {
         results.sort(ResolverUtils::compareExportPreference);
 
         return results;
+    }
+
+    /**
+     * Returns the exports of an unbound candidate. For an unbound host, the result also has the
+     * exports that the fragments which can attach to the host add, see {@link
+     * #collectAvailableFragments(BundleGeneration, Set)} and {@link
+     * #collectFragmentExports(BundleGeneration, List)}.
+     *
+     * @param unBound the unbound candidate
+     * @param checkPoint the check point of the resolver
+     * @return a new list of the export descriptions
+     */
+    private static List<ExportDescription> collectUnboundExports(
+            UnBound unBound, CheckPoint checkPoint) {
+        Generation generation = unBound.getToBeResolved();
+        List<ExportDescription> result =
+                new ArrayList<>(generation.getArchiveStore().getExportDescriptions());
+
+        if (generation instanceof BundleGeneration) {
+            BundleGeneration host = (BundleGeneration) generation;
+            List<FragmentGeneration> fragments =
+                    collectAvailableFragments(host, checkPoint.getUnused());
+            result.addAll(collectFragmentExports(host, fragments));
+        }
+
+        return result;
     }
 
     /**

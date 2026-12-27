@@ -211,8 +211,10 @@ public class BundleUtils {
      * @param bundle the bundle controller that owns the generation
      * @param archiveStore the archive store of the bundle
      * @return the new generation
-     * @throws BundleException if an extension bundle imports packages, requires bundles, loads
-     *     native code, imports packages dynamically, or has a bundle activator
+     * @throws BundleException if a fragment has a bundle activator, if the host of an extension
+     *     bundle is not the system bundle, or if an extension bundle imports packages, requires
+     *     bundles, loads native code or imports packages dynamically. The host of an extension
+     *     bundle must be {@code system.bundle} or the symbolic name of the system bundle.
      */
     public static Generation allocateGeneration(
             Papoose framework, BundleController bundle, ArchiveStore archiveStore)
@@ -220,8 +222,16 @@ public class BundleUtils {
         if (archiveStore.getFragmentDescription() != null) {
             FragmentDescription description = archiveStore.getFragmentDescription();
             if (description.getExtension() == null) {
+                if (archiveStore.getBundleActivatorClass() != null) {
+                    throw new BundleException("Fragment bundles cannot have a bundle activator");
+                }
+
                 return new FragmentGeneration(bundle, archiveStore);
             } else {
+                if (!isSystemBundleName(framework, description.getSymbolName())) {
+                    throw new BundleException(
+                            "Extension bundles must name the system bundle as host");
+                }
                 if (!archiveStore.getImportDescriptions().isEmpty()) {
                     throw new BundleException("Extension bundles cannot import packages");
                 }
@@ -248,6 +258,16 @@ public class BundleUtils {
         } else {
             return new BundleGeneration(bundle, archiveStore);
         }
+    }
+
+    private static boolean isSystemBundleName(Papoose framework, String symbolicName) {
+        if (Constants.SYSTEM_BUNDLE_SYMBOLICNAME.equals(symbolicName)) {
+            return true;
+        }
+
+        BundleController systemBundle = framework.getBundleManager().getBundle(0);
+
+        return systemBundle != null && symbolicName.equals(systemBundle.getSymbolicName());
     }
 
     /**
