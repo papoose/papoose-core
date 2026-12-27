@@ -16,6 +16,7 @@ import org.osgi.framework.ServiceRegistration;
 import org.papoose.core.mock.MockStore;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Dictionary;
 import java.util.Hashtable;
 import java.util.List;
@@ -249,6 +250,32 @@ public class ServiceRegistryRegisterTest {
         Assert.assertEquals(1, reference.getProperty("a"));
         Assert.assertNull(reference.getProperty("key"));
         Assert.assertNull(reference.getProperty("KEY"));
+    }
+
+    @Test
+    public void setPropertiesKeepsOldPropertiesReadableDuringTheUpdate() {
+        Dictionary<String, Object> initial = new Hashtable<>();
+        initial.put("a", 1);
+        initial.put(Constants.SERVICE_RANKING, 5);
+        ServiceRegistration registration = context.registerService(RUNNABLE, new Task(), initial);
+        ServiceReference reference = registration.getReference();
+        List<Object> seen = new ArrayList<>();
+        Dictionary<String, Object> properties =
+                new Hashtable<String, Object>() {
+                    @Override
+                    public synchronized Object get(Object key) {
+                        seen.add(reference.getProperty("a"));
+                        seen.add(reference.getProperty(Constants.SERVICE_RANKING));
+                        return super.get(key);
+                    }
+                };
+        properties.put("a", 2);
+
+        registration.setProperties(properties);
+
+        Assert.assertEquals(Arrays.asList(1, 5), seen);
+        Assert.assertEquals(2, reference.getProperty("a"));
+        Assert.assertEquals(0, reference.getProperty(Constants.SERVICE_RANKING));
     }
 
     @Test

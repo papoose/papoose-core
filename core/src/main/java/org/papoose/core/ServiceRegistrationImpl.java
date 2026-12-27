@@ -15,13 +15,16 @@ import java.util.Dictionary;
 import java.util.Enumeration;
 import java.util.Hashtable;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The framework implementation of {@link ServiceRegistration}. It holds the service properties, the
  * service ID, and a weak reference to the service registry.
  */
 public final class ServiceRegistrationImpl implements ServiceRegistration {
-    private final Dictionary<String, Object> properties;
+    /** The current service properties. A dictionary in this reference does not change. */
+    private final AtomicReference<Dictionary<String, Object>> properties;
+
     private final long serviceId;
     private final WeakReference<ServiceRegistry> serviceRegistry;
 
@@ -39,7 +42,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
         assert properties.get(Constants.SERVICE_RANKING) instanceof Integer;
         assert serviceRegistry != null;
 
-        this.properties = properties;
+        this.properties = new AtomicReference<>(properties);
         this.serviceId = (Long) properties.get(Constants.SERVICE_ID);
         this.serviceRegistry = new WeakReference<>(serviceRegistry);
     }
@@ -68,33 +71,24 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
 
             ServiceRegistry.rejectCaseVariants(properties);
 
-            Dictionary<String, Object> old = new Hashtable<>();
-
-            Enumeration<String> enumeration = this.properties.keys();
-            while (enumeration.hasMoreElements()) {
-                String key = enumeration.nextElement();
-                old.put(key, this.properties.get(key));
-            }
-
-            enumeration = this.properties.keys();
-            while (enumeration.hasMoreElements()) {
-                String key = enumeration.nextElement();
-                if (!Constants.OBJECTCLASS.equals(key) && !Constants.SERVICE_ID.equals(key)) {
-                    this.properties.remove(key);
-                }
-            }
+            Dictionary<String, Object> current = this.properties.get();
+            Dictionary<String, Object> replacement = new Hashtable<>();
+            replacement.put(Constants.OBJECTCLASS, current.get(Constants.OBJECTCLASS));
+            replacement.put(Constants.SERVICE_ID, serviceId);
 
             //noinspection unchecked
-            enumeration = properties.keys();
+            Enumeration<String> enumeration = properties.keys();
             while (enumeration.hasMoreElements()) {
                 String key = enumeration.nextElement();
                 if (!ServiceRegistry.isReservedKey(key)) {
-                    this.properties.put(key, properties.get(key));
+                    replacement.put(key, properties.get(key));
                 }
             }
-            if (this.properties.get(Constants.SERVICE_RANKING) == null) {
-                this.properties.put(Constants.SERVICE_RANKING, 0);
+            if (replacement.get(Constants.SERVICE_RANKING) == null) {
+                replacement.put(Constants.SERVICE_RANKING, 0);
             }
+
+            Dictionary<String, Object> old = this.properties.getAndSet(replacement);
 
             pinnedRegistry.setProperties(serviceId, old);
         } finally {
@@ -114,20 +108,22 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
 
     @Override
     public String toString() {
-        return Arrays.toString((Object[]) properties.get(Constants.OBJECTCLASS)) + "/" + serviceId;
+        return Arrays.toString((Object[]) properties.get().get(Constants.OBJECTCLASS))
+                + "/"
+                + serviceId;
     }
 
     /** The {@link ServiceReference} of the service of this registration. */
     public final class ServiceReferenceImpl implements ServiceReference {
         /** {@inheritDoc} */
         public Object getProperty(String key) {
-            return properties.get(key);
+            return properties.get().get(key);
         }
 
         /** {@inheritDoc} */
         public String[] getPropertyKeys() {
             List<String> keys = new ArrayList<>();
-            Enumeration<String> enumeration = properties.keys();
+            Enumeration<String> enumeration = properties.get().keys();
 
             while (enumeration.hasMoreElements()) {
                 keys.add(enumeration.nextElement());
@@ -167,7 +163,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
         }
 
         Dictionary<String, Object> getProperties() {
-            return properties;
+            return properties.get();
         }
 
         long getServiceId() {
@@ -233,7 +229,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
 
         @Override
         public String toString() {
-            return Arrays.toString((Object[]) properties.get(Constants.OBJECTCLASS))
+            return Arrays.toString((Object[]) properties.get().get(Constants.OBJECTCLASS))
                     + "/"
                     + serviceId;
         }
