@@ -740,11 +740,12 @@ public class BundleManager {
      * Loads the bundle stores and the archive stores from the store. The method removes each bundle
      * store that is marked as uninstalled from the store. A failure to remove one gives a log
      * message. The method installs a bundle for each other bundle store and fires an {@code
-     * INSTALLED} bundle event for it. The method increases the bundle counter to at least the
-     * highest bundle id that it loads.
+     * INSTALLED} bundle event for it. If the framework rejects a stored bundle, or if a loaded
+     * bundle has the same location or the same symbolic name and version, the method writes a log
+     * message, does not install the bundle, and keeps its bundle store. The method increases the
+     * bundle counter to at least the highest bundle id in the store.
      *
-     * @throws FatalError if the store cannot load the bundle stores, or if the method cannot load a
-     *     bundle
+     * @throws FatalError if the store cannot load the bundle stores
      */
     public void loadBundles() {
         List<BundleStore> bundleStores;
@@ -755,51 +756,65 @@ public class BundleManager {
         }
 
         for (BundleStore bundleStore : bundleStores) {
+            long bundleId = bundleStore.getBundleId();
+
+            while (bundleCounter.get() < bundleId) {
+                bundleCounter.incrementAndGet();
+            }
+
+            if (bundleStore.isUninstalled()) {
+                removeUninstalledBundleStore(bundleId);
+                continue;
+            }
+
             try {
-                while (bundleCounter.get() < bundleStore.getBundleId()) {
-                    bundleCounter.incrementAndGet();
-                }
-
-                long bundleId = bundleStore.getBundleId();
-
-                if (bundleStore.isUninstalled()) {
-                    removeUninstalledBundleStore(bundleId);
-                    continue;
-                }
-
-                String location = bundleStore.getLocation();
-                ArchiveStore archiveStore = store.loadArchiveStore(framework, bundleId);
-
-                BundleUtils.confirmRequiredExecutionEnvironment(
-                        framework, archiveStore.getBundleRequiredExecutionEnvironment());
-
-                BundleController bundle = new BundleController(framework, bundleStore);
-
-                Generation generation =
-                        BundleUtils.allocateGeneration(framework, bundle, archiveStore);
-
-                BundleUtils.confirmBootClasspathSupport(framework, generation);
-
-                bundle.getGenerations().put(archiveStore.getGeneration(), generation);
-                bundle.setCurrentGeneration(generation);
-
-                NameVersionKey key = obtainNameVersionKey(archiveStore);
-                if (key != null) {
-                    nameVersions.put(key, generation);
-                }
-                locations.put(location, bundle);
-                installedBundles.put(bundleId, bundle);
-                framework.getResolver().added(generation);
-
-                bundleStore.markModified();
-
-                generation.setState(Bundle.INSTALLED);
-
-                fireBundleEvent(new BundleEvent(BundleEvent.INSTALLED, bundle));
+                loadBundle(bundleStore);
             } catch (BundleException be) {
-                throw new FatalError("Unable to load bundles", be);
+                logger.log(Level.WARNING, "Unable to load bundle " + bundleId, be);
             }
         }
+    }
+
+    private void loadBundle(BundleStore bundleStore) throws BundleException {
+        long bundleId = bundleStore.getBundleId();
+        String location = bundleStore.getLocation();
+        ArchiveStore archiveStore = store.loadArchiveStore(framework, bundleId);
+        BundleController bundle = new BundleController(framework, bundleStore);
+
+        Generation generation;
+        NameVersionKey key;
+        try {
+            if (locations.containsKey(location)) {
+                throw new BundleException("Bundle already registered at location " + location);
+            }
+            key = obtainNameVersionKey(archiveStore);
+
+            BundleUtils.confirmRequiredExecutionEnvironment(
+                    framework, archiveStore.getBundleRequiredExecutionEnvironment());
+
+            generation = BundleUtils.allocateGeneration(framework, bundle, archiveStore);
+
+            BundleUtils.confirmBootClasspathSupport(framework, generation);
+        } catch (BundleException be) {
+            archiveStore.close();
+            throw be;
+        }
+
+        bundle.getGenerations().put(archiveStore.getGeneration(), generation);
+        bundle.setCurrentGeneration(generation);
+
+        if (key != null) {
+            nameVersions.put(key, generation);
+        }
+        locations.put(location, bundle);
+        installedBundles.put(bundleId, bundle);
+        framework.getResolver().added(generation);
+
+        bundleStore.markModified();
+
+        generation.setState(Bundle.INSTALLED);
+
+        fireBundleEvent(new BundleEvent(BundleEvent.INSTALLED, bundle));
     }
 
     private void removeUninstalledBundleStore(long bundleId) {
