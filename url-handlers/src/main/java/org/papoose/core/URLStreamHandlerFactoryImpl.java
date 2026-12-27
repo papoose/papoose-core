@@ -65,6 +65,7 @@ class URLStreamHandlerFactoryImpl implements URLStreamHandlerFactory {
                     if (clazz != null) {
                         builtIn |= JDK_PACKAGE_PREFIX.equals(packagePrefix);
                         handler = (URLStreamHandler) clazz.newInstance();
+                        break;
                     }
                 } catch (ReflectiveOperationException | ClassCastException ignore) {
                     // This package prefix has no usable handler class.

@@ -43,6 +43,18 @@ public class URLStreamHandlerFactoryImplTest {
     }
 
     @Test
+    public void usesFirstPackageThatHasHandler() {
+        System.setProperty(
+                PROPERTY, "org.papoose.core.testprotocol | org.papoose.core.testprotocol2");
+
+        URLStreamHandler handler =
+                new URLStreamHandlerFactoryImpl(new URLStreamHandlerServiceImpl())
+                        .createURLStreamHandler("papoosetest");
+
+        assertTrue(handler instanceof org.papoose.core.testprotocol.papoosetest.Handler);
+    }
+
+    @Test
     public void testUnsetProperty() {
         System.clearProperty(PROPERTY);
 

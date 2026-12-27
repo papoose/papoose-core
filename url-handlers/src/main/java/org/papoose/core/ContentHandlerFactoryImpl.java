@@ -54,6 +54,7 @@ class ContentHandlerFactoryImpl implements ContentHandlerFactory {
 
                     if (clazz != null) {
                         handler = (ContentHandler) clazz.newInstance();
+                        break;
                     }
                 } catch (ReflectiveOperationException | ClassCastException ignore) {
                     // This package prefix has no usable handler class.

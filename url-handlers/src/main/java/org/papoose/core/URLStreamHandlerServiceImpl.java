@@ -5,6 +5,7 @@ package org.papoose.core;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.Constants;
+import org.osgi.framework.Filter;
 import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.framework.ServiceEvent;
 import org.osgi.framework.ServiceListener;
@@ -17,10 +18,7 @@ import java.net.ContentHandler;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLConnection;
-import java.util.Collections;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
@@ -36,9 +34,9 @@ public class URLStreamHandlerServiceImpl {
     private static final URLStreamHandlerService URL_STREAM_HANDLER_NOT_FOUND =
             new URLStreamHandlerNotFound();
     private static final ContentHandler CONTENT_HANDLER_NOT_FOUND = new ContentHandlerNotFound();
-    private static final Map<String, Set<UrlStreamHandlerHolder>> urlHandlers =
+    private static final Map<ServiceReference, URLStreamHandlerService> urlHandlers =
             new ConcurrentHashMap<>();
-    private static final Map<String, Set<ContentHandlerHolder>> contentHandlers =
+    private static final Map<ServiceReference, ContentHandler> contentHandlers =
             new ConcurrentHashMap<>();
     private Papoose framework;
 
@@ -95,87 +93,45 @@ public class URLStreamHandlerServiceImpl {
             }
         }
 
-        BundleContext systemBundleContext = framework.getSystemBundleContext();
-
         try {
-            systemBundleContext.addServiceListener(
-                    new ServiceListener() {
-                        public void serviceChanged(ServiceEvent serviceEvent) {
-                            ServiceReference reference = serviceEvent.getServiceReference();
-
-                            URLStreamHandlerService service =
-                                    (URLStreamHandlerService)
-                                            URLStreamHandlerServiceImpl.this
-                                                    .framework
-                                                    .getSystemBundleContext()
-                                                    .getService(reference);
-                            UrlStreamHandlerHolder holder =
-                                    new UrlStreamHandlerHolder(
-                                            service,
-                                            (Integer)
-                                                    reference.getProperty(
-                                                            Constants.SERVICE_RANKING));
-
-                            String protocol =
-                                    (String)
-                                            serviceEvent
-                                                    .getServiceReference()
-                                                    .getProperty(URLConstants.URL_HANDLER_PROTOCOL);
-                            Set<UrlStreamHandlerHolder> holders =
-                                    getUrlStreamHandlerHolders(protocol);
-
-                            if (serviceEvent.getType() == ServiceEvent.UNREGISTERING) {
-                                holders.remove(holder);
-                            } else {
-                                holders.add(holder);
-                            }
-                        }
-                    },
-                    "(&(objectClass="
-                            + URLStreamHandlerService.class.getName()
-                            + ")("
-                            + URLConstants.URL_HANDLER_PROTOCOL
-                            + "=*))");
-
-            systemBundleContext.addServiceListener(
-                    new ServiceListener() {
-                        public void serviceChanged(ServiceEvent serviceEvent) {
-                            ServiceReference reference = serviceEvent.getServiceReference();
-
-                            ContentHandler handler =
-                                    (ContentHandler)
-                                            URLStreamHandlerServiceImpl.this
-                                                    .framework
-                                                    .getSystemBundleContext()
-                                                    .getService(reference);
-                            ContentHandlerHolder holder =
-                                    new ContentHandlerHolder(
-                                            handler,
-                                            (Integer)
-                                                    reference.getProperty(
-                                                            Constants.SERVICE_RANKING));
-
-                            String mimetype =
-                                    (String)
-                                            reference.getProperty(
-                                                    URLConstants.URL_CONTENT_MIMETYPE);
-                            Set<ContentHandlerHolder> holders = getContentHandlerHolders(mimetype);
-
-                            if (serviceEvent.getType() == ServiceEvent.UNREGISTERING) {
-                                holders.remove(holder);
-                            } else {
-                                holders.add(holder);
-                            }
-                        }
-                    },
-                    "(&(objectClass="
-                            + ContentHandler.class.getName()
-                            + ")("
-                            + URLConstants.URL_CONTENT_MIMETYPE
-                            + "=*))");
+            track(framework.getSystemBundleContext());
         } catch (InvalidSyntaxException ise) {
             throw new FatalError("Ugh, no idea why this failed");
         }
+    }
+
+    /**
+     * Adds the two service listeners that track URL stream handler services and content handler
+     * services.
+     *
+     * <p>The listeners get each matching service from {@code context} and keep it until the service
+     * is unregistered or no longer matches the listener filter. The tracked services are shared by
+     * all instances of this class.
+     *
+     * @param context the bundle context that the listeners use
+     * @throws InvalidSyntaxException if the context rejects a listener filter
+     */
+    void track(BundleContext context) throws InvalidSyntaxException {
+        String urlFilter =
+                "(&(objectClass="
+                        + URLStreamHandlerService.class.getName()
+                        + ")("
+                        + URLConstants.URL_HANDLER_PROTOCOL
+                        + "=*))";
+        String contentFilter =
+                "(&(objectClass="
+                        + ContentHandler.class.getName()
+                        + ")("
+                        + URLConstants.URL_CONTENT_MIMETYPE
+                        + "=*))";
+
+        Tracker<URLStreamHandlerService> urlTracker =
+                new Tracker<>(context, URLStreamHandlerService.class, urlHandlers, urlFilter);
+        Tracker<ContentHandler> contentTracker =
+                new Tracker<>(context, ContentHandler.class, contentHandlers, contentFilter);
+
+        context.addServiceListener(urlTracker, urlFilter);
+        context.addServiceListener(contentTracker, contentFilter);
     }
 
     /**
@@ -191,76 +147,184 @@ public class URLStreamHandlerServiceImpl {
     /**
      * Returns the URL stream handler service for a protocol.
      *
-     * <p>This method returns the service of the first holder in the holder set for the protocol.
+     * <p>Of the tracked services whose {@code url.handler.protocol} property names the protocol,
+     * this method returns the service with the highest service ranking. If two services have the
+     * same ranking, it returns the service with the lowest service ID. The property can be a {@code
+     * String} or a {@code String[]}. This method reads the properties at each call.
      *
      * @param protocol the URL protocol
-     * @return the URL stream handler service for the protocol
+     * @return the URL stream handler service for the protocol, or a handler that throws {@code
+     *     MalformedURLException} or {@code IllegalStateException} if no service matches
      */
     protected URLStreamHandlerService lookupUrlStreamHandler(String protocol) {
-        Set<UrlStreamHandlerHolder> handlerSet = getUrlStreamHandlerHolders(protocol);
-
-        URLStreamHandlerService handler = handlerSet.iterator().next().getService();
-
-        return handler;
-    }
-
-    /**
-     * Returns the set of URL stream handler holders for a protocol.
-     *
-     * <p>If no set exists for the protocol, this method creates a new set. The new set holds one
-     * holder with the not-found URL stream handler.
-     *
-     * @param protocol the URL protocol
-     * @return the set of URL stream handler holders for the protocol
-     */
-    protected Set<UrlStreamHandlerHolder> getUrlStreamHandlerHolders(String protocol) {
-        synchronized (urlHandlers) {
-            Set<UrlStreamHandlerHolder> handlerSet = urlHandlers.get(protocol);
-            if (handlerSet == null) {
-                urlHandlers.put(
-                        protocol, handlerSet = Collections.synchronizedSet(new TreeSet<>()));
-                handlerSet.add(new UrlStreamHandlerHolder(URL_STREAM_HANDLER_NOT_FOUND));
-            }
-
-            return handlerSet;
-        }
+        return lookup(
+                urlHandlers,
+                URLConstants.URL_HANDLER_PROTOCOL,
+                protocol,
+                URL_STREAM_HANDLER_NOT_FOUND);
     }
 
     /**
      * Returns the content handler for a MIME type.
      *
-     * <p>This method returns the handler of the first holder in the holder set for the MIME type.
+     * <p>Of the tracked services whose {@code url.content.mimetype} property names the MIME type,
+     * this method returns the service with the highest service ranking. If two services have the
+     * same ranking, it returns the service with the lowest service ID. The property can be a {@code
+     * String} or a {@code String[]}. This method reads the properties at each call.
      *
      * @param mimetype the MIME type
-     * @return the content handler for the MIME type
+     * @return the content handler for the MIME type, or a handler that returns the input stream of
+     *     the connection if no service matches
      */
     protected ContentHandler lookupContentHandler(String mimetype) {
-        Set<ContentHandlerHolder> handlerSet = getContentHandlerHolders(mimetype);
+        return lookup(
+                contentHandlers,
+                URLConstants.URL_CONTENT_MIMETYPE,
+                mimetype,
+                CONTENT_HANDLER_NOT_FOUND);
+    }
 
-        ContentHandler handler = handlerSet.iterator().next().getHandler();
+    private static <S> S lookup(
+            Map<ServiceReference, S> services, String key, String value, S notFound) {
+        ServiceReference best = null;
+        S result = notFound;
+        for (Map.Entry<ServiceReference, S> entry : services.entrySet()) {
+            ServiceReference reference = entry.getKey();
+            Object names = reference.getProperty(key);
 
-        return handler;
+            if (names(names, value) && (best == null || ranksBefore(reference, best))) {
+                best = reference;
+                result = entry.getValue();
+            }
+        }
+
+        return result;
+    }
+
+    private static boolean names(Object property, String value) {
+        if (property instanceof String) {
+            return value.equals(property);
+        }
+
+        if (property instanceof String[]) {
+            for (String name : (String[]) property) {
+                if (value.equals(name)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean ranksBefore(ServiceReference reference, ServiceReference other) {
+        int ranking = ranking(reference);
+        int otherRanking = ranking(other);
+        if (ranking != otherRanking) {
+            return ranking > otherRanking;
+        }
+
+        long id = (Long) reference.getProperty(Constants.SERVICE_ID);
+        long otherId = (Long) other.getProperty(Constants.SERVICE_ID);
+        return id < otherId;
+    }
+
+    private static int ranking(ServiceReference reference) {
+        Object ranking = reference.getProperty(Constants.SERVICE_RANKING);
+        return ranking instanceof Integer ? (Integer) ranking : 0;
     }
 
     /**
-     * Returns the set of content handler holders for a MIME type.
+     * A service listener that keeps the services of one type in a map.
      *
-     * <p>If no set exists for the MIME type, this method creates a new set. The new set holds one
-     * holder with the not-found content handler.
-     *
-     * @param mimetype the MIME type
-     * @return the set of content handler holders for the MIME type
+     * @param <S> the service type
      */
-    protected Set<ContentHandlerHolder> getContentHandlerHolders(String mimetype) {
-        synchronized (contentHandlers) {
-            Set<ContentHandlerHolder> handlerSet = contentHandlers.get(mimetype);
-            if (handlerSet == null) {
-                contentHandlers.put(
-                        mimetype, handlerSet = Collections.synchronizedSet(new TreeSet<>()));
-                handlerSet.add(new ContentHandlerHolder(CONTENT_HANDLER_NOT_FOUND));
+    private static final class Tracker<S> implements ServiceListener {
+        private final BundleContext context;
+        private final Class<S> type;
+        private final Map<ServiceReference, S> services;
+        private final Filter filter;
+
+        Tracker(
+                BundleContext context,
+                Class<S> type,
+                Map<ServiceReference, S> services,
+                String filter)
+                throws InvalidSyntaxException {
+            this.context = context;
+            this.type = type;
+            this.services = services;
+            this.filter = context.createFilter(filter);
+        }
+
+        /**
+         * Updates the map for a service event. A service that is registered and matches the filter
+         * goes into the map if it is an instance of the service type. An unregistering service, or
+         * a service that does not match the filter, goes out of the map.
+         *
+         * @param event the service event
+         */
+        public void serviceChanged(ServiceEvent event) {
+            ServiceReference reference = event.getServiceReference();
+
+            switch (event.getType()) {
+                case ServiceEvent.REGISTERED:
+                case ServiceEvent.MODIFIED:
+                case ServiceEvent.MODIFIED_ENDMATCH:
+                    update(reference);
+                    break;
+                case ServiceEvent.UNREGISTERING:
+                    remove(reference);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        // A different thread can change or unregister the service during the update. The update
+        // repeats until the state of the service is the same before and after it.
+        private void update(ServiceReference reference) {
+            boolean matched;
+            boolean matches = matches(reference);
+
+            do {
+                matched = matches;
+                if (matched) {
+                    add(reference);
+                } else {
+                    remove(reference);
+                }
+                matches = matches(reference);
+            } while (matches != matched);
+        }
+
+        // A reference of an unregistered service has no bundle.
+        private boolean matches(ServiceReference reference) {
+            return reference.getBundle() != null && filter.match(reference);
+        }
+
+        private void add(ServiceReference reference) {
+            if (services.containsKey(reference)) {
+                return;
             }
 
-            return handlerSet;
+            Object service = context.getService(reference);
+            if (!type.isInstance(service)) {
+                if (service != null) {
+                    context.ungetService(reference);
+                }
+                return;
+            }
+
+            if (services.putIfAbsent(reference, type.cast(service)) != null) {
+                context.ungetService(reference);
+            }
+        }
+
+        private void remove(ServiceReference reference) {
+            if (services.remove(reference) != null) {
+                context.ungetService(reference);
+            }
         }
     }
 }

@@ -4,20 +4,19 @@
 package org.papoose.core;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.ContentHandler;
 import java.net.URLConnection;
 
-/** */
+/** A content handler that returns the input stream of the connection as the content. */
 class ContentHandlerNotFound extends ContentHandler {
-    private static final InputStream EMPTY_STREAM =
-            new InputStream() {
-                public int read() throws IOException {
-                    return -1;
-                }
-            };
-
+    /**
+     * Returns the input stream of the connection.
+     *
+     * @param urlc the connection
+     * @return the input stream of the connection
+     * @throws IOException if the connection cannot open the input stream
+     */
     public Object getContent(URLConnection urlc) throws IOException {
-        return EMPTY_STREAM;
+        return urlc.getInputStream();
     }
 }

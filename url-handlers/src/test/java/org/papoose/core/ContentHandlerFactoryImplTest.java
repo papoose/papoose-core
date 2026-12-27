@@ -42,6 +42,18 @@ public class ContentHandlerFactoryImplTest {
     }
 
     @Test
+    public void usesFirstPackageThatHasHandler() {
+        System.setProperty(
+                PROPERTY, "org.papoose.core.testcontent | org.papoose.core.testcontent2");
+
+        ContentHandler handler =
+                new ContentHandlerFactoryImpl(new URLStreamHandlerServiceImpl())
+                        .createContentHandler("application/papoosetest");
+
+        assertTrue(handler instanceof org.papoose.core.testcontent.application.papoosetest);
+    }
+
+    @Test
     public void testUnsetProperty() {
         System.clearProperty(PROPERTY);
 
