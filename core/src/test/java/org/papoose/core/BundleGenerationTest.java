@@ -4,9 +4,14 @@
 package org.papoose.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 import org.osgi.framework.Bundle;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /** Tests {@link BundleGeneration}. */
 public class BundleGenerationTest {
@@ -25,5 +30,23 @@ public class BundleGenerationTest {
         generation.setState(state);
 
         assertEquals("state " + state, expected, generation.isResolved());
+    }
+
+    @Test
+    public void fragmentsCanChangeDuringAnIteration() {
+        BundleGeneration host = new BundleGeneration(null, null);
+        FragmentGeneration first = new FragmentGeneration(null, null);
+        FragmentGeneration second = new FragmentGeneration(null, null);
+        host.getFragments().add(first);
+        host.getFragments().add(second);
+
+        List<FragmentGeneration> seen = new ArrayList<>();
+        for (FragmentGeneration fragment : host.getFragments()) {
+            seen.add(fragment);
+            host.getFragments().clear();
+        }
+
+        assertEquals(Arrays.asList(first, second), seen);
+        assertTrue(host.getFragments().isEmpty());
     }
 }
