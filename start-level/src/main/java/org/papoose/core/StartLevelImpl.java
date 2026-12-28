@@ -172,11 +172,14 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      * @param desiredStartLevel the new active start level
      * @throws SecurityException if a security manager is installed and the caller does not have
      *     {@link AdminPermission#STARTLEVEL} for the System Bundle
+     * @throws IllegalArgumentException if {@code desiredStartLevel} is less than 1
      */
     @Override
     public void setStartLevel(int desiredStartLevel) {
         Bundle systemBundle = framework.getBundleManager().getBundle(0);
         SecurityUtils.checkAdminPermission(systemBundle, AdminPermission.STARTLEVEL);
+
+        checkStartLevel(desiredStartLevel);
 
         serialExecutor.execute(new SetStartLevel(desiredStartLevel, true));
     }
@@ -211,7 +214,8 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      * @param startLevel the new start level of the bundle
      * @throws SecurityException if a security manager is installed and the caller does not have
      *     {@link AdminPermission#EXECUTE} for the bundle
-     * @throws IllegalArgumentException if the bundle is the System Bundle
+     * @throws IllegalArgumentException if the bundle is the System Bundle, or if {@code startLevel}
+     *     is less than 1
      */
     @Override
     public void setBundleStartLevel(Bundle bundle, int startLevel) {
@@ -221,6 +225,8 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
             throw new IllegalArgumentException(
                     "Cannot change the start level of the System Bundle");
         }
+
+        checkStartLevel(startLevel);
 
         privileged(() -> store.setBundleStartLevel(bundle, startLevel));
 
@@ -243,13 +249,28 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      * @param initialBundleStartLevel the start level that the service gives to each new bundle
      * @throws SecurityException if a security manager is installed and the caller does not have
      *     {@link AdminPermission#STARTLEVEL} for the System Bundle
+     * @throws IllegalArgumentException if {@code initialBundleStartLevel} is less than 1
      */
     @Override
     public void setInitialBundleStartLevel(int initialBundleStartLevel) {
         Bundle systemBundle = framework.getBundleManager().getBundle(0);
         SecurityUtils.checkAdminPermission(systemBundle, AdminPermission.STARTLEVEL);
 
+        checkStartLevel(initialBundleStartLevel);
+
         privileged(() -> store.setInitialBundleStartLevel(initialBundleStartLevel));
+    }
+
+    /**
+     * Checks a start level that a caller of the service gives.
+     *
+     * @param startLevel the start level
+     * @throws IllegalArgumentException if {@code startLevel} is less than 1
+     */
+    private static void checkStartLevel(int startLevel) {
+        if (startLevel < 1) {
+            throw new IllegalArgumentException("Invalid start level: " + startLevel);
+        }
     }
 
     /**

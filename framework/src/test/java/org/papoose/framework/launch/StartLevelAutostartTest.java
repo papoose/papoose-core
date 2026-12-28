@@ -225,6 +225,56 @@ public class StartLevelAutostartTest {
     }
 
     @Test(timeout = 60000)
+    public void setStartLevelBelowOneThrowsIllegalArgumentException() throws Exception {
+        int activeLevel = startLevel.getStartLevel();
+        Bundle bundle = installPlain();
+        bundle.start();
+        assertEquals(Bundle.ACTIVE, bundle.getState());
+
+        for (int level : new int[] {0, -1}) {
+            try {
+                startLevel.setStartLevel(level);
+                fail("Expected IllegalArgumentException for start level " + level);
+            } catch (IllegalArgumentException expected) {
+                assertEquals(activeLevel, startLevel.getStartLevel());
+            }
+        }
+
+        setStartLevelAndWait(activeLevel);
+        assertEquals(activeLevel, startLevel.getStartLevel());
+        assertEquals(Bundle.ACTIVE, bundle.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void setBundleStartLevelBelowOneThrowsIllegalArgumentException() throws Exception {
+        Bundle bundle = installPlain();
+        int before = startLevel.getBundleStartLevel(bundle);
+
+        for (int level : new int[] {0, -1}) {
+            try {
+                startLevel.setBundleStartLevel(bundle, level);
+                fail("Expected IllegalArgumentException for start level " + level);
+            } catch (IllegalArgumentException expected) {
+                assertEquals(before, startLevel.getBundleStartLevel(bundle));
+            }
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void setInitialBundleStartLevelBelowOneThrowsIllegalArgumentException() {
+        int before = startLevel.getInitialBundleStartLevel();
+
+        for (int level : new int[] {0, -1}) {
+            try {
+                startLevel.setInitialBundleStartLevel(level);
+                fail("Expected IllegalArgumentException for start level " + level);
+            } catch (IllegalArgumentException expected) {
+                assertEquals(before, startLevel.getInitialBundleStartLevel());
+            }
+        }
+    }
+
+    @Test(timeout = 60000)
     public void frameworkStopStopsBundlesWhileStopping() throws Exception {
         String symbolicName = "recording";
         String stopped = RecordingActivator.STOPPED + symbolicName;
