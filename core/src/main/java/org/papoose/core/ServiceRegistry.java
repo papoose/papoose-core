@@ -862,7 +862,9 @@ class ServiceRegistry {
 
     /**
      * Gets the service object of a reference for a bundle. This method does not check the
-     * permissions of the caller.
+     * permissions of the caller. If the service is unregistered while the {@link ServiceFactory}
+     * makes the object, the method releases the object. The method does the same if the bundle's
+     * use of the service ends. The caller must not hold the registry lock.
      *
      * @param bundleController the bundle that uses the service
      * @param sr the reference of the service
@@ -897,8 +899,7 @@ class ServiceRegistry {
             if (service instanceof ServiceFactory) {
                 synchronized (lock) {
                     // The service or the use can end while this thread waits for the monitor.
-                    if (serviceEntries.get(serviceReference.getServiceId()) != entry
-                            || entry.getUsingBundles().get(bundleController) != reference) {
+                    if (!isInUse(entry, bundleController, reference)) {
                         return null;
                     }
 
@@ -919,20 +920,44 @@ class ServiceRegistry {
 
                     String[] objectClass = (String[]) sr.getProperty(Constants.OBJECTCLASS);
                     checkClasses(entry.getBundle(), service, objectClass);
-
-                    synchronized (lock) {
-                        reference.setService(service);
-                    }
                 } catch (Throwable t) {
                     framework
                             .getBundleManager()
                             .fireFrameworkEvent(
                                     new FrameworkEvent(FrameworkEvent.ERROR, bundleController, t));
-                    service = null;
+                    return null;
                 }
+
+                synchronized (lock) {
+                    // The service can be unregistered, or the use can end, while the factory runs.
+                    if (isInUse(entry, bundleController, reference)) {
+                        reference.setService(service);
+                        return service;
+                    }
+                }
+
+                releaseFactoryService(entry, bundleController, service);
+                return null;
             }
             return service;
         }
+    }
+
+    /**
+     * Returns whether a use of a service is current. A use is current if the service is registered
+     * and the bundle has that use. The caller must hold {@link #lock}.
+     *
+     * @param entry the entry of the service
+     * @param bundle the bundle that uses the service
+     * @param reference the use of the service
+     * @return {@code true} if the use is current
+     */
+    private boolean isInUse(
+            ServiceEntry entry, BundleController bundle, BundleServiceReference reference) {
+        long serviceId = entry.getRegistration().getServiceId();
+
+        return serviceEntries.get(serviceId) == entry
+                && entry.getUsingBundles().get(bundle) == reference;
     }
 
     /**
