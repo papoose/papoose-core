@@ -953,7 +953,12 @@ public class BundleManager {
             if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) {
                 throw new BundleException("Timeout waiting for bundle to start");
             }
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new BundleException("Interrupted while waiting to start bundle", ie);
+        }
 
+        try {
             if (bundleGeneration.getState() != Bundle.STARTING) {
                 return;
             }
@@ -1024,9 +1029,6 @@ public class BundleManager {
             fireBundleEvent(new BundleEvent(BundleEvent.STOPPED, bundleController));
 
             throw new BundleException(error + " for " + bundleActivatorClassName, throwable);
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            throw new BundleException("Interrupted while waiting to start bundle", ie);
         } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
@@ -1058,7 +1060,12 @@ public class BundleManager {
             if (!bundleGeneration.getLock().writeLock().tryLock(10000, TimeUnit.MILLISECONDS)) {
                 throw new BundleException("Timeout waiting for bundle to stop");
             }
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new BundleException("Interrupted while waiting to stop bundle", ie);
+        }
 
+        try {
             BundleController bundleController = bundleGeneration.getBundleController();
 
             if ((options & Bundle.STOP_TRANSIENT) == 0) {
@@ -1101,9 +1108,6 @@ public class BundleManager {
             if (throwable != null) {
                 throw new BundleException("Errors stopping bundle", throwable);
             }
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            throw new BundleException("Interrupted while waiting to stop bundle", ie);
         } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
@@ -1184,7 +1188,12 @@ public class BundleManager {
             if (lock != null && !lock.tryLock(10000, TimeUnit.MILLISECONDS)) {
                 throw new BundleException("Timeout waiting for bundle to start");
             }
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new BundleException("Interrupted while waiting to start bundle", ie);
+        }
 
+        try {
             if (currentGeneration.getState() == Bundle.ACTIVE) {
                 try {
                     beginStop((BundleGeneration) currentGeneration, 0);
@@ -1276,9 +1285,6 @@ public class BundleManager {
                 fireBundleEvent(
                         new BundleEvent(BundleEvent.UNRESOLVED, fragment.getBundleController()));
             }
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            throw new BundleException("Interrupted while waiting to start bundle", ie);
         } finally {
             if (lock != null) {
                 lock.unlock();
