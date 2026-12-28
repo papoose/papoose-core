@@ -6,6 +6,7 @@ package org.papoose.core;
 import org.apache.xbean.classloader.ResourceLocation;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleActivator;
+import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleEvent;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.BundleListener;
@@ -33,6 +34,8 @@ import org.papoose.core.util.SecurityUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.security.PrivilegedExceptionAction;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -255,6 +258,30 @@ public class BundleManager {
      */
     public BundleController getBundle(long bundleId) {
         return installedBundles.get(bundleId);
+    }
+
+    /**
+     * Returns whether this framework instance created a bundle. The {@code Framework} object of
+     * this framework instance is not a {@link BundleController}. The bundle context of that object
+     * is the context of the system bundle.
+     *
+     * @param bundle the bundle, or {@code null}
+     * @return {@code true} if this framework instance created the bundle. An uninstalled bundle
+     *     also gives {@code true}.
+     */
+    public boolean isOwnBundle(Bundle bundle) {
+        if (bundle == null) {
+            return false;
+        }
+
+        if (bundle instanceof BundleController) {
+            return ((BundleController) bundle).getFramework() == framework;
+        }
+
+        PrivilegedAction<BundleContext> action = bundle::getBundleContext;
+        BundleContext context = AccessController.doPrivileged(action);
+
+        return context != null && context.getBundle() == getBundle(0);
     }
 
     /**

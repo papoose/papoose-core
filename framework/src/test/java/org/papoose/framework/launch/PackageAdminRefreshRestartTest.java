@@ -17,8 +17,12 @@ import org.junit.rules.TemporaryFolder;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleEvent;
+import org.osgi.framework.BundleException;
+import org.osgi.framework.Constants;
 import org.osgi.framework.FrameworkEvent;
+import org.osgi.framework.ServiceFactory;
 import org.osgi.framework.ServiceReference;
+import org.osgi.framework.ServiceRegistration;
 import org.osgi.framework.SynchronousBundleListener;
 import org.osgi.framework.launch.Framework;
 import org.osgi.service.packageadmin.PackageAdmin;
@@ -28,6 +32,8 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Dictionary;
+import java.util.Hashtable;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -161,6 +167,27 @@ public class PackageAdminRefreshRestartTest {
         assertEquals(Bundle.STARTING, lazy.getState());
     }
 
+    @Test(timeout = 60000)
+    public void refreshCompletesWhenABundleIsUninstalledBeforeItsStartLevelIsRead()
+            throws Exception {
+        Bundle exporter = install("exporter", "Export-Package", SHARED_PACKAGE);
+        Bundle removed = install("removed", "Import-Package", SHARED_PACKAGE);
+        Bundle importer = install("importer", "Import-Package", SHARED_PACKAGE);
+        exporter.start();
+        removed.start();
+        importer.start();
+        Dictionary<String, Object> properties = new Hashtable<>();
+        properties.put(Constants.SERVICE_RANKING, 1);
+        UninstallingFactory factory = new UninstallingFactory(removed, startLevel);
+        context.registerService(StartLevel.class.getName(), factory, properties);
+
+        refreshAndWait(exporter);
+
+        assertEquals(Bundle.UNINSTALLED, removed.getState());
+        assertEquals(Bundle.ACTIVE, exporter.getState());
+        assertEquals(Bundle.ACTIVE, importer.getState());
+    }
+
     private List<String> refreshStartLevelFixture() throws Exception {
         CountDownLatch changed = new CountDownLatch(1);
         context.addFrameworkListener(
@@ -254,5 +281,30 @@ public class PackageAdminRefreshRestartTest {
         packageAdmin.refreshPackages(new Bundle[] {bundle});
 
         assertTrue(refreshed.await(30, TimeUnit.SECONDS));
+    }
+
+    /** Uninstalls a bundle. Then the factory supplies the Start Level service. */
+    private static class UninstallingFactory implements ServiceFactory {
+        private final Bundle bundle;
+        private final StartLevel startLevel;
+
+        UninstallingFactory(Bundle bundle, StartLevel startLevel) {
+            this.bundle = bundle;
+            this.startLevel = startLevel;
+        }
+
+        @Override
+        public Object getService(Bundle user, ServiceRegistration registration) {
+            try {
+                bundle.uninstall();
+            } catch (BundleException e) {
+                throw new IllegalStateException(e);
+            }
+
+            return startLevel;
+        }
+
+        @Override
+        public void ungetService(Bundle user, ServiceRegistration registration, Object service) {}
     }
 }

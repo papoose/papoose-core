@@ -45,6 +45,7 @@ public class StartLevelAutostartTest {
     private static final int BUNDLE_LEVEL = 3;
 
     @Rule public final TemporaryFolder storage = new TemporaryFolder();
+    @Rule public final TemporaryFolder otherStorage = new TemporaryFolder();
 
     private Framework framework;
     private BundleContext context;
@@ -221,6 +222,53 @@ public class StartLevelAutostartTest {
             fail("Expected IllegalArgumentException");
         } catch (IllegalArgumentException expected) {
             assertEquals(0, startLevel.getBundleStartLevel(systemBundle));
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void frameworkObjectHasStartLevelZero() {
+        assertEquals(0, startLevel.getBundleStartLevel(framework));
+    }
+
+    @Test(timeout = 60000)
+    public void uninstalledBundleIsRejected() throws Exception {
+        Bundle bundle = installPlain();
+        bundle.uninstall();
+
+        assertBundleRejected(bundle);
+    }
+
+    @Test(timeout = 60000)
+    public void bundlesOfADifferentFrameworkAreRejected() throws Exception {
+        Framework other = TestBundles.startFrameworkWithServices(otherStorage.getRoot());
+        try {
+            BundleContext otherContext = other.getBundleContext();
+            Manifest foreignManifest = manifest("foreign");
+            InputStream foreignJar = jar(foreignManifest);
+            Bundle foreign = otherContext.installBundle("test:foreign", foreignJar);
+
+            assertBundleRejected(foreign);
+            assertBundleRejected(otherContext.getBundle());
+            assertBundleRejected(other);
+        } finally {
+            other.stop();
+            other.waitForStop(0);
+        }
+    }
+
+    private void assertBundleRejected(Bundle bundle) {
+        try {
+            startLevel.setBundleStartLevel(bundle, BUNDLE_LEVEL);
+            fail("setBundleStartLevel must reject the bundle");
+        } catch (IllegalArgumentException expected) {
+            assertNotNull(expected);
+        }
+
+        try {
+            startLevel.getBundleStartLevel(bundle);
+            fail("getBundleStartLevel must reject the bundle");
+        } catch (IllegalArgumentException expected) {
+            assertNotNull(expected);
         }
     }
 

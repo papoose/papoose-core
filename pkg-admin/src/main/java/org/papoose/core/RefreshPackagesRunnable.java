@@ -393,7 +393,12 @@ public class RefreshPackagesRunnable implements Runnable {
             }
 
             for (Restart restart : restarts) {
-                restart.startLevel = startLevel.getBundleStartLevel(restart.bundle);
+                try {
+                    restart.startLevel = startLevel.getBundleStartLevel(restart.bundle);
+                } catch (IllegalArgumentException e) {
+                    // The bundle is uninstalled and has no start level. The restart keeps level 1.
+                    LOGGER.log(Level.FINE, "Bundle has no start level", e);
+                }
             }
         } finally {
             context.ungetService(reference);

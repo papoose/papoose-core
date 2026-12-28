@@ -131,7 +131,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         synchronized (lock) {
             BundleController bundleController = bundle.getBundleController();
 
-            if (startLevel < getBundleStartLevel(bundleController)) {
+            if (startLevel < readBundleStartLevel(bundleController)) {
                 if ((options & Bundle.START_TRANSIENT) != 0) {
                     throw new BundleException("The start level of the bundle is not met");
                 }
@@ -189,9 +189,23 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      *
      * @param bundle the bundle
      * @return the start level of the bundle
+     * @throws IllegalArgumentException if the bundle is uninstalled, or if a different framework
+     *     instance created the bundle
      */
     @Override
     public int getBundleStartLevel(Bundle bundle) {
+        checkBundle(bundle);
+
+        return readBundleStartLevel(bundle);
+    }
+
+    /**
+     * Reads the start level of a bundle. The method also accepts an uninstalled bundle.
+     *
+     * @param bundle a bundle of this framework instance
+     * @return the start level of the bundle, or 0 for the System Bundle
+     */
+    private int readBundleStartLevel(Bundle bundle) {
         if (bundle.getBundleId() == 0) {
             return 0;
         }
@@ -214,12 +228,15 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
      * @param startLevel the new start level of the bundle
      * @throws SecurityException if a security manager is installed and the caller does not have
      *     {@link AdminPermission#EXECUTE} for the bundle
-     * @throws IllegalArgumentException if the bundle is the System Bundle, or if {@code startLevel}
-     *     is less than 1
+     * @throws IllegalArgumentException if the bundle is the System Bundle, if the bundle is
+     *     uninstalled, if a different framework instance created the bundle, or if {@code
+     *     startLevel} is less than 1
      */
     @Override
     public void setBundleStartLevel(Bundle bundle, int startLevel) {
         SecurityUtils.checkAdminPermission(bundle, AdminPermission.EXECUTE);
+
+        checkBundle(bundle);
 
         if (bundle.getBundleId() == 0) {
             throw new IllegalArgumentException(
@@ -259,6 +276,25 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
         checkStartLevel(initialBundleStartLevel);
 
         privileged(() -> store.setInitialBundleStartLevel(initialBundleStartLevel));
+    }
+
+    /**
+     * Checks a bundle that a caller of the service gives.
+     *
+     * @param bundle the bundle
+     * @throws IllegalArgumentException if the bundle is uninstalled, or if a different framework
+     *     instance created the bundle
+     */
+    private void checkBundle(Bundle bundle) {
+        BundleManager manager = framework.getBundleManager();
+        if (!manager.isOwnBundle(bundle)) {
+            throw new IllegalArgumentException(
+                    "Bundle was not created by this framework instance: " + bundle);
+        }
+
+        if (bundle.getState() == Bundle.UNINSTALLED) {
+            throw new IllegalArgumentException("Bundle is uninstalled: " + bundle);
+        }
     }
 
     /**
@@ -432,7 +468,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
                     return;
                 }
 
-                if (getBundleStartLevel(bundle) <= startLevel) {
+                if (readBundleStartLevel(bundle) <= startLevel) {
                     startPersistent(bundleManager, bundle);
                 } else {
                     stopTransient(bundleManager, bundle);
@@ -469,7 +505,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
                     startLevel++;
 
                     for (BundleController bundle : bundles) {
-                        if (startLevel == getBundleStartLevel(bundle)) {
+                        if (startLevel == readBundleStartLevel(bundle)) {
                             startPersistent(bundleManager, bundle);
                         }
                     }
@@ -479,7 +515,7 @@ public class StartLevelImpl implements StartManager, StartLevel, SynchronousBund
 
                 while (startLevel > desiredStartLevel) {
                     for (BundleController bundle : bundles) {
-                        if (startLevel == getBundleStartLevel(bundle)) {
+                        if (startLevel == readBundleStartLevel(bundle)) {
                             stopTransient(bundleManager, bundle);
                         }
                     }
