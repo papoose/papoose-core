@@ -872,8 +872,8 @@ class ServiceRegistry {
      *
      * @param bundleController the bundle that uses the service
      * @param sr the reference of the service
-     * @return the service object, or {@code null} if the service is unregistered or its {@link
-     *     ServiceFactory} fails
+     * @return the service object, or {@code null} if the service is unregistered, if its {@link
+     *     ServiceFactory} fails, or if the services of the bundle are released during the call
      */
     private Object obtainService(BundleController bundleController, ServiceReference sr) {
         ServiceRegistrationImpl.ServiceReferenceImpl serviceReference =
@@ -901,8 +901,18 @@ class ServiceRegistry {
         synchronized (reference) {
             Object service = entry.getService();
             if (service instanceof ServiceFactory) {
-                if (reference.getCount() > 1) {
-                    return reference.getService();
+                synchronized (lock) {
+                    // The service or the use can end while this thread waits for the monitor.
+                    if (serviceEntries.get(serviceReference.getServiceId()) != entry
+                            || entry.getUsingBundles().get(bundleController) != reference) {
+                        return null;
+                    }
+
+                    if (reference.isFactoryCalled()) {
+                        return reference.getService();
+                    }
+
+                    reference.setFactoryCalled(true);
                 }
 
                 try {
@@ -916,7 +926,9 @@ class ServiceRegistry {
                     String[] objectClass = (String[]) sr.getProperty(Constants.OBJECTCLASS);
                     checkClasses(entry.getBundle(), service, objectClass);
 
-                    reference.setService(service);
+                    synchronized (lock) {
+                        reference.setService(service);
+                    }
                 } catch (Throwable t) {
                     framework
                             .getBundleManager()
@@ -929,60 +941,111 @@ class ServiceRegistry {
         }
     }
 
+    /**
+     * Decrements the use count of a service for a bundle. If the use count becomes zero, the method
+     * releases the service and the bundle is not a user of the service after the call. For a
+     * service from a {@link ServiceFactory}, the release calls {@link ServiceFactory#ungetService}
+     * on this thread. The caller must not hold the registry lock.
+     *
+     * @param bundleController the bundle that uses the service
+     * @param serviceReference the reference of the service
+     * @return {@code false} if the service is unregistered or the use count is zero, else {@code
+     *     true}
+     */
     public boolean ungetService(
             BundleController bundleController, ServiceReference serviceReference) {
+        ServiceEntry entry;
+        BundleServiceReference reference;
+
         synchronized (lock) {
-            @SuppressWarnings({"SuspiciousMethodCalls"})
-            ServiceEntry entry =
-                    serviceEntries.get(serviceReference.getProperty(Constants.SERVICE_ID));
+            //noinspection SuspiciousMethodCalls
+            entry = serviceEntries.get(serviceReference.getProperty(Constants.SERVICE_ID));
 
             if (entry == null) {
                 return false;
             }
 
-            BundleServiceReference reference = entry.getUsingBundles().get(bundleController);
+            reference = entry.getUsingBundles().get(bundleController);
 
-            if (reference == null) {
+            if (reference == null || reference.getCount() == 0) {
                 return false;
             }
 
             reference.decrement();
 
-            if (reference.getCount() == 0) {
-                Object service = reference.getService();
-                if (service != null) {
-                    releaseFactoryService(entry, bundleController, service);
+            if (reference.getCount() > 0) {
+                return true;
+            }
+        }
+
+        releaseUnused(entry, bundleController, reference);
+
+        return true;
+    }
+
+    /**
+     * Releases the service of a bundle, if its use count is zero. The method holds the monitor of
+     * the reference while it calls the factory. Thus, a {@code getService} call of the bundle on a
+     * different thread gets a new object from the factory only after the release. If the use count
+     * is not zero after the factory call, the bundle stays a user of the service.
+     */
+    private void releaseUnused(
+            ServiceEntry entry, BundleController bundle, BundleServiceReference reference) {
+        //noinspection SynchronizationOnLocalVariableOrMethodParameter
+        synchronized (reference) {
+            Object service;
+
+            synchronized (lock) {
+                if (reference.getCount() > 0) {
+                    return;
                 }
-                entry.getUsingBundles().remove(bundleController);
+
+                service = reference.takeService();
+                reference.setFactoryCalled(false);
             }
 
-            return true;
+            try {
+                if (service != null) {
+                    releaseFactoryService(entry, bundle, service);
+                }
+            } finally {
+                synchronized (lock) {
+                    if (reference.getCount() == 0) {
+                        entry.getUsingBundles().remove(bundle, reference);
+                    }
+                }
+            }
         }
     }
 
     /**
-     * Releases each service that a bundle uses. For a service from a {@link ServiceFactory}, the
-     * method calls {@link ServiceFactory#ungetService}. A {@code Throwable} from the factory gives
-     * a framework {@code ERROR} event. After the call, the bundle is not a user of the service.
+     * Releases each service that a bundle uses. The bundle is not a user of the services when the
+     * method calls {@link ServiceFactory#ungetService} for each service from a {@link
+     * ServiceFactory}. A {@code Throwable} from the factory gives a framework {@code ERROR} event.
+     * The caller must not hold the registry lock.
      *
      * @param bundleController the bundle that uses the services
      */
     public void ungetService(BundleController bundleController) {
+        Map<ServiceEntry, Object> services = new HashMap<>();
+
         synchronized (lock) {
             for (ServiceEntry entry : serviceEntries.values()) {
-                BundleServiceReference reference = entry.getUsingBundles().get(bundleController);
+                BundleServiceReference reference = entry.getUsingBundles().remove(bundleController);
 
                 if (reference == null) {
                     continue;
                 }
 
-                Object service = reference.getService();
+                Object service = reference.takeService();
                 if (service != null) {
-                    releaseFactoryService(entry, bundleController, service);
+                    services.put(entry, service);
                 }
-
-                entry.getUsingBundles().remove(bundleController);
             }
+        }
+
+        for (Map.Entry<ServiceEntry, Object> used : services.entrySet()) {
+            releaseFactoryService(used.getKey(), bundleController, used.getValue());
         }
     }
 
@@ -1036,7 +1099,6 @@ class ServiceRegistry {
         }
 
         try {
-            Map<BundleController, BundleServiceReference> bundles = entry.getUsingBundles();
             ServiceRegistrationImpl serviceRegistration = entry.getRegistration();
             framework
                     .getBundleManager()
@@ -1045,13 +1107,19 @@ class ServiceRegistry {
                                     ServiceEvent.UNREGISTERING,
                                     serviceRegistration.getReference()));
 
-            for (Map.Entry<BundleController, BundleServiceReference> using : bundles.entrySet()) {
-                BundleController bundle = using.getKey();
-                BundleServiceReference bsr = using.getValue();
-                Object service = bsr.getService();
-                if (service != null) {
-                    releaseFactoryService(entry, bundle, service);
+            Map<BundleController, Object> services = new HashMap<>();
+            synchronized (lock) {
+                for (Map.Entry<BundleController, BundleServiceReference> using :
+                        entry.getUsingBundles().entrySet()) {
+                    Object service = using.getValue().takeService();
+                    if (service != null) {
+                        services.put(using.getKey(), service);
+                    }
                 }
+            }
+
+            for (Map.Entry<BundleController, Object> used : services.entrySet()) {
+                releaseFactoryService(entry, used.getKey(), used.getValue());
             }
         } finally {
             removing.set(oldEntry);
@@ -1066,8 +1134,8 @@ class ServiceRegistry {
      * framework. A {@link VirtualMachineError} or {@link ThreadDeath} from the factory goes to the
      * caller. The method reports any other {@code Throwable} from the factory as a {@link
      * FrameworkEvent} of type {@code ERROR} for the bundle, and does not give it to the caller. If
-     * the method cannot fire the event, it logs the {@code Throwable} as a warning. The caller can
-     * hold the registry lock.
+     * the method cannot fire the event, it logs the {@code Throwable} as a warning. The caller must
+     * not hold the registry lock.
      */
     private void releaseFactoryService(
             ServiceEntry entry, BundleController bundle, Object service) {
@@ -1383,8 +1451,14 @@ class ServiceRegistry {
         }
     }
 
+    /**
+     * The use of a service by a bundle. The registry lock guards the fields. The monitor of this
+     * object serializes the factory calls that get and release the service object. The lock order
+     * is this monitor first, then the registry lock.
+     */
     private static class BundleServiceReference {
         private int count;
+        private boolean factoryCalled;
         private Object service;
 
         public void increment() {
@@ -1399,12 +1473,33 @@ class ServiceRegistry {
             return count;
         }
 
+        /** Returns whether the factory was called for the current use of the service. */
+        boolean isFactoryCalled() {
+            return factoryCalled;
+        }
+
+        void setFactoryCalled(boolean factoryCalled) {
+            this.factoryCalled = factoryCalled;
+        }
+
         public Object getService() {
             return service;
         }
 
         public void setService(Object service) {
             this.service = service;
+        }
+
+        /**
+         * Removes the service object. Only one caller gets the object.
+         *
+         * @return the service object from the factory, or {@code null} if there is none
+         */
+        Object takeService() {
+            Object taken = service;
+            service = null;
+
+            return taken;
         }
     }
 }
