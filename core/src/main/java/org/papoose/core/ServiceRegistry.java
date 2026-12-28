@@ -1004,16 +1004,31 @@ class ServiceRegistry {
     }
 
     public void unregister(long serviceId) {
+        if (!unregisterIfRegistered(serviceId)) {
+            throw new IllegalStateException("Service has already be unregistered");
+        }
+    }
+
+    /**
+     * Unregisters a service, if it is registered. The method fires the {@code UNREGISTERING} event
+     * and releases the factory services on this thread. The caller must not hold the registry lock.
+     *
+     * @param serviceId the service ID
+     * @return {@code true} if this call unregistered the service, or {@code false} if the service
+     *     was not registered
+     */
+    private boolean unregisterIfRegistered(long serviceId) {
         ServiceEntry oldEntry;
         ServiceEntry entry;
 
         synchronized (lock) {
-            oldEntry = removing.get();
-            removing.set(entry = serviceEntries.get(serviceId));
-
+            entry = serviceEntries.get(serviceId);
             if (entry == null) {
-                throw new IllegalStateException("Service has already be unregistered");
+                return false;
             }
+
+            oldEntry = removing.get();
+            removing.set(entry);
 
             serviceEntries.remove(serviceId);
             removeFromObjectClassIndex(entry);
@@ -1041,6 +1056,8 @@ class ServiceRegistry {
         } finally {
             removing.set(oldEntry);
         }
+
+        return true;
     }
 
     /**
@@ -1080,23 +1097,27 @@ class ServiceRegistry {
         }
     }
 
+    /**
+     * Unregisters the services that a bundle has at the time of the call. The caller must not hold
+     * the registry lock. A service that a listener or a different thread unregisters during this
+     * call is skipped.
+     *
+     * @param bundleController the bundle that registered the services
+     */
     public void unregister(BundleController bundleController) {
-        Set<ServiceEntry> entries = new HashSet<>();
+        List<Long> serviceIds = new ArrayList<>();
 
         synchronized (lock) {
             for (ServiceEntry entry : serviceEntries.values()) {
                 if (entry.getBundle() == bundleController) {
-                    entries.add(entry);
+                    ServiceRegistrationImpl registration = entry.getRegistration();
+                    serviceIds.add(registration.getServiceId());
                 }
             }
+        }
 
-            for (ServiceEntry entry : entries) {
-                unregister(
-                        (Long)
-                                entry.getRegistration()
-                                        .getReference()
-                                        .getProperty(Constants.SERVICE_ID));
-            }
+        for (long serviceId : serviceIds) {
+            unregisterIfRegistered(serviceId);
         }
     }
 
