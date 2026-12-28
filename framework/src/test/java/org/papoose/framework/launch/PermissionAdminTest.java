@@ -109,6 +109,19 @@ public class PermissionAdminTest {
     }
 
     @Test(timeout = 60000)
+    public void codeLoadedBeforeUpdateUsesPermissionsSetAfterUpdate() throws Exception {
+        Bundle bundle = installBundle("code");
+        ProtectionDomain domain = domainOf(bundle);
+        InputStream update = jar(manifest("code"), Marker.class);
+        bundle.update(update);
+
+        permissionAdmin.setPermissions("test:code", READ_A);
+
+        assertTrue(domain.implies(new PropertyPermission("a", "read")));
+        assertFalse(domain.implies(new PropertyPermission("b", "read")));
+    }
+
+    @Test(timeout = 60000)
     public void codeOfBundleUsesPermissionsOfItsLocation() throws Exception {
         Bundle one = installBundle("one");
         Bundle two = installBundle("two");

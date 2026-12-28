@@ -51,6 +51,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -72,6 +73,7 @@ public class BundleManager {
     private final Papoose framework;
     private final Store store;
     private volatile ProtectionDomainFactory protectionDomainFactory;
+    private volatile Consumer<Generation> permissionAssigner = generation -> {};
     private final AtomicLong bundleCounter = new AtomicLong(0);
 
     /** The wires that use an export of a fragment, mapped to the host that the wire goes to. */
@@ -105,6 +107,15 @@ public class BundleManager {
 
     ProtectionDomainFactory getProtectionDomainFactory() {
         return protectionDomainFactory;
+    }
+
+    /**
+     * Sets the action that gives a new generation its protection domain. The bundle manager calls
+     * the action for each generation of an installed, loaded or updated bundle, before other code
+     * can get the generation. The calling thread can hold the write lock of this bundle manager.
+     */
+    void setPermissionAssigner(Consumer<Generation> permissionAssigner) {
+        this.permissionAssigner = permissionAssigner;
     }
 
     /**
@@ -387,8 +398,7 @@ public class BundleManager {
 
                 bundle = new BundleController(framework, bundleStore);
 
-                Generation generation =
-                        BundleUtils.allocateGeneration(framework, bundle, archiveStore);
+                Generation generation = allocateGeneration(bundle, archiveStore);
 
                 bundle.getGenerations().put(archiveStore.getGeneration(), generation);
                 bundle.setCurrentGeneration(generation);
@@ -441,6 +451,23 @@ public class BundleManager {
         fireBundleEvent(new BundleEvent(BundleEvent.INSTALLED, bundle));
 
         return bundle;
+    }
+
+    /**
+     * Creates a generation and gives it its protection domain. The method calls the permission
+     * assigner with the permissions of the framework, not of the caller.
+     */
+    private Generation allocateGeneration(BundleController bundle, ArchiveStore archiveStore)
+            throws BundleException {
+        Generation generation = BundleUtils.allocateGeneration(framework, bundle, archiveStore);
+
+        privileged(
+                () -> {
+                    permissionAssigner.accept(generation);
+                    return null;
+                });
+
+        return generation;
     }
 
     /**
@@ -792,7 +819,7 @@ public class BundleManager {
             BundleUtils.confirmRequiredExecutionEnvironment(
                     framework, archiveStore.getBundleRequiredExecutionEnvironment());
 
-            generation = BundleUtils.allocateGeneration(framework, bundle, archiveStore);
+            generation = allocateGeneration(bundle, archiveStore);
 
             BundleUtils.confirmBootClasspathSupport(framework, generation);
         } catch (BundleException be) {
@@ -1484,7 +1511,7 @@ public class BundleManager {
             BundleUtils.confirmRequiredExecutionEnvironment(
                     framework, archiveStore.getBundleRequiredExecutionEnvironment());
 
-            newGeneration = BundleUtils.allocateGeneration(framework, bundle, archiveStore);
+            newGeneration = allocateGeneration(bundle, archiveStore);
 
             bundle.getGenerations().put(archiveStore.getGeneration(), newGeneration);
             bundle.setCurrentGeneration(newGeneration);
