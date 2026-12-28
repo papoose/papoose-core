@@ -615,9 +615,10 @@ class ArchiveFileStore extends AbstractArchiveStore {
             this.location = location;
 
             try {
-                FileUtils.buildDirectoriesFromFilePath(tmp, entry.getName(), '/');
                 File jarLocation = new File(tmp, Util.strip(entry.getName()));
+                requireBelowTmp(jarLocation);
 
+                FileUtils.buildDirectoriesFromFilePath(tmp, entry.getName(), '/');
                 Util.copy(archive.getInputStream(entry), new FileOutputStream(jarLocation));
 
                 this.jarFile = new JarFile(jarLocation, false);
