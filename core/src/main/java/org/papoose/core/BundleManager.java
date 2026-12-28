@@ -1988,10 +1988,10 @@ public class BundleManager {
      * Delivers a service event to the service listeners of the installed bundles. The method skips
      * a bundle in the {@code UNINSTALLED} state. The method also skips a bundle that does not have
      * {@link ServicePermission#GET} for the service reference. A filter in a service permission can
-     * match the properties of the service and of its registering bundle. For each class name of the
-     * service, the method gives the event to the listeners for all services of the bundle. The
-     * other service listeners of the bundle get the event only if the service reference is
-     * assignable to the bundle for that class.
+     * match the properties of the service and of its registering bundle. The method gives the event
+     * one time to each listener for all services of the bundle. The other service listeners of the
+     * bundle get the event one time, and only if the service reference is assignable to the bundle
+     * for one or more class names of the service.
      *
      * @param event the service event
      */
@@ -2005,18 +2005,27 @@ public class BundleManager {
                 continue;
             }
 
-            for (String clazz : classes) {
-                if (!bundle.hasPermission(permission)) {
-                    continue;
-                }
+            if (!bundle.hasPermission(permission)) {
+                continue;
+            }
 
-                fireServiceEvent(event, bundle.getAllServiceListeners(), bundle);
+            fireServiceEvent(event, bundle.getAllServiceListeners(), bundle);
 
-                if (reference.isAssignableTo(bundle, clazz)) {
-                    fireServiceEvent(event, bundle.getServiceListeners(), bundle);
-                }
+            if (isAssignableToAny(reference, bundle, classes)) {
+                fireServiceEvent(event, bundle.getServiceListeners(), bundle);
             }
         }
+    }
+
+    private static boolean isAssignableToAny(
+            ServiceReference reference, Bundle bundle, String[] classes) {
+        for (String clazz : classes) {
+            if (reference.isAssignableTo(bundle, clazz)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void fireServiceEvent(
@@ -2047,17 +2056,13 @@ public class BundleManager {
                 continue;
             }
 
-            for (String clazz : classes) {
-                if (!bundle.hasPermission(permission)) {
-                    continue;
-                }
+            if (!bundle.hasPermission(permission)) {
+                continue;
+            }
 
-                fireModifiedServiceEvent(reference, old, bundle.getAllServiceListeners(), bundle);
+            fireModifiedServiceEvent(reference, old, bundle.getAllServiceListeners(), bundle);
 
-                if (!reference.isAssignableTo(bundle, clazz)) {
-                    continue;
-                }
-
+            if (isAssignableToAny(reference, bundle, classes)) {
                 fireModifiedServiceEvent(reference, old, bundle.getServiceListeners(), bundle);
             }
         }

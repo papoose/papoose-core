@@ -7,12 +7,16 @@ import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
+import org.osgi.framework.AllServiceListener;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceEvent;
 import org.osgi.framework.ServiceListener;
+import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
 import org.papoose.core.mock.MockStore;
 
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Hashtable;
 import java.util.List;
@@ -21,9 +25,13 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 
 /** Tests the delivery of service events by {@link BundleManager}. */
 public class BundleManagerServiceEventTest {
+    private static final String RUNNABLE = Runnable.class.getName();
+    private static final String[] TWO_CLASSES = {RUNNABLE, Object.class.getName()};
+
     private Papoose papoose;
     private BundleContext context;
     private final List<Integer> types = new ArrayList<>();
+    private final List<Integer> typesOfAll = new ArrayList<>();
 
     @Before
     public void setUp() throws Exception {
@@ -39,6 +47,13 @@ public class BundleManagerServiceEventTest {
                         types.add(event.getType());
                     }
                 });
+        context.addServiceListener(
+                new AllServiceListener() {
+                    @Override
+                    public void serviceChanged(ServiceEvent event) {
+                        typesOfAll.add(event.getType());
+                    }
+                });
     }
 
     @After
@@ -51,7 +66,7 @@ public class BundleManagerServiceEventTest {
     public void registeredEventReachesListenerOnce() {
         Runnable service = () -> {};
 
-        context.registerService(Runnable.class.getName(), service, null);
+        context.registerService(RUNNABLE, service, null);
 
         Assert.assertEquals(listOf(ServiceEvent.REGISTERED), types);
     }
@@ -59,13 +74,96 @@ public class BundleManagerServiceEventTest {
     @Test
     public void modifiedEventReachesListenerOnce() {
         Runnable service = () -> {};
-        ServiceRegistration registration =
-                context.registerService(Runnable.class.getName(), service, null);
+        ServiceRegistration registration = context.registerService(RUNNABLE, service, null);
         types.clear();
 
         registration.setProperties(new Hashtable<String, Object>());
 
         Assert.assertEquals(listOf(ServiceEvent.MODIFIED), types);
+    }
+
+    @Test
+    public void registeredEventOfServiceWithTwoClassesReachesEachListenerOnce() {
+        Runnable service = () -> {};
+
+        context.registerService(TWO_CLASSES, service, null);
+
+        Assert.assertEquals(listOf(ServiceEvent.REGISTERED), types);
+        Assert.assertEquals(listOf(ServiceEvent.REGISTERED), typesOfAll);
+    }
+
+    @Test
+    public void modifiedEventOfServiceWithTwoClassesReachesEachListenerOnce() {
+        Runnable service = () -> {};
+        ServiceRegistration registration = context.registerService(TWO_CLASSES, service, null);
+        types.clear();
+        typesOfAll.clear();
+
+        registration.setProperties(new Hashtable<String, Object>());
+
+        Assert.assertEquals(listOf(ServiceEvent.MODIFIED), types);
+        Assert.assertEquals(listOf(ServiceEvent.MODIFIED), typesOfAll);
+    }
+
+    @Test
+    public void unregisteringEventOfServiceWithTwoClassesReachesEachListenerOnce() {
+        Runnable service = () -> {};
+        ServiceRegistration registration = context.registerService(TWO_CLASSES, service, null);
+        types.clear();
+        typesOfAll.clear();
+
+        registration.unregister();
+
+        Assert.assertEquals(listOf(ServiceEvent.UNREGISTERING), types);
+        Assert.assertEquals(listOf(ServiceEvent.UNREGISTERING), typesOfAll);
+    }
+
+    @Test
+    public void eventReachesListenerWhenOneClassIsAssignable() {
+        ServiceEvent event = eventOfServiceAssignableTo(Object.class.getName());
+
+        papoose.getBundleManager().fireServiceEvent(event);
+
+        Assert.assertEquals(listOf(ServiceEvent.REGISTERED), types);
+        Assert.assertEquals(listOf(ServiceEvent.REGISTERED), typesOfAll);
+    }
+
+    @Test
+    public void eventReachesOnlyAllServiceListenerWhenNoClassIsAssignable() {
+        ServiceEvent event = eventOfServiceAssignableTo("none");
+
+        papoose.getBundleManager().fireServiceEvent(event);
+
+        Assert.assertTrue(types.isEmpty());
+        Assert.assertEquals(listOf(ServiceEvent.REGISTERED), typesOfAll);
+    }
+
+    /**
+     * Registers a service with two classes and clears the recorded events.
+     *
+     * @param assignableClass the only class name that the reference of the event is assignable to
+     * @return a {@code REGISTERED} event for the service
+     */
+    private ServiceEvent eventOfServiceAssignableTo(String assignableClass) {
+        Runnable service = () -> {};
+        ServiceRegistration registration = context.registerService(TWO_CLASSES, service, null);
+        ServiceReference delegate = registration.getReference();
+        types.clear();
+        typesOfAll.clear();
+
+        InvocationHandler handler =
+                (proxy, method, arguments) ->
+                        "isAssignableTo".equals(method.getName())
+                                ? assignableClass.equals(arguments[1])
+                                : method.invoke(delegate, arguments);
+        ServiceReference reference =
+                (ServiceReference)
+                        Proxy.newProxyInstance(
+                                getClass().getClassLoader(),
+                                new Class<?>[] {ServiceReference.class},
+                                handler);
+
+        return new ServiceEvent(ServiceEvent.REGISTERED, reference);
     }
 
     private static List<Integer> listOf(int type) {
