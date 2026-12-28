@@ -25,9 +25,7 @@ import java.util.Dictionary;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Hashtable;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
@@ -419,7 +417,7 @@ class ServiceRegistry {
             String[] c = new String[clazzes.length];
             System.arraycopy(clazzes, 0, c, 0, c.length);
 
-            Dictionary<String, Object> p = new Hashtable<>();
+            Dictionary<String, Object> p = new CaseInsensitiveDictionary();
             if (properties != null) {
                 Enumeration<String> enumeration = properties.keys();
                 while (enumeration.hasMoreElements()) {
@@ -1251,12 +1249,11 @@ class ServiceRegistry {
      * @throws IllegalArgumentException if two keys differ only in case
      */
     static void rejectCaseVariants(Dictionary<?, ?> properties) {
-        Set<String> keys = new HashSet<>();
+        Set<String> keys = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         Enumeration<?> enumeration = properties.keys();
         while (enumeration.hasMoreElements()) {
             String key = (String) enumeration.nextElement();
-            String lowerCaseKey = key.toLowerCase(Locale.ROOT);
-            if (!keys.add(lowerCaseKey)) {
+            if (!keys.add(key)) {
                 throw new IllegalArgumentException(
                         "Service properties have keys that differ only in case: " + key);
             }

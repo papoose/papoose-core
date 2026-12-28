@@ -300,6 +300,87 @@ public class ServiceRegistryRegisterTest {
     }
 
     @Test
+    public void getPropertyIgnoresCaseOfKeyAfterRegisterService() {
+        Dictionary<String, Object> properties = new Hashtable<>();
+        properties.put("Some.Key", "x");
+
+        ServiceRegistration registration =
+                context.registerService(RUNNABLE, new Task(), properties);
+
+        ServiceReference reference = registration.getReference();
+        Assert.assertEquals("x", reference.getProperty("Some.Key"));
+        Assert.assertEquals("x", reference.getProperty("some.key"));
+        Assert.assertEquals("x", reference.getProperty("SOME.KEY"));
+        Assert.assertNotNull(reference.getProperty("OBJECTCLASS"));
+        Assert.assertNull(reference.getProperty("other"));
+        Assert.assertEquals(
+                Arrays.asList("Some.Key"), keysEqualIgnoringCase(reference, "some.key"));
+    }
+
+    @Test
+    public void getPropertyIgnoresCaseOfKeyAfterSetProperties() {
+        ServiceRegistration registration = context.registerService(RUNNABLE, new Task(), null);
+        Dictionary<String, Object> properties = new Hashtable<>();
+        properties.put("Some.Key", "x");
+
+        registration.setProperties(properties);
+
+        ServiceReference reference = registration.getReference();
+        Assert.assertEquals("x", reference.getProperty("some.key"));
+        Assert.assertEquals("x", reference.getProperty("SOME.KEY"));
+        Assert.assertEquals(
+                Arrays.asList("Some.Key"), keysEqualIgnoringCase(reference, "some.key"));
+    }
+
+    @Test
+    public void registerServiceUsesRankingUnderCaseVariantOfKey() {
+        context.registerService(RUNNABLE, new Task(), null);
+        Dictionary<String, Object> properties = new Hashtable<>();
+        properties.put("Service.Ranking", 5);
+
+        ServiceRegistration registration =
+                context.registerService(RUNNABLE, new Task(), properties);
+
+        ServiceReference reference = registration.getReference();
+        Assert.assertEquals(reference, context.getServiceReference(RUNNABLE));
+        Assert.assertEquals(5, reference.getProperty(Constants.SERVICE_RANKING));
+        Assert.assertEquals(
+                Arrays.asList("Service.Ranking"),
+                keysEqualIgnoringCase(reference, Constants.SERVICE_RANKING));
+    }
+
+    @Test
+    public void setPropertiesUsesRankingUnderCaseVariantOfKey() {
+        context.registerService(RUNNABLE, new Task(), null);
+        ServiceRegistration registration = context.registerService(RUNNABLE, new Task(), null);
+        Dictionary<String, Object> properties = new Hashtable<>();
+        properties.put("Service.Ranking", 5);
+
+        registration.setProperties(properties);
+
+        ServiceReference reference = registration.getReference();
+        Assert.assertEquals(reference, context.getServiceReference(RUNNABLE));
+        Assert.assertEquals(5, reference.getProperty(Constants.SERVICE_RANKING));
+        Assert.assertEquals(
+                Arrays.asList("Service.Ranking"),
+                keysEqualIgnoringCase(reference, Constants.SERVICE_RANKING));
+    }
+
+    @Test
+    public void registerServiceRejectsKeysThatDifferOnlyInDottedCase() {
+        Dictionary<String, Object> properties = new Hashtable<>();
+        properties.put("i", 1);
+        properties.put("\u0130", 2);
+
+        try {
+            context.registerService(RUNNABLE, new Task(), properties);
+            Assert.fail("IllegalArgumentException expected");
+        } catch (IllegalArgumentException expected) {
+            // String.equalsIgnoreCase finds that the keys are equal.
+        }
+    }
+
+    @Test
     public void getServiceAcceptsFactoryObjectUnderSuperclassName() {
         SubFactory factory = new SubFactory();
         ServiceRegistration registration = context.registerService(BASE, factory, null);

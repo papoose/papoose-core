@@ -7,11 +7,8 @@ import org.osgi.framework.Filter;
 import org.osgi.framework.ServiceReference;
 import org.papoose.core.filter.Expr;
 
-import java.util.Collections;
 import java.util.Dictionary;
 import java.util.Enumeration;
-import java.util.Map;
-import java.util.TreeMap;
 
 /** A filter that matches service properties and dictionaries against a filter expression. */
 public class DefaultFilter implements Filter {
@@ -77,7 +74,9 @@ public class DefaultFilter implements Filter {
 
         for (String key : serviceReference.getPropertyKeys()) {
             Object value = serviceReference.getProperty(key);
-            caseInsensitive.map.put(key, value);
+            if (value != null) {
+                caseInsensitive.put(key, value);
+            }
         }
 
         return expr.match(caseInsensitive);
@@ -99,7 +98,10 @@ public class DefaultFilter implements Filter {
             for (Enumeration enumeration = dictionary.keys(); enumeration.hasMoreElements(); ) {
                 Object key = enumeration.nextElement();
                 if (key instanceof String) {
-                    caseInsensitive.map.put((String) key, dictionary.get(key));
+                    Object value = dictionary.get(key);
+                    if (value != null) {
+                        caseInsensitive.put((String) key, value);
+                    }
                 }
             }
         }
@@ -147,45 +149,5 @@ public class DefaultFilter implements Filter {
     @Override
     public int hashCode() {
         return toString().hashCode();
-    }
-
-    /** A read-only dictionary with keys that are not case sensitive. */
-    private static final class CaseInsensitiveDictionary extends Dictionary<String, Object> {
-        private final Map<String, Object> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-
-        @Override
-        public int size() {
-            return map.size();
-        }
-
-        @Override
-        public boolean isEmpty() {
-            return map.isEmpty();
-        }
-
-        @Override
-        public Enumeration<String> keys() {
-            return Collections.enumeration(map.keySet());
-        }
-
-        @Override
-        public Enumeration<Object> elements() {
-            return Collections.enumeration(map.values());
-        }
-
-        @Override
-        public Object get(Object key) {
-            return map.get(key);
-        }
-
-        @Override
-        public Object put(String key, Object value) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Object remove(Object key) {
-            throw new UnsupportedOperationException();
-        }
     }
 }

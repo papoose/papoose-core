@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Dictionary;
 import java.util.Enumeration;
-import java.util.Hashtable;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -33,7 +32,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
      * service.id} property.
      *
      * @param properties the service properties. They must contain a {@code Long} service ID and an
-     *     {@code Integer} service ranking.
+     *     {@code Integer} service ranking. The keys of the dictionary must not be case sensitive.
      * @param serviceRegistry the service registry for this registration
      */
     public ServiceRegistrationImpl(
@@ -72,7 +71,7 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
             ServiceRegistry.rejectCaseVariants(properties);
 
             Dictionary<String, Object> current = this.properties.get();
-            Dictionary<String, Object> replacement = new Hashtable<>();
+            Dictionary<String, Object> replacement = new CaseInsensitiveDictionary();
             replacement.put(Constants.OBJECTCLASS, current.get(Constants.OBJECTCLASS));
             replacement.put(Constants.SERVICE_ID, serviceId);
 
