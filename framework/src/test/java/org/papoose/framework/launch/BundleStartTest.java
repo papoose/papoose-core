@@ -13,6 +13,7 @@ import static org.papoose.framework.launch.TestBundles.jar;
 import static org.papoose.framework.launch.TestBundles.manifest;
 
 import com.acme.fixture.Marker;
+import com.acme.fixture.activator.ThreadedLoadStartActivator;
 
 import org.junit.After;
 import org.junit.Before;
@@ -21,13 +22,23 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleEvent;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.ServiceReference;
+import org.osgi.framework.SynchronousBundleListener;
 import org.osgi.framework.launch.Framework;
 import org.osgi.service.startlevel.StartLevel;
 
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 
 /** Tests the start options and the lazy activation of bundles. */
@@ -139,6 +150,47 @@ public class BundleStartTest {
     }
 
     @Test(timeout = 60000)
+    public void activatorOfLazyBundleCanWaitForClassLoadOfOtherThread() throws Exception {
+        Manifest manifest = manifest("lazy");
+        Attributes attributes = manifest.getMainAttributes();
+        attributes.putValue("Bundle-ActivationPolicy", "lazy");
+        attributes.putValue("Bundle-Activator", ThreadedLoadStartActivator.class.getName());
+        attributes.putValue("Import-Package", "org.osgi.framework");
+        InputStream bundleJar = jar(manifest, Marker.class, ThreadedLoadStartActivator.class);
+        Bundle bundle = context.installBundle("test:lazy", bundleJar);
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+
+        bundle.loadClass(Marker.class.getName());
+
+        assertEquals(Bundle.ACTIVE, bundle.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void startingListenerOfLazyBundleCanWaitForClassLoadOfOtherThread() throws Exception {
+        Bundle bundle = installLazy("lazy");
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        AtomicReference<Object> loaded = new AtomicReference<>();
+        SynchronousBundleListener listener =
+                event -> {
+                    if (event.getType() == BundleEvent.STARTING) {
+                        loaded.set(loadOnOtherThread(executor, bundle));
+                    }
+                };
+        context.addBundleListener(listener);
+
+        try {
+            Class<?> marker = bundle.loadClass(Marker.class.getName());
+
+            assertEquals(marker, loaded.get());
+            assertEquals(Bundle.ACTIVE, bundle.getState());
+        } finally {
+            context.removeBundleListener(listener);
+            executor.shutdownNow();
+        }
+    }
+
+    @Test(timeout = 60000)
     public void startOfActiveBundleKeepsAutostartSetting() throws Exception {
         Manifest manifest = manifest("eager");
         InputStream bundleJar = jar(manifest);
@@ -172,6 +224,23 @@ public class BundleStartTest {
             fail("The stop of a fragment bundle must throw a BundleException");
         } catch (BundleException expected) {
             assertNotEquals(Bundle.UNINSTALLED, fragment.getState());
+        }
+    }
+
+    /**
+     * Loads {@link Marker} from a bundle on a different thread.
+     *
+     * @param executor the executor of the other thread
+     * @param bundle the bundle that has the class
+     * @return the class, or the exception if the load fails or takes more than 5 seconds
+     */
+    private static Object loadOnOtherThread(ExecutorService executor, Bundle bundle) {
+        String className = Marker.class.getName();
+        Future<Class<?>> load = executor.submit(() -> bundle.loadClass(className));
+        try {
+            return load.get(5, TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            return e;
         }
     }
 

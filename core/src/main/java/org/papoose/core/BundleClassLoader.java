@@ -28,11 +28,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 import java.util.logging.Logger;
@@ -46,6 +48,13 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private static final List<PermissionInfo> NO_LOCAL_PERMISSIONS = Collections.emptyList();
     private static final URL[] EMPTY_URLS = new URL[0];
+
+    /**
+     * The class loaders that wait for a lazy activation, in the order of detection. The list exists
+     * only while the current thread loads a class through a bundle class loader.
+     */
+    private static final ThreadLocal<List<BundleClassLoader>> DETECTED = new ThreadLocal<>();
+
     private final Papoose framework;
     private final BundleGeneration bundleGeneration;
     private final Set<Wire> wires;
@@ -61,6 +70,7 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     private volatile Map<ResourceLocation, FragmentGeneration> fragmentLocations =
             Collections.emptyMap();
     private volatile boolean lazyActivation;
+    private final AtomicBoolean activating = new AtomicBoolean();
 
     /**
      * Creates a class loader for a bundle generation. The class loader uses the location of the
@@ -343,19 +353,39 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
      * Loads a class as {@link #delegateLoadClass(String)} does. If {@code searchDynamic} is {@code
      * false}, the search stops before the dynamic imports and the method adds no wire.
      *
+     * <p>A class load can start the lazy activation of one or more bundles. The outermost call on a
+     * thread activates these bundles in the reverse order of detection, after the class loads of
+     * the thread are complete. At that time, this method holds no class loader lock.
+     *
      * @param className the name of the class
      * @param searchDynamic {@code true} to search the dynamic imports
      * @return the class
      * @throws ClassNotFoundException if the method cannot find the class
      */
+    protected Class<?> delegateLoadClass(String className, boolean searchDynamic)
+            throws ClassNotFoundException {
+        if (DETECTED.get() != null) {
+            return searchClass(className, searchDynamic);
+        }
+
+        List<BundleClassLoader> detected = new ArrayList<>();
+        DETECTED.set(detected);
+        try {
+            return searchClass(className, searchDynamic);
+        } finally {
+            DETECTED.remove();
+            activateDetected(detected);
+        }
+    }
+
     @SuppressWarnings({"EmptyCatchBlock"})
-    protected synchronized Class<?> delegateLoadClass(String className, boolean searchDynamic)
+    private synchronized Class<?> searchClass(String className, boolean searchDynamic)
             throws ClassNotFoundException {
         Class<?> clazz = findLoadedClass(className);
 
         if (clazz != null) {
             if (clazz.getClassLoader() == this && isLazyActivation()) {
-                activateLazily();
+                DETECTED.get().add(this);
             }
             return clazz;
         }
@@ -481,19 +511,26 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
             throw (ClassNotFoundException) e.getException();
         }
 
-        // The JVM loads the superclass and the interfaces during defineClass, and a lazy
-        // activation loads and creates the bundle activator. Both run on the current stack.
+        // The JVM loads the superclass and the interfaces during defineClass, on the current stack.
         definePackage(className, definition.codeSourceUrl, definition.manifest);
 
+        List<BundleClassLoader> detected = DETECTED.get();
+        int position = detected.size();
+        detected.add(this);
+
         byte[] bytes = definition.bytes;
-        Class<?> result =
-                defineClass(className, bytes, 0, bytes.length, definition.protectionDomain);
+        boolean defined = false;
+        try {
+            Class<?> result =
+                    defineClass(className, bytes, 0, bytes.length, definition.protectionDomain);
+            defined = true;
 
-        if (isLazyActivation()) {
-            activateLazily();
+            return result;
+        } finally {
+            if (!defined) {
+                detected.remove(position);
+            }
         }
-
-        return result;
     }
 
     /**
@@ -577,12 +614,32 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
     }
 
     /**
-     * Activates the bundle of this class loader after a class load. A failure of the activation
-     * gives a framework {@code ERROR} event, and the class load succeeds. While the framework stops
-     * its bundles, this method does not activate the bundle.
+     * Activates the bundles of class loaders in the reverse order of detection. If a class loader
+     * is in the list more than one time, its first position applies.
+     *
+     * @param detected the class loaders in the order of detection
+     */
+    private static void activateDetected(List<BundleClassLoader> detected) {
+        List<BundleClassLoader> classLoaders = new ArrayList<>(new LinkedHashSet<>(detected));
+        Collections.reverse(classLoaders);
+
+        for (BundleClassLoader classLoader : classLoaders) {
+            classLoader.activateLazily();
+        }
+    }
+
+    /**
+     * Activates the bundle of this class loader, if the bundle waits for lazy activation. A failure
+     * of the activation gives a framework {@code ERROR} event, and the class load succeeds. While
+     * the framework stops its bundles, this method does not activate the bundle. While a different
+     * call activates the bundle, this method returns immediately.
      */
     private void activateLazily() {
-        if (framework.isShuttingDown()) {
+        if (!isLazyActivation() || framework.isShuttingDown()) {
+            return;
+        }
+
+        if (!activating.compareAndSet(false, true)) {
             return;
         }
 
@@ -593,6 +650,8 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
             BundleController bundleController = bundleGeneration.getBundleController();
             manager.fireFrameworkEvent(
                     new FrameworkEvent(FrameworkEvent.ERROR, bundleController, be));
+        } finally {
+            activating.set(false);
         }
     }
 
