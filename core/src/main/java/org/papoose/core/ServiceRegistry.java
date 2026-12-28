@@ -103,7 +103,8 @@ class ServiceRegistry {
 
     /**
      * Gets the bundles that use a service. While this thread unregisters the service, this method
-     * returns the bundles that used the service before the unregistration.
+     * returns the bundles that used the service before the unregistration and that did not release
+     * it.
      *
      * @param serviceId the service ID
      * @return the bundles that use the service, or {@code null} if no bundle uses it or the service
@@ -938,7 +939,8 @@ class ServiceRegistry {
      * Decrements the use count of a service for a bundle. If the use count becomes zero, the method
      * releases the service and the bundle is not a user of the service after the call. For a
      * service from a {@link ServiceFactory}, the release calls {@link ServiceFactory#ungetService}
-     * on this thread. The caller must not hold the registry lock.
+     * on this thread. The method also finds the service while this thread fires the {@code
+     * UNREGISTERING} event of the service. The caller must not hold the registry lock.
      *
      * @param bundleController the bundle that uses the service
      * @param serviceReference the reference of the service
@@ -947,12 +949,16 @@ class ServiceRegistry {
      */
     public boolean ungetService(
             BundleController bundleController, ServiceReference serviceReference) {
+        Object serviceId = serviceReference.getProperty(Constants.SERVICE_ID);
+        if (!(serviceId instanceof Long)) {
+            return false;
+        }
+
         ServiceEntry entry;
         BundleServiceReference reference;
 
         synchronized (lock) {
-            //noinspection SuspiciousMethodCalls
-            entry = serviceEntries.get(serviceReference.getProperty(Constants.SERVICE_ID));
+            entry = findEntry((Long) serviceId);
 
             if (entry == null) {
                 return false;
@@ -1104,7 +1110,10 @@ class ServiceRegistry {
             synchronized (lock) {
                 for (Map.Entry<BundleController, BundleServiceReference> using :
                         entry.getUsingBundles().entrySet()) {
-                    Object service = using.getValue().takeService();
+                    BundleServiceReference reference = using.getValue();
+                    reference.clearCount();
+
+                    Object service = reference.takeService();
                     if (service != null) {
                         services.put(using.getKey(), service);
                     }
@@ -1459,6 +1468,10 @@ class ServiceRegistry {
 
         public void decrement() {
             count--;
+        }
+
+        void clearCount() {
+            count = 0;
         }
 
         public int getCount() {
