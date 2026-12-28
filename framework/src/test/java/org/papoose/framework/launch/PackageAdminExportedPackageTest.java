@@ -123,6 +123,31 @@ public class PackageAdminExportedPackageTest {
     }
 
     @Test(timeout = 60000)
+    public void uninstalledUnusedExporterHasNoExportedPackages() throws Exception {
+        Bundle exporter = install("exporter", "Export-Package", PACKAGE);
+        exporter.start();
+        assertEquals(1, packageAdmin.getExportedPackages(exporter).length);
+
+        exporter.uninstall();
+
+        assertNull(packageAdmin.getExportedPackages(exporter));
+    }
+
+    @Test(timeout = 60000)
+    public void uninstalledExporterKeepsTheExportedPackagesThatAreInUse() throws Exception {
+        Bundle exporter = install("exporter", "Export-Package", PACKAGE);
+        Bundle importer = install("importer", "Import-Package", PACKAGE);
+        exporter.start();
+        importer.start();
+
+        exporter.uninstall();
+
+        ExportedPackage[] exports = packageAdmin.getExportedPackages(exporter);
+        assertEquals(1, exports.length);
+        assertSame(exporter, exports[0].getExportingBundle());
+    }
+
+    @Test(timeout = 60000)
     public void exportedPackageIsStaleAfterUninstallOfUnusedExporter() throws Exception {
         Bundle exporter = install("exporter", "Export-Package", PACKAGE);
         exporter.start();

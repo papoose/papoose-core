@@ -72,7 +72,8 @@ public class PackageAdminImpl implements PackageAdmin {
      * Gets the exported packages for the specified bundle.
      *
      * <p>The implementation checks to make sure that the bundle belongs to the same framework
-     * instance as the one that this package admin service belongs to. If not, it returns null.
+     * instance as the one that this package admin service belongs to. If not, it returns null. It
+     * also returns null for an uninstalled bundle that the framework no longer holds.
      *
      * <p>The result has one entry for each package that each resolved generation of the bundle
      * exports. An old generation of an updated bundle and a generation of an uninstalled bundle
@@ -107,9 +108,15 @@ public class PackageAdminImpl implements PackageAdmin {
             } else if (bundle instanceof BundleController) {
                 BundleController bundleController = (BundleController) bundle;
                 if (bundleController.getFramework() == framework) {
-                    collectedBundles.add(bundleController);
-                    if (LOGGER.isLoggable(Level.FINEST)) {
-                        LOGGER.finest("Added bundle " + bundleController);
+                    BundleManager manager = framework.getBundleManager();
+                    long bundleId = bundleController.getBundleId();
+
+                    // The framework does not hold an uninstalled bundle that no bundle uses.
+                    if (manager.getBundle(bundleId) == bundleController) {
+                        collectedBundles.add(bundleController);
+                        if (LOGGER.isLoggable(Level.FINEST)) {
+                            LOGGER.finest("Added bundle " + bundleController);
+                        }
                     }
                 } else {
                     LOGGER.warning("Bundle does not belong to this framework instance");
