@@ -5,6 +5,7 @@ package org.papoose.store.file;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -107,6 +108,29 @@ public class ArchiveFileStoreNativeCodeTest {
 
         File file = new File(path);
         assertContent("one", file);
+    }
+
+    @Test
+    public void loadLibraryDoesNotWriteOutsideTemporaryDirectory() throws Exception {
+        String inside = "lib/" + System.mapLibraryName("inside");
+        String outside = "../outside/" + LIBRARY;
+        Map<String, String> entries = new LinkedHashMap<>();
+        entries.put(inside, "inside");
+        entries.put(outside, "outside");
+        ArchiveStore archiveStore = archiveStore(entries);
+        SortedSet<NativeCodeDescription> descriptions = selected(inside, outside);
+        archiveStore.assignNativeCodeDescriptions(descriptions);
+
+        // The path of the other entry resolves only if the temporary directory exists.
+        String insidePath = archiveStore.loadLibrary("inside");
+        String outsidePath = archiveStore.loadLibrary("acme");
+
+        File insideFile = new File(insidePath);
+        File tmp = insideFile.getParentFile().getParentFile();
+        File outsideDirectory = new File(tmp.getParentFile(), "outside");
+        assertContent("inside", insideFile);
+        assertFalse(outsideDirectory.exists());
+        assertNull(outsidePath);
     }
 
     @Test

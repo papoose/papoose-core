@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
+import java.nio.file.Path;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
 import java.security.PrivilegedActionException;
@@ -182,7 +183,8 @@ class ArchiveFileStore extends AbstractArchiveStore {
      *
      * @param libname the name of the library
      * @return the absolute path of the file, or {@code null} if no path of the selected clause
-     *     matches, or if the copy of the entry fails
+     *     matches, if the name of the entry resolves to a file outside the temporary directory, or
+     *     if the copy of the entry fails
      */
     public String loadLibrary(String libname) {
         String extensions =
@@ -210,6 +212,8 @@ class ArchiveFileStore extends AbstractArchiveStore {
         PrivilegedExceptionAction<String> action =
                 () -> {
                     File file = new File(tmp, Util.strip(name));
+                    requireBelowTmp(file);
+
                     if (!file.exists()) {
                         FileUtils.buildDirectoriesFromFilePath(tmp, name, '/');
                         copyEntry(entry, file);
@@ -222,6 +226,15 @@ class ArchiveFileStore extends AbstractArchiveStore {
         } catch (PrivilegedActionException pae) {
             LOGGER.log(Level.WARNING, "Unable to extract native library " + path, pae.getCause());
             return null;
+        }
+    }
+
+    private void requireBelowTmp(File file) throws IOException {
+        Path root = tmp.getCanonicalFile().toPath();
+        Path target = file.getCanonicalFile().toPath();
+
+        if (!target.startsWith(root)) {
+            throw new IOException("Path is outside the temporary directory: " + file);
         }
     }
 
