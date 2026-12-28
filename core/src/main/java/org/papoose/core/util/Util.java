@@ -585,9 +585,9 @@ public final class Util {
 
     /**
      * Parses lazy activation directives and gives each directive to an object through {@link
-     * #callSetter(Object, String, Object)}. A directive has the form {@code key:=value}. The {@code
-     * include} and {@code exclude} directives become sets of package names. The method ignores
-     * white space around each package name.
+     * #callSetter(Object, String, Object)}. A directive has the form {@code key:=value}. A {@code
+     * ;} separates two directives. The {@code include} and {@code exclude} directives become sets
+     * of package names. The method ignores white space around each package name.
      *
      * @param string the directives
      * @param pojo the object that receives the directives through its setters
@@ -671,6 +671,8 @@ public final class Util {
             if (state.isComplete()) {
                 return;
             }
+
+            state.eat(";");
         }
     }
 

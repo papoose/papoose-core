@@ -4,6 +4,8 @@
 package org.papoose.core.descriptions;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import org.junit.Test;
@@ -50,6 +52,36 @@ public class LazyActivationDescriptionTest {
         exclude.add("org.acme");
 
         assertEquals(Collections.singleton("com.acme"), description.getExclude());
+    }
+
+    @Test
+    public void packageOutsideIncludeIsNotTrigger() {
+        LazyActivationDescription description = new LazyActivationDescription(true);
+        description.setInclude(Collections.singleton("com.acme.a"));
+
+        assertFalse(description.isTrigger("com.acme.b"));
+        assertTrue(description.isTrigger("com.acme.a"));
+    }
+
+    @Test
+    public void eachPackageIsTriggerWithoutDirectives() {
+        LazyActivationDescription description = new LazyActivationDescription(true);
+
+        assertTrue(description.isTrigger("com.acme.a"));
+        assertTrue(description.isTrigger(""));
+    }
+
+    @Test
+    public void packageInExcludeIsNotTrigger() {
+        LazyActivationDescription description = new LazyActivationDescription(true);
+        description.setExclude(Collections.singleton("com.acme.a"));
+
+        assertFalse(description.isTrigger("com.acme.a"));
+        assertTrue(description.isTrigger("com.acme.b"));
+
+        description.setInclude(Collections.singleton("com.acme.a"));
+
+        assertFalse(description.isTrigger("com.acme.a"));
     }
 
     private static void assertUnmodifiable(Set<String> set) {

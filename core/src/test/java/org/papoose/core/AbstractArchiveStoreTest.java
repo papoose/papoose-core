@@ -421,6 +421,18 @@ public class AbstractArchiveStoreTest {
     }
 
     @Test
+    public void activationPolicyWithDirectiveIsLazy() throws Exception {
+        Attributes manifest = manifest("a.b");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, "lazy; exclude:=\"a.b.c, a.b.d\"");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertTrue(store.isLazyActivationPolicy());
+        Set<String> expected = new HashSet<>(Arrays.asList("a.b.c", "a.b.d"));
+        assertEquals(expected, store.getLazyActivationDescription().getExclude());
+    }
+
+    @Test
     public void legacyManifestIgnoresInvalidRelease4Headers() throws Exception {
         Attributes manifest = legacyManifest();
         manifest.putValue(Constants.FRAGMENT_HOST, "com.acme.host;bad");

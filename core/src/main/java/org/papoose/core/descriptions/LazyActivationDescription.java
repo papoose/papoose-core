@@ -69,6 +69,23 @@ public class LazyActivationDescription {
         this.exclude = Collections.unmodifiableSet(new LinkedHashSet<>(exclude));
     }
 
+    /**
+     * Returns whether a class load from a package triggers the lazy activation. An empty include
+     * set includes all packages of the bundle. A package in the exclude set is never a trigger,
+     * also if the include set contains it.
+     *
+     * @param packageName the name of the package, or an empty string for the default package
+     * @return {@code true} if the include set is empty or contains the package, and the exclude set
+     *     does not contain the package
+     */
+    public boolean isTrigger(String packageName) {
+        if (exclude.contains(packageName)) {
+            return false;
+        }
+
+        return include.isEmpty() || include.contains(packageName);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {

@@ -994,8 +994,10 @@ public class BundleManager {
      * method creates an instance and calls its {@code start} method. Then the method sets the state
      * to {@code ACTIVE} and fires a {@code STARTED} bundle event.
      *
-     * <p>If the activator fails, the method sets the state to {@code STOPPING} and then to {@code
-     * RESOLVED}. It fires a {@code STOPPING} and a {@code STOPPED} bundle event.
+     * <p>If the activator fails, the method removes the activator from the bundle controller. A
+     * later stop of the bundle does not call the {@code stop} method of that activator. Then the
+     * method sets the state to {@code STOPPING} and then to {@code RESOLVED}. It fires a {@code
+     * STOPPING} and a {@code STOPPED} bundle event.
      *
      * @param bundleGeneration the bundle generation to activate
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
@@ -1073,6 +1075,8 @@ public class BundleManager {
                 error = "Unable to start bundle activator class";
                 throwable = t;
             }
+
+            bundleController.setBundleActivator(null);
 
             bundleGeneration.setState(Bundle.STOPPING);
 

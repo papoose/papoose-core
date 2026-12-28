@@ -216,6 +216,16 @@ public class UtilTest {
     }
 
     @Test
+    public void parseLazyActivationDescriptionReadsIncludeAndExclude() throws Exception {
+        LazyActivationDescription pojo = new LazyActivationDescription(true);
+
+        Util.parseLazyActivationDescription("include:=\"a.b\"; exclude:=\"c.d\"", pojo);
+
+        Assert.assertEquals(Collections.singleton("a.b"), pojo.getInclude());
+        Assert.assertEquals(Collections.singleton("c.d"), pojo.getExclude());
+    }
+
+    @Test
     public void testCombinations() {
         List<String> strings = new ArrayList<>();
 

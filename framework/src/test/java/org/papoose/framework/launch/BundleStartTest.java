@@ -7,13 +7,16 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.papoose.framework.launch.TestBundles.jar;
 import static org.papoose.framework.launch.TestBundles.manifest;
 
 import com.acme.fixture.Marker;
+import com.acme.fixture.activator.RecordingActivator;
 import com.acme.fixture.activator.ThreadedLoadStartActivator;
+import com.acme.fixture.activator.ThrowingStartActivator;
 import com.acme.fixture.base.Base;
 import com.acme.fixture.derived.BaseUser;
 
@@ -26,6 +29,7 @@ import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleEvent;
 import org.osgi.framework.BundleException;
+import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.SynchronousBundleListener;
 import org.osgi.framework.launch.Framework;
@@ -33,6 +37,8 @@ import org.osgi.service.startlevel.StartLevel;
 
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -45,6 +51,8 @@ import java.util.jar.Manifest;
 
 /** Tests the start options and the lazy activation of bundles. */
 public class BundleStartTest {
+    private static final String BASE_PACKAGE = Base.class.getPackage().getName();
+
     @Rule public final TemporaryFolder storage = new TemporaryFolder();
 
     private Framework framework;
@@ -230,6 +238,160 @@ public class BundleStartTest {
     }
 
     @Test(timeout = 60000)
+    public void startWithPolicyOptionWaitsForClassLoadOfLazyBundleWithDirective() throws Exception {
+        Bundle bundle = installLazy("lazy", "lazy;include:=\"com.acme.fixture\"");
+        BundleEvents events = BundleEvents.record(context, bundle);
+
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+
+        assertEquals(Bundle.STARTING, bundle.getState());
+        assertEquals(Collections.singletonList("LAZY_ACTIVATION"), events.get());
+    }
+
+    @Test(timeout = 60000)
+    public void classOutsideIncludedPackagesDoesNotActivateLazyBundle() throws Exception {
+        Bundle bundle = installLazy("lazy", "lazy;include:=\"" + BASE_PACKAGE + "\"");
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        BundleEvents events = BundleEvents.record(context, bundle);
+
+        bundle.loadClass(Marker.class.getName());
+
+        assertEquals(Bundle.STARTING, bundle.getState());
+        assertEquals(Collections.emptyList(), events.get());
+    }
+
+    @Test(timeout = 60000)
+    public void classInIncludedPackageActivatesLazyBundle() throws Exception {
+        Bundle bundle = installLazy("lazy", "lazy;include:=\"" + BASE_PACKAGE + "\"");
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        BundleEvents events = BundleEvents.record(context, bundle);
+
+        bundle.loadClass(Base.class.getName());
+
+        assertEquals(Bundle.ACTIVE, bundle.getState());
+        assertEquals(Arrays.asList("STARTING", "STARTED"), events.get());
+    }
+
+    @Test(timeout = 60000)
+    public void classInExcludedPackageDoesNotActivateLazyBundle() throws Exception {
+        Bundle bundle = installLazy("lazy", "lazy;exclude:=\"" + BASE_PACKAGE + "\"");
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        BundleEvents events = BundleEvents.record(context, bundle);
+
+        bundle.loadClass(Base.class.getName());
+
+        assertEquals(Bundle.STARTING, bundle.getState());
+        assertEquals(Collections.emptyList(), events.get());
+    }
+
+    @Test(timeout = 60000)
+    public void repeatedLoadOfClassInExcludedPackageDoesNotActivateLazyBundle() throws Exception {
+        Bundle bundle = installLazy("lazy", "lazy;exclude:=\"" + BASE_PACKAGE + "\"");
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+
+        bundle.loadClass(Base.class.getName());
+        bundle.loadClass(Base.class.getName());
+
+        assertEquals(Bundle.STARTING, bundle.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void classOutsideExcludedPackagesActivatesLazyBundle() throws Exception {
+        Bundle bundle = installLazy("lazy", "lazy;exclude:=\"" + BASE_PACKAGE + "\"");
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        BundleEvents events = BundleEvents.record(context, bundle);
+
+        bundle.loadClass(Marker.class.getName());
+
+        assertEquals(Bundle.ACTIVE, bundle.getState());
+        assertEquals(Arrays.asList("STARTING", "STARTED"), events.get());
+    }
+
+    @Test(timeout = 60000)
+    public void stopAfterFailedLazyActivationDoesNotCallActivatorStop() throws Exception {
+        Bundle bundle = installWithThrowingStartActivator("failing");
+        String stopped = RecordingActivator.STOPPED + "failing";
+        System.clearProperty(stopped);
+
+        try {
+            bundle.start(Bundle.START_ACTIVATION_POLICY);
+            Class<?> marker = bundle.loadClass(Marker.class.getName());
+            assertEquals(Marker.class.getName(), marker.getName());
+            assertEquals(Bundle.RESOLVED, bundle.getState());
+
+            bundle.start(Bundle.START_ACTIVATION_POLICY);
+            assertEquals(Bundle.STARTING, bundle.getState());
+            bundle.stop();
+
+            assertNull(System.getProperty(stopped));
+        } finally {
+            System.clearProperty(stopped);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void stopAfterFailedEagerStartDoesNotCallActivatorStop() throws Exception {
+        Bundle bundle = installWithThrowingStartActivator("failing");
+        String stopped = RecordingActivator.STOPPED + "failing";
+        System.clearProperty(stopped);
+
+        try {
+            try {
+                bundle.start();
+                fail("The start of the bundle must throw a BundleException");
+            } catch (BundleException expected) {
+                assertEquals(Bundle.RESOLVED, bundle.getState());
+            }
+
+            bundle.start(Bundle.START_ACTIVATION_POLICY);
+            assertEquals(Bundle.STARTING, bundle.getState());
+            bundle.stop();
+
+            assertNull(System.getProperty(stopped));
+        } finally {
+            System.clearProperty(stopped);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void failedLazyActivationFiresFrameworkErrorEvent() throws Exception {
+        Bundle bundle = installWithThrowingStartActivator("failing");
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        AtomicReference<FrameworkEvent> error = new AtomicReference<>();
+        CountDownLatch fired = new CountDownLatch(1);
+        context.addFrameworkListener(
+                event -> {
+                    if (event.getType() == FrameworkEvent.ERROR && event.getBundle() == bundle) {
+                        error.compareAndSet(null, event);
+                        fired.countDown();
+                    }
+                });
+
+        Class<?> marker = bundle.loadClass(Marker.class.getName());
+
+        assertEquals(Marker.class.getName(), marker.getName());
+        assertTrue(fired.await(30, TimeUnit.SECONDS));
+        assertTrue(error.get().getThrowable() instanceof BundleException);
+    }
+
+    @Test(timeout = 60000)
+    public void classLoadAfterFailedLazyActivationDoesNotActivateBundleAgain() throws Exception {
+        Bundle bundle = installWithThrowingStartActivator("failing");
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        bundle.loadClass(Marker.class.getName());
+        assertEquals(Bundle.RESOLVED, bundle.getState());
+        BundleEvents events = BundleEvents.record(context, bundle);
+
+        Class<?> activator = bundle.loadClass(ThrowingStartActivator.class.getName());
+        Class<?> marker = bundle.loadClass(Marker.class.getName());
+
+        assertEquals(ThrowingStartActivator.class.getName(), activator.getName());
+        assertEquals(Marker.class.getName(), marker.getName());
+        assertEquals(Bundle.RESOLVED, bundle.getState());
+        assertEquals(Collections.emptyList(), events.get());
+    }
+
+    @Test(timeout = 60000)
     public void startOfActiveBundleKeepsAutostartSetting() throws Exception {
         Manifest manifest = manifest("eager");
         InputStream bundleJar = jar(manifest);
@@ -299,6 +461,25 @@ public class BundleStartTest {
         Manifest manifest = manifest(symbolicName);
         manifest.getMainAttributes().putValue("Bundle-ActivationPolicy", "lazy");
         InputStream bundleJar = jar(manifest, Marker.class);
+
+        return context.installBundle("test:" + symbolicName, bundleJar);
+    }
+
+    private Bundle installLazy(String symbolicName, String policy) throws Exception {
+        Manifest manifest = manifest(symbolicName);
+        manifest.getMainAttributes().putValue("Bundle-ActivationPolicy", policy);
+        InputStream bundleJar = jar(manifest, Marker.class, Base.class);
+
+        return context.installBundle("test:" + symbolicName, bundleJar);
+    }
+
+    private Bundle installWithThrowingStartActivator(String symbolicName) throws Exception {
+        Manifest manifest = manifest(symbolicName);
+        Attributes attributes = manifest.getMainAttributes();
+        attributes.putValue("Bundle-ActivationPolicy", "lazy");
+        attributes.putValue("Bundle-Activator", ThrowingStartActivator.class.getName());
+        attributes.putValue("Import-Package", "org.osgi.framework");
+        InputStream bundleJar = jar(manifest, Marker.class, ThrowingStartActivator.class);
 
         return context.installBundle("test:" + symbolicName, bundleJar);
     }

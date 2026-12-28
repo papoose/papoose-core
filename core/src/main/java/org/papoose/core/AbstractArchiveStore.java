@@ -970,7 +970,9 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
             int index = description.indexOf(';');
 
             if (index != -1) {
-                if ("lazy".equals(description.substring(0, index - 1))) {
+                String policy = description.substring(0, index).trim();
+
+                if ("lazy".equals(policy)) {
                     lazyActivationDescription = new LazyActivationDescription(true);
                 }
 

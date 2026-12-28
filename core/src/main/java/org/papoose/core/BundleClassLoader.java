@@ -12,6 +12,7 @@ import org.osgi.framework.FrameworkEvent;
 import org.osgi.service.permissionadmin.PermissionInfo;
 import org.papoose.core.descriptions.DynamicDescription;
 import org.papoose.core.descriptions.ImportDescription;
+import org.papoose.core.descriptions.LazyActivationDescription;
 import org.papoose.core.spi.ArchiveStore;
 
 import java.io.IOException;
@@ -382,9 +383,11 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
      * Loads a class as {@link #delegateLoadClass(String)} does. If {@code searchDynamic} is {@code
      * false}, the search stops before the dynamic imports and the method adds no wire.
      *
-     * <p>A class load can start the lazy activation of one or more bundles. The outermost call on a
-     * thread activates these bundles in the reverse order of detection, after the class loads of
-     * the thread are complete. At that time, this method holds no class loader lock.
+     * <p>A class load can start the lazy activation of one or more bundles. Only a class from a
+     * package that the activation policy of its bundle includes and does not exclude starts the
+     * activation of that bundle. The outermost call on a thread activates these bundles in the
+     * reverse order of detection, after the class loads of the thread are complete. At that time,
+     * this method holds no class loader lock.
      *
      * @param className the name of the class
      * @param searchDynamic {@code true} to search the dynamic imports
@@ -413,7 +416,7 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
         Class<?> clazz = findLoadedClass(className);
 
         if (clazz != null) {
-            if (clazz.getClassLoader() == this && isLazyActivation()) {
+            if (clazz.getClassLoader() == this && isActivationTrigger(className)) {
                 DETECTED.get().add(this);
             }
             return clazz;
@@ -545,7 +548,10 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
 
         List<BundleClassLoader> detected = DETECTED.get();
         int position = detected.size();
-        detected.add(this);
+        boolean trigger = isActivationTrigger(className);
+        if (trigger) {
+            detected.add(this);
+        }
 
         byte[] bytes = definition.bytes;
         boolean defined = false;
@@ -556,10 +562,30 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
 
             return result;
         } finally {
-            if (!defined) {
+            if (trigger && !defined) {
                 detected.remove(position);
             }
         }
+    }
+
+    /**
+     * Returns whether a class of this bundle starts the lazy activation of the bundle. The bundle
+     * must wait for lazy activation, and the package of the class must be a trigger of the
+     * activation policy.
+     *
+     * @param className the name of the class
+     * @return {@code true} if a load of the class starts the lazy activation
+     */
+    private boolean isActivationTrigger(String className) {
+        if (!isLazyActivation()) {
+            return false;
+        }
+
+        String packageName = className.substring(0, Math.max(0, className.lastIndexOf('.')));
+        LazyActivationDescription description =
+                bundleGeneration.getArchiveStore().getLazyActivationDescription();
+
+        return description.isTrigger(packageName);
     }
 
     /**
