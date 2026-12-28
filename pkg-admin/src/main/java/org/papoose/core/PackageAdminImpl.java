@@ -16,6 +16,8 @@ import org.osgi.service.packageadmin.RequiredBundle;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.util.ResolverUtils;
 
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -219,7 +221,41 @@ public class PackageAdminImpl implements PackageAdmin {
                             framework.getBundleManager().getBundle(0), AdminPermission.RESOLVE));
         }
 
-        framework.getExecutorService().submit(new RefreshPackagesRunnable(framework, bundles));
+        Bundle[] roots = bundles == null ? null : bundles.clone();
+        if (roots != null) {
+            for (Bundle root : roots) {
+                if (!isOwnBundle(root)) {
+                    throw new IllegalArgumentException(
+                            "Bundle was not created by this framework instance: " + root);
+                }
+            }
+        }
+
+        framework.getExecutorService().submit(new RefreshPackagesRunnable(framework, roots));
+    }
+
+    /**
+     * Returns whether this framework instance created a bundle. The {@code Framework} object of
+     * this framework instance is not a {@link BundleController}. The bundle context of that object
+     * is the context of the system bundle.
+     *
+     * @param bundle the bundle, or {@code null}
+     * @return {@code true} if this framework instance created the bundle. An uninstalled bundle
+     *     also gives {@code true}.
+     */
+    private boolean isOwnBundle(Bundle bundle) {
+        if (bundle == null) {
+            return false;
+        }
+
+        if (bundle instanceof BundleController) {
+            return ((BundleController) bundle).getFramework() == framework;
+        }
+
+        PrivilegedAction<BundleContext> action = bundle::getBundleContext;
+        BundleContext context = AccessController.doPrivileged(action);
+
+        return context != null && context.getBundle() == framework.getBundleManager().getBundle(0);
     }
 
     /**

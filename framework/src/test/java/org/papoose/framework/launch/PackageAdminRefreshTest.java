@@ -332,6 +332,56 @@ public class PackageAdminRefreshTest {
         }
     }
 
+    @Test(timeout = 60000)
+    public void refreshRejectsBundlesOfADifferentFramework() throws Exception {
+        Framework framework = TestBundles.startFrameworkWithServices(storage.newFolder());
+        try {
+            Framework other = TestBundles.startFrameworkWithServices(storage.newFolder());
+            try {
+                BundleContext context = framework.getBundleContext();
+                PackageAdmin packageAdmin = packageAdmin(context);
+                Bundle own = install(context, "own", "Export-Package", SHARED_PACKAGE);
+                BundleContext otherContext = other.getBundleContext();
+                Bundle foreign = install(otherContext, "foreign", "Export-Package", SHARED_PACKAGE);
+
+                assertRejected(packageAdmin, foreign);
+                assertRejected(packageAdmin, own, foreign);
+                assertRejected(packageAdmin, otherContext.getBundle());
+                assertRejected(packageAdmin, other);
+            } finally {
+                stop(other);
+            }
+        } finally {
+            stop(framework);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void refreshAcceptsTheSystemBundle() throws Exception {
+        Framework framework = TestBundles.startFrameworkWithServices(storage.getRoot());
+        try {
+            BundleContext context = framework.getBundleContext();
+            PackageAdmin packageAdmin = packageAdmin(context);
+
+            refreshAndWait(context, packageAdmin, new Bundle[] {context.getBundle()});
+            refreshAndWait(context, packageAdmin, new Bundle[] {framework});
+
+            assertEquals(Bundle.ACTIVE, framework.getState());
+        } finally {
+            stop(framework);
+        }
+    }
+
+    private static void assertRejected(PackageAdmin packageAdmin, Bundle... bundles) {
+        try {
+            packageAdmin.refreshPackages(bundles);
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+
+        fail("The bundles must be rejected");
+    }
+
     private static PackageAdmin packageAdmin(BundleContext context) {
         ServiceReference reference = context.getServiceReference(PackageAdmin.class.getName());
         assertNotNull(reference);
