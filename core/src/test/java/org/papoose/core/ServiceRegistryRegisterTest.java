@@ -279,6 +279,27 @@ public class ServiceRegistryRegisterTest {
     }
 
     @Test
+    public void setPropertiesReplacesRankingThatIsNotAnIntegerWithZero() throws Exception {
+        ServiceRegistration first = context.registerService(RUNNABLE, new Task(), null);
+        ServiceRegistration second = context.registerService(RUNNABLE, new Task(), null);
+        Object[] rankings = {"5", 5L, "high"};
+
+        for (Object ranking : rankings) {
+            Dictionary<String, Object> properties = new Hashtable<>();
+            properties.put(Constants.SERVICE_RANKING, ranking);
+
+            second.setProperties(properties);
+
+            ServiceReference[] references = context.getServiceReferences(RUNNABLE, null);
+            Assert.assertArrayEquals(
+                    new Object[] {first.getReference(), second.getReference()}, references);
+            Assert.assertEquals(first.getReference(), context.getServiceReference(RUNNABLE));
+            Assert.assertTrue(first.getReference().compareTo(second.getReference()) > 0);
+            Assert.assertEquals(0, second.getReference().getProperty(Constants.SERVICE_RANKING));
+        }
+    }
+
+    @Test
     public void getServiceAcceptsFactoryObjectUnderSuperclassName() {
         SubFactory factory = new SubFactory();
         ServiceRegistration registration = context.registerService(BASE, factory, null);

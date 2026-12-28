@@ -84,7 +84,8 @@ public final class ServiceRegistrationImpl implements ServiceRegistration {
                     replacement.put(key, properties.get(key));
                 }
             }
-            if (replacement.get(Constants.SERVICE_RANKING) == null) {
+            // A ranking that is absent or is not an Integer has the value 0.
+            if (!(replacement.get(Constants.SERVICE_RANKING) instanceof Integer)) {
                 replacement.put(Constants.SERVICE_RANKING, 0);
             }
 
