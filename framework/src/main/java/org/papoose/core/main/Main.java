@@ -133,14 +133,14 @@ public class Main {
      */
     private static void processBundleRequests(Properties configuration) {
         BundleContext context = framework.getBundleContext();
+        String initialBundleStartLevel = configuration.getProperty(BUNDLE_START_LEVEL);
         StartLevel startLevel =
                 (StartLevel)
                         context.getService(context.getServiceReference(StartLevel.class.getName()));
 
         if (startLevel == null) {
             LOGGER.log(Level.WARNING, "Unable to find StartLevel service");
-        } else if (configuration.contains(BUNDLE_START_LEVEL)) {
-            String initialBundleStartLevel = configuration.getProperty(BUNDLE_START_LEVEL);
+        } else if (initialBundleStartLevel != null) {
             try {
                 startLevel.setInitialBundleStartLevel(Integer.parseInt(initialBundleStartLevel));
             } catch (NumberFormatException nfe) {
