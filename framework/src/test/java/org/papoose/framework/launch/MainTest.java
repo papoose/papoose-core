@@ -46,29 +46,43 @@ public class MainTest {
         Properties configuration = new Properties();
         configuration.setProperty(Main.BUNDLE_START_LEVEL, "5");
 
-        assertStartLevelsAfterMain(5, configuration);
+        assertStartLevelsAfterMain(5, "papoose.auto.install", configuration);
     }
 
     @Test(timeout = 120000)
     public void initialBundleStartLevelIsOneWithoutBundleStartLevelProperty() throws Exception {
-        assertStartLevelsAfterMain(1, new Properties());
+        assertStartLevelsAfterMain(1, "papoose.auto.install", new Properties());
+    }
+
+    @Test(timeout = 120000)
+    public void bundleStartLevelPropertyBelowOneIsIgnored() throws Exception {
+        Properties configuration = new Properties();
+        configuration.setProperty(Main.BUNDLE_START_LEVEL, "0");
+
+        assertStartLevelsAfterMain(1, "papoose.auto.install", configuration);
+    }
+
+    @Test(timeout = 120000)
+    public void startLevelBelowOneInInstallKeyIsIgnored() throws Exception {
+        assertStartLevelsAfterMain(1, "papoose.auto.install.0", new Properties());
     }
 
     /**
-     * Runs {@link Main} with a bundle that has no start level in its property key. This method then
-     * checks the initial bundle start level and the start level of that bundle.
+     * Runs {@link Main} with a bundle to install. This method then checks the initial bundle start
+     * level and the start level of that bundle.
      *
      * @param expected the expected value of the two start levels
+     * @param installKey the property key that installs the bundle
      * @param configuration the framework properties, which this method adds to
      * @throws Exception if {@link Main} or the framework fails
      */
-    private void assertStartLevelsAfterMain(int expected, Properties configuration)
-            throws Exception {
+    private void assertStartLevelsAfterMain(
+            int expected, String installKey, Properties configuration) throws Exception {
         File storage = folder.newFolder("storage");
         String plainUrl = writeBundle("plain.jar", manifest("plain"));
 
         configuration.setProperty(Constants.FRAMEWORK_STORAGE, storage.getAbsolutePath());
-        configuration.setProperty("papoose.auto.install", plainUrl);
+        configuration.setProperty(installKey, plainUrl);
         addSystemStopper(configuration);
 
         runMain(configuration);

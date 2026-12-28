@@ -51,6 +51,8 @@ public class Main {
      */
     public static final String BUNDLE_START_LEVEL = "papoose.startlevel.bundle";
 
+    private static final int NO_START_LEVEL = -1;
+
     /**
      * Construct an instance of {@link org.papoose.core.PapooseFramework}.
      *
@@ -67,14 +69,14 @@ public class Main {
      *             started.
      *         <dt>{@code papoose.auto.install.N}
      *         <dd>A space delimited list of bundle URLs to be installed when the framework has been
-     *             started. When N is a non-negative integer the bundles that are installed have
-     *             their start level set to that integer.
+     *             started. When N is a positive integer the bundles that are installed have their
+     *             start level set to that integer.
      *         <dt>{@code papoose.auto.start}
      *         <dd>A space delimited list of bundle URLs to be installed and started when the
      *             framework has been started.
      *         <dt>{@code papoose.auto.start.N}
      *         <dd>A space delimited list of bundle URLs to be installed and started when the
-     *             framework has been started. When N is a non-negative integer the bundles that are
+     *             framework has been started. When N is a positive integer the bundles that are
      *             installed have their start level set to that integer.
      *       </dl>
      *   <li>start the framework instance and wait for it to be stopped
@@ -141,13 +143,9 @@ public class Main {
         if (startLevel == null) {
             LOGGER.log(Level.WARNING, "Unable to find StartLevel service");
         } else if (initialBundleStartLevel != null) {
-            try {
-                startLevel.setInitialBundleStartLevel(Integer.parseInt(initialBundleStartLevel));
-            } catch (NumberFormatException nfe) {
-                LOGGER.log(
-                        Level.WARNING,
-                        "Unable to parse initial bundle start level " + initialBundleStartLevel,
-                        nfe);
+            int level = parseStartLevel(BUNDLE_START_LEVEL, initialBundleStartLevel);
+            if (level != NO_START_LEVEL) {
+                startLevel.setInitialBundleStartLevel(level);
             }
         }
 
@@ -155,13 +153,9 @@ public class Main {
         for (String key : configuration.stringPropertyNames()) {
             if (key.startsWith("papoose.auto.install") || key.startsWith("papoose.auto.start")) {
                 String[] tokens = key.split("\\.");
-                int level = -1;
-                try {
-                    if (tokens.length == 4) {
-                        level = Integer.parseInt(tokens[3]);
-                    }
-                } catch (NumberFormatException nfe) {
-                    LOGGER.log(Level.WARNING, "Unable to parse bundle start level " + key, nfe);
+                int level = NO_START_LEVEL;
+                if (tokens.length == 4) {
+                    level = parseStartLevel(key, tokens[3]);
                 }
                 String[] urls = configuration.getProperty(key).split(" ");
 
@@ -172,7 +166,7 @@ public class Main {
 
                     try {
                         Bundle bundle = context.installBundle(url);
-                        if (startLevel != null && level >= 0) {
+                        if (startLevel != null && level != NO_START_LEVEL) {
                             startLevel.setBundleStartLevel(bundle, level);
                         }
                         if (key.startsWith("papoose.auto.start")) {
@@ -192,6 +186,30 @@ public class Main {
                 LOGGER.log(Level.WARNING, "Unable to start " + bundle.getLocation(), be);
             }
         }
+    }
+
+    /**
+     * Parses a bundle start level. If the text is not an integer of 1 or more, this method logs a
+     * warning.
+     *
+     * @param key the configuration key that supplies the start level
+     * @param text the text of the start level
+     * @return the start level, or {@link #NO_START_LEVEL} if the text is not valid
+     */
+    private static int parseStartLevel(String key, String text) {
+        int level = NO_START_LEVEL;
+        try {
+            level = Integer.parseInt(text);
+        } catch (NumberFormatException nfe) {
+            LOGGER.log(Level.FINE, "Start level is not an integer: " + text, nfe);
+        }
+
+        if (level < 1) {
+            LOGGER.log(Level.WARNING, "Invalid start level " + text + " in " + key);
+            return NO_START_LEVEL;
+        }
+
+        return level;
     }
 
     /**
