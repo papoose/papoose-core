@@ -89,7 +89,8 @@ class ArchiveFileStore extends AbstractArchiveStore {
         this.archiveRoot = archiveRoot;
 
         try {
-            this.archive = new JarFile(new File(archiveRoot, ARCHIVE_JAR_NAME));
+            // A JarFile that verifies signatures throws a SecurityException for a changed entry.
+            this.archive = new JarFile(new File(archiveRoot, ARCHIVE_JAR_NAME), false);
             this.codeSource =
                     UrlUtils.generateCodeSourceUrl(
                             getFrameworkName(), getBundleId(), "", generaton);

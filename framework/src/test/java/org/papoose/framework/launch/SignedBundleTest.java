@@ -3,6 +3,7 @@
 
 package org.papoose.framework.launch;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -160,6 +161,35 @@ public class SignedBundleTest {
 
         assertEquals(new String(changedData, StandardCharsets.UTF_8), new String(content, "UTF-8"));
         assertTrue(bundle.getSignerCertificates(Bundle.SIGNERS_ALL).isEmpty());
+    }
+
+    @Test(timeout = 60000)
+    public void changedEntryOfSignedBundleIsReadable() throws Exception {
+        for (String storeType : new String[] {"FILE", "MEMORY"}) {
+            BundleContext context = start(storeType, new HashMap<>());
+            byte[] changedData = "changed data".getBytes(StandardCharsets.UTF_8);
+            Map<String, byte[]> entries = entries(bytes(fixture("signed-rsa.jar")));
+            entries.put(DATA, changedData);
+            byte[] changed = zip(entries);
+            Bundle bundle = context.installBundle("test:changed", stream(changed));
+
+            URL entry = bundle.getEntry(DATA);
+            URL resource = bundle.getResource(DATA);
+            byte[] entryContent;
+            try (InputStream in = entry.openStream()) {
+                entryContent = bytes(in);
+            }
+            byte[] resourceContent;
+            try (InputStream in = resource.openStream()) {
+                resourceContent = bytes(in);
+            }
+
+            assertArrayEquals(storeType, changedData, entryContent);
+            assertArrayEquals(storeType, changedData, resourceContent);
+            assertTrue(storeType, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).isEmpty());
+
+            stop();
+        }
     }
 
     @Test(timeout = 60000)
