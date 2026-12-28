@@ -23,11 +23,13 @@ import org.osgi.framework.AdminPermission;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.Constants;
+import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.launch.Framework;
 import org.osgi.service.permissionadmin.PermissionAdmin;
 import org.osgi.service.permissionadmin.PermissionInfo;
 import org.osgi.service.startlevel.StartLevel;
+import org.papoose.core.FrameworkThreadPools;
 import org.papoose.core.PapooseConstants;
 
 import java.io.InputStream;
@@ -44,12 +46,14 @@ import java.util.function.Function;
 
 /**
  * Tests the admin permissions that the Start Level service requires of bundle code that changes a
- * bundle start level, the active start level or the initial bundle start level. The framework has a
- * security manager, the Start Level service and the Permission Admin service.
+ * bundle start level, the active start level or the initial bundle start level. Also tests that the
+ * framework stops after such a change. The framework has a security manager, the Start Level
+ * service and the Permission Admin service.
  */
 public class StartLevelPermissionTest {
     @Rule public final TemporaryFolder storage = new TemporaryFolder();
 
+    private String frameworkName;
     private Policy savedPolicy;
     private Framework framework;
     private BundleContext context;
@@ -67,9 +71,8 @@ public class StartLevelPermissionTest {
         configuration.put(
                 PapooseConstants.PAPOOSE_BOOT_LEVEL_SERVICES, services + ",permission-admin");
         configuration.put("permission-admin", "org.papoose.core.PermissionAdminImpl");
-        configuration.put(
-                PapooseConstants.PAPOOSE_FRAMEWORK_NAME,
-                "org.papoose.start.level.permission." + System.nanoTime());
+        frameworkName = "org.papoose.start.level.permission." + System.nanoTime();
+        configuration.put(PapooseConstants.PAPOOSE_FRAMEWORK_NAME, frameworkName);
         framework = newFramework(storage.getRoot(), configuration);
         framework.init();
         framework.start();
@@ -86,7 +89,9 @@ public class StartLevelPermissionTest {
     @After
     public void tearDown() throws Exception {
         try {
-            stopAndWait(framework);
+            FrameworkEvent event = stopAndWait(framework);
+
+            assertEquals(FrameworkEvent.STOPPED, event.getType());
         } finally {
             System.setSecurityManager(null);
             Policy.setPolicy(savedPolicy);
@@ -229,6 +234,25 @@ public class StartLevelPermissionTest {
         assertNull(systemException);
         assertTrue(targetException instanceof SecurityException);
         assertEquals(7, startLevel.getInitialBundleStartLevel());
+    }
+
+    @Test(timeout = 60000)
+    public void frameworkStopsOnPoolThreadThatRestrictedCallerStarted() throws Exception {
+        int activeLevel = startLevel.getStartLevel();
+        Function<Callable<?>, Exception> runner =
+                restrictedRunner("caller", adminPermission("(id=0)", AdminPermission.STARTLEVEL));
+        FrameworkThreadPools.awaitEmpty(frameworkName);
+
+        Exception exception =
+                runner.apply(
+                        () -> {
+                            startLevel.setStartLevel(activeLevel);
+                            return null;
+                        });
+        FrameworkEvent event = stopAndWait(framework);
+
+        assertNull(exception);
+        assertEquals(FrameworkEvent.STOPPED, event.getType());
     }
 
     private static PermissionInfo adminPermission(String filter, String actions) {

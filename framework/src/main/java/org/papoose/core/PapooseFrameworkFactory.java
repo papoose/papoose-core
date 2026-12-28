@@ -11,11 +11,16 @@ import org.papoose.store.file.FileStore;
 import org.papoose.store.memory.MemoryStore;
 
 import java.io.File;
+import java.security.AccessControlContext;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -87,9 +92,15 @@ public class PapooseFrameworkFactory implements FrameworkFactory {
             threadPoolSize = 5;
         }
 
+        ThreadFactory threadFactory = threadFactory();
         ThreadPoolExecutor executorService =
                 new ThreadPoolExecutor(
-                        1, threadPoolSize, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+                        1,
+                        threadPoolSize,
+                        60,
+                        TimeUnit.SECONDS,
+                        new LinkedBlockingQueue<>(),
+                        threadFactory);
         executorService.allowCoreThreadTimeOut(true);
 
         String frameworkName = properties.getProperty(PapooseConstants.PAPOOSE_FRAMEWORK_NAME);
@@ -104,5 +115,23 @@ public class PapooseFrameworkFactory implements FrameworkFactory {
         Framework framework = new PapooseFramework(papoose);
 
         return framework;
+    }
+
+    /**
+     * Creates the thread factory of the thread pool. Each thread inherits the access control
+     * context of the code that calls this method. The code that submits a task does not change the
+     * permissions of the thread.
+     *
+     * @return the thread factory
+     */
+    private static ThreadFactory threadFactory() {
+        ThreadFactory delegate = Executors.defaultThreadFactory();
+        AccessControlContext context = AccessController.getContext();
+
+        return runnable -> {
+            PrivilegedAction<Thread> create = () -> delegate.newThread(runnable);
+
+            return AccessController.doPrivileged(create, context);
+        };
     }
 }

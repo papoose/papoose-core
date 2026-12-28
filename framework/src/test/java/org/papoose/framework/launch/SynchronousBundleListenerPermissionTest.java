@@ -240,7 +240,7 @@ public class SynchronousBundleListenerPermissionTest {
         Bundle systemBundle = context.getBundle(0);
         Function<Callable<?>, Exception> runner =
                 restrictedRunner("caller", adminPermission("*", ALL_BUT_LISTENER));
-        FrameworkThreadPools.awaitEmpty(frameworkName);
+        FrameworkThreadPools.inheritCallerContext(frameworkName);
 
         Exception exception =
                 runner.apply(

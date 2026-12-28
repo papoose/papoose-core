@@ -219,7 +219,7 @@ public class RestrictedCallerStoreTest {
                     }
                 });
         Function<Callable<?>, Exception> runner = restrictedRunner();
-        FrameworkThreadPools.awaitEmpty(frameworkName);
+        FrameworkThreadPools.inheritCallerContext(frameworkName);
 
         Exception exception =
                 runner.apply(
