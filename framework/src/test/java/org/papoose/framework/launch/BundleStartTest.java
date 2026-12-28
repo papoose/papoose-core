@@ -14,6 +14,8 @@ import static org.papoose.framework.launch.TestBundles.manifest;
 
 import com.acme.fixture.Marker;
 import com.acme.fixture.activator.ThreadedLoadStartActivator;
+import com.acme.fixture.base.Base;
+import com.acme.fixture.derived.BaseUser;
 
 import org.junit.After;
 import org.junit.Before;
@@ -184,6 +186,43 @@ public class BundleStartTest {
 
             assertEquals(marker, loaded.get());
             assertEquals(Bundle.ACTIVE, bundle.getState());
+        } finally {
+            context.removeBundleListener(listener);
+            executor.shutdownNow();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void otherThreadCanLoadClassOfBundleWhoseCodeActivatesLazyBundle() throws Exception {
+        String basePackage = Base.class.getPackage().getName();
+        Manifest baseManifest = manifest("base");
+        Attributes baseAttributes = baseManifest.getMainAttributes();
+        baseAttributes.putValue("Bundle-ActivationPolicy", "lazy");
+        baseAttributes.putValue("Export-Package", basePackage);
+        InputStream baseJar = jar(baseManifest, Base.class);
+        Bundle base = context.installBundle("test:base", baseJar);
+        Manifest userManifest = manifest("user");
+        userManifest.getMainAttributes().putValue("Import-Package", basePackage);
+        InputStream userJar = jar(userManifest, BaseUser.class, Marker.class);
+        Bundle user = context.installBundle("test:user", userJar);
+        Class<?> userClass = user.loadClass(BaseUser.class.getName());
+        Runnable baseUser = (Runnable) userClass.newInstance();
+        base.start(Bundle.START_ACTIVATION_POLICY);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        AtomicReference<Object> loaded = new AtomicReference<>();
+        SynchronousBundleListener listener =
+                event -> {
+                    if (event.getType() == BundleEvent.STARTING) {
+                        loaded.set(loadOnOtherThread(executor, user));
+                    }
+                };
+        context.addBundleListener(listener);
+
+        try {
+            baseUser.run();
+
+            assertEquals(user.loadClass(Marker.class.getName()), loaded.get());
+            assertEquals(Bundle.ACTIVE, base.getState());
         } finally {
             context.removeBundleListener(listener);
             executor.shutdownNow();

@@ -3,7 +3,6 @@
 
 package org.papoose.core;
 
-import org.apache.xbean.classloader.NamedClassLoader;
 import org.apache.xbean.classloader.ResourceHandle;
 import org.apache.xbean.classloader.ResourceLocation;
 import org.osgi.framework.Bundle;
@@ -17,6 +16,7 @@ import org.papoose.core.spi.ArchiveStore;
 
 import java.io.IOException;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.security.AccessController;
 import java.security.CodeSource;
 import java.security.PermissionCollection;
@@ -25,6 +25,7 @@ import java.security.PrivilegedExceptionAction;
 import java.security.ProtectionDomain;
 import java.security.cert.Certificate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.IdentityHashMap;
@@ -42,8 +43,11 @@ import java.util.logging.Logger;
 /**
  * The class loader of a bundle generation. It loads classes through the wires of the generation,
  * the required bundles, the bound class path and the dynamic imports.
+ *
+ * <p>This class is registered as parallel capable. The JVM does not lock an instance while it calls
+ * {@link #loadClass(String)}.
  */
-public class BundleClassLoader extends NamedClassLoader implements BundleReference {
+public class BundleClassLoader extends URLClassLoader implements BundleReference {
     private static final String CLASS_NAME = BundleClassLoader.class.getName();
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private static final List<PermissionInfo> NO_LOCAL_PERMISSIONS = Collections.emptyList();
@@ -55,6 +59,11 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
      */
     private static final ThreadLocal<List<BundleClassLoader>> DETECTED = new ThreadLocal<>();
 
+    static {
+        registerAsParallelCapable();
+    }
+
+    private final String name;
     private final Papoose framework;
     private final BundleGeneration bundleGeneration;
     private final Set<Wire> wires;
@@ -97,15 +106,13 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
             List<ResourceLocation> boundClassPath,
             Set<ArchiveStore> archiveStores)
             throws BundleException {
-        super(
-                bundleGeneration.getBundleController().getLocation(),
-                EMPTY_URLS,
-                framework.getClassLoader());
+        super(EMPTY_URLS, framework.getClassLoader());
 
         assert wires != null;
         assert requiredBundles != null;
         assert boundClassPath != null;
 
+        this.name = bundleGeneration.getBundleController().getLocation();
         this.framework = framework;
         this.bundleGeneration = bundleGeneration;
         this.wires = new CopyOnWriteArraySet<>(wires);
@@ -114,6 +121,28 @@ public class BundleClassLoader extends NamedClassLoader implements BundleReferen
         this.dynamicImports = Collections.unmodifiableList(dynamicImports);
         this.boundClassPath = boundClassPath;
         this.archiveStores = archiveStores;
+    }
+
+    /**
+     * Returns the name of this class loader.
+     *
+     * @return the location of the bundle
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the class name, the name and the URLs of this class loader.
+     *
+     * @return the string representation of this class loader
+     */
+    @Override
+    public String toString() {
+        String className = getClass().getName();
+        List<URL> urls = Arrays.asList(getURLs());
+
+        return "[" + className + ": name=" + name + " urls=" + urls + "]";
     }
 
     /** {@inheritDoc} */
