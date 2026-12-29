@@ -963,26 +963,23 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
 
     private static LazyActivationDescription obtainLazyActivationDescription(Attributes headers)
             throws BundleException {
-        LazyActivationDescription lazyActivationDescription = new LazyActivationDescription(false);
+        if (!headers.containsKey(Constants.BUNDLE_ACTIVATIONPOLICY)) {
+            return new LazyActivationDescription(false);
+        }
 
-        if (headers.containsKey(Constants.BUNDLE_ACTIVATIONPOLICY)) {
-            String description = headers.getValue(Constants.BUNDLE_ACTIVATIONPOLICY);
-            int index = description.indexOf(';');
+        String description = headers.getValue(Constants.BUNDLE_ACTIVATIONPOLICY);
+        int index = description.indexOf(';');
+        String policy = index == -1 ? description : description.substring(0, index);
 
-            if (index != -1) {
-                String policy = description.substring(0, index).trim();
+        if (!"lazy".equals(policy.trim())) {
+            throw new BundleException("Only lazy activation policy is allowed");
+        }
 
-                if ("lazy".equals(policy)) {
-                    lazyActivationDescription = new LazyActivationDescription(true);
-                }
+        LazyActivationDescription lazyActivationDescription = new LazyActivationDescription(true);
 
-                Util.parseLazyActivationDescription(
-                        description.substring(index + 1), lazyActivationDescription);
-            } else if ("lazy".equals(description.trim())) {
-                lazyActivationDescription = new LazyActivationDescription(true);
-            } else {
-                throw new BundleException("Only lazy activation policy is allowed");
-            }
+        if (index != -1) {
+            String directives = description.substring(index + 1);
+            Util.parseLazyActivationDescription(directives, lazyActivationDescription);
         }
 
         return lazyActivationDescription;

@@ -442,6 +442,38 @@ public class AbstractArchiveStoreTest {
         assertTrue(store.isLazyActivationPolicy());
     }
 
+    @Test(expected = BundleException.class)
+    public void unknownActivationPolicyWithDirectiveIsRejected() throws Exception {
+        Attributes manifest = manifest("a.b");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, "eager;x:=y");
+
+        new TestArchiveStore(manifest);
+    }
+
+    @Test(expected = BundleException.class)
+    public void activationPolicyWithMalformedDirectiveIsRejected() throws Exception {
+        Attributes manifest = manifest("a.b");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, "lazy; foo");
+
+        new TestArchiveStore(manifest);
+    }
+
+    @Test(expected = BundleException.class)
+    public void activationPolicyWithMalformedLastDirectiveIsRejected() throws Exception {
+        Attributes manifest = manifest("a.b");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, "lazy; exclude:=\"a.b.c\"; foo");
+
+        new TestArchiveStore(manifest);
+    }
+
+    @Test(expected = BundleException.class)
+    public void activationPolicyWithoutDirectiveAfterSemicolonIsRejected() throws Exception {
+        Attributes manifest = manifest("a.b");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, "lazy;");
+
+        new TestArchiveStore(manifest);
+    }
+
     @Test
     public void legacyManifestIgnoresInvalidRelease4Headers() throws Exception {
         Attributes manifest = legacyManifest();
