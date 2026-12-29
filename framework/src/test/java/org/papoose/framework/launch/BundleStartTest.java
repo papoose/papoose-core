@@ -471,6 +471,7 @@ public class BundleStartTest {
     @Test(timeout = 60000)
     public void startAfterInterruptedStartActivatesBundle() throws Exception {
         Bundle bundle = installLazy("interrupted");
+        BundleEvents events = BundleEvents.record(context, bundle);
         SynchronousBundleListener listener =
                 event -> {
                     if (event.getType() == BundleEvent.RESOLVED) {
@@ -483,13 +484,59 @@ public class BundleStartTest {
             bundle.start();
             fail("The start of the bundle must throw a BundleException");
         } catch (BundleException expected) {
-            assertNotEquals(Bundle.ACTIVE, bundle.getState());
+            assertEquals(Bundle.RESOLVED, bundle.getState());
+            assertTrue(expected.getCause() instanceof InterruptedException);
+            assertTrue(Thread.currentThread().isInterrupted());
         } finally {
             Thread.interrupted();
             context.removeBundleListener(listener);
         }
 
+        assertTrue(startLevel.isBundlePersistentlyStarted(bundle));
+        assertEquals(Collections.emptyList(), events.get());
+
         bundle.start();
+
+        assertEquals(Bundle.ACTIVE, bundle.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void startOfInterruptedThreadKeepsBundleInstalled() throws Exception {
+        Bundle bundle = installLazy("interrupted");
+        Thread.currentThread().interrupt();
+
+        try {
+            bundle.start();
+            fail("The start of the bundle must throw a BundleException");
+        } catch (BundleException expected) {
+            assertEquals(Bundle.INSTALLED, bundle.getState());
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertFalse(startLevel.isBundlePersistentlyStarted(bundle));
+    }
+
+    @Test(timeout = 60000)
+    public void interruptInStartingEventDoesNotEndStart() throws Exception {
+        Bundle bundle = installLazy("interrupted");
+        SynchronousBundleListener listener =
+                event -> {
+                    if (event.getType() == BundleEvent.STARTING) {
+                        Thread.currentThread().interrupt();
+                    }
+                };
+        context.addBundleListener(listener);
+
+        try {
+            bundle.start();
+
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+            context.removeBundleListener(listener);
+        }
 
         assertEquals(Bundle.ACTIVE, bundle.getState());
     }

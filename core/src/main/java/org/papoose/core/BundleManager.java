@@ -925,14 +925,19 @@ public class BundleManager {
      * the bundle is lazy, the bundle waits for lazy activation. The first call sets the state to
      * {@code STARTING}, turns on lazy activation in the class loader, fires a {@code
      * LAZY_ACTIVATION} bundle event and returns. A later call returns. In all other cases, the
-     * method calls {@link #performActivation(BundleGeneration)}.
+     * method activates the bundle, as {@link #performActivation(BundleGeneration)} says.
+     *
+     * <p>If the thread is interrupted immediately before the activation, the method throws an
+     * exception. The state of the bundle and the interrupt flag of the thread do not change at this
+     * step. The autostart setting stays recorded. An interrupt during the activation does not end
+     * the start.
      *
      * @param bundleGeneration the bundle generation to start
      * @param options the options of {@link Bundle#start(int)}
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
      *     seconds, if an interrupt stops that wait, if the generation is {@code STOPPING}, if the
      *     {@code start} method of its bundle activator runs, if the resolution of the bundle fails,
-     *     or if the activation fails
+     *     if the thread is interrupted before the activation, or if the activation fails
      */
     public void beginStart(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
@@ -997,9 +1002,14 @@ public class BundleManager {
                 return;
             }
 
+            if (Thread.currentThread().isInterrupted()) {
+                throw new BundleException(
+                        "Request to start interrupted", new InterruptedException());
+            }
+
             bundleGeneration.setState(Bundle.STARTING);
 
-            performActivation(bundleGeneration);
+            activate(bundleGeneration);
         } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
@@ -1037,82 +1047,89 @@ public class BundleManager {
                 return;
             }
 
-            final BundleController bundleController = bundleGeneration.getBundleController();
-            ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
-
-            fireBundleEvent(new BundleEvent(BundleEvent.STARTING, bundleController));
-
-            bundleGeneration.getClassLoader().setLazyActivation(false);
-
-            Throwable throwable;
-            String error;
-            String bundleActivatorClassName = archiveStore.getBundleActivatorClass();
-            try {
-                if (bundleActivatorClassName != null) {
-                    Class<?> bundleActivatorClass =
-                            bundleGeneration.getClassLoader().loadClass(bundleActivatorClassName);
-
-                    if (bundleActivatorClass == null) {
-                        throw new BundleException(
-                                "Bundle activator class "
-                                        + bundleActivatorClassName
-                                        + " not found");
-                    }
-
-                    final BundleActivator bundleActivator =
-                            (BundleActivator) bundleActivatorClass.newInstance();
-
-                    bundleController.setBundleActivator(bundleActivator);
-
-                    bundleGeneration.setActivatorStarting(true);
-                    try {
-                        SecurityUtils.doPrivilegedExceptionAction(
-                                () -> {
-                                    bundleActivator.start(bundleController.getBundleContext());
-                                    return null;
-                                },
-                                framework.getAcc());
-                    } finally {
-                        bundleGeneration.setActivatorStarting(false);
-                    }
-                }
-
-                bundleGeneration.setState(Bundle.ACTIVE);
-
-                fireBundleEvent(new BundleEvent(BundleEvent.STARTED, bundleController));
-
-                return;
-            } catch (ClassNotFoundException cnfe) {
-                error = "Unable to load bundle activator class";
-                throwable = cnfe;
-            } catch (InstantiationException ie) {
-                error = "Unable to instantiate bundle activator class";
-                throwable = ie;
-            } catch (IllegalAccessException iae) {
-                error = "Unable to instantiate bundle activator class";
-                throwable = iae;
-            } catch (ClassCastException cce) {
-                error = "Bundle activator not an instance of BundleActivator";
-                throwable = cce;
-            } catch (Throwable t) {
-                error = "Unable to start bundle activator class";
-                throwable = t;
-            }
-
-            bundleController.setBundleActivator(null);
-
-            bundleGeneration.setState(Bundle.STOPPING);
-
-            fireBundleEvent(new BundleEvent(BundleEvent.STOPPING, bundleController));
-
-            bundleGeneration.setState(Bundle.RESOLVED);
-
-            fireBundleEvent(new BundleEvent(BundleEvent.STOPPED, bundleController));
-
-            throw new BundleException(error + " for " + bundleActivatorClassName, throwable);
+            activate(bundleGeneration);
         } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
+    }
+
+    /**
+     * Activates a bundle generation, as {@link #performActivation(BundleGeneration)} says. The
+     * caller holds the write lock of the generation. The generation is in the {@code STARTING}
+     * state.
+     */
+    private void activate(BundleGeneration bundleGeneration) throws BundleException {
+        final BundleController bundleController = bundleGeneration.getBundleController();
+        ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
+
+        fireBundleEvent(new BundleEvent(BundleEvent.STARTING, bundleController));
+
+        bundleGeneration.getClassLoader().setLazyActivation(false);
+
+        Throwable throwable;
+        String error;
+        String bundleActivatorClassName = archiveStore.getBundleActivatorClass();
+        try {
+            if (bundleActivatorClassName != null) {
+                Class<?> bundleActivatorClass =
+                        bundleGeneration.getClassLoader().loadClass(bundleActivatorClassName);
+
+                if (bundleActivatorClass == null) {
+                    throw new BundleException(
+                            "Bundle activator class " + bundleActivatorClassName + " not found");
+                }
+
+                final BundleActivator bundleActivator =
+                        (BundleActivator) bundleActivatorClass.newInstance();
+
+                bundleController.setBundleActivator(bundleActivator);
+
+                bundleGeneration.setActivatorStarting(true);
+                try {
+                    SecurityUtils.doPrivilegedExceptionAction(
+                            () -> {
+                                bundleActivator.start(bundleController.getBundleContext());
+                                return null;
+                            },
+                            framework.getAcc());
+                } finally {
+                    bundleGeneration.setActivatorStarting(false);
+                }
+            }
+
+            bundleGeneration.setState(Bundle.ACTIVE);
+
+            fireBundleEvent(new BundleEvent(BundleEvent.STARTED, bundleController));
+
+            return;
+        } catch (ClassNotFoundException cnfe) {
+            error = "Unable to load bundle activator class";
+            throwable = cnfe;
+        } catch (InstantiationException ie) {
+            error = "Unable to instantiate bundle activator class";
+            throwable = ie;
+        } catch (IllegalAccessException iae) {
+            error = "Unable to instantiate bundle activator class";
+            throwable = iae;
+        } catch (ClassCastException cce) {
+            error = "Bundle activator not an instance of BundleActivator";
+            throwable = cce;
+        } catch (Throwable t) {
+            error = "Unable to start bundle activator class";
+            throwable = t;
+        }
+
+        bundleController.setBundleActivator(null);
+
+        bundleGeneration.setState(Bundle.STOPPING);
+
+        fireBundleEvent(new BundleEvent(BundleEvent.STOPPING, bundleController));
+
+        bundleGeneration.setState(Bundle.RESOLVED);
+
+        fireBundleEvent(new BundleEvent(BundleEvent.STOPPED, bundleController));
+
+        throw new BundleException(error + " for " + bundleActivatorClassName, throwable);
     }
 
     /**
