@@ -824,7 +824,7 @@ public final class Util {
         }
 
         public String eatArgument() throws BundleException {
-            if (peek() == '"') {
+            if (!isComplete() && peek() == '"') {
                 eat(1);
 
                 StringBuilder builder = new StringBuilder();
@@ -848,7 +848,13 @@ public final class Util {
 
                 return builder.toString();
             } else {
-                return eatToken();
+                String token = eatToken();
+
+                if (token.isEmpty()) {
+                    throw new BundleException("Expected a value in " + string);
+                }
+
+                return token;
             }
         }
 

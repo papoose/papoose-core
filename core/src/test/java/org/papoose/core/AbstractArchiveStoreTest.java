@@ -475,6 +475,70 @@ public class AbstractArchiveStoreTest {
     }
 
     @Test
+    public void activationPolicyWithEmptyValueIsRejected() {
+        assertEmptyValueIsRejected(Constants.BUNDLE_ACTIVATIONPOLICY, "lazy", ":=");
+    }
+
+    @Test
+    public void exportPackageWithEmptyValueIsRejected() {
+        assertEmptyValueIsRejected(Constants.EXPORT_PACKAGE, "a.b", "=");
+        assertEmptyValueIsRejected(Constants.EXPORT_PACKAGE, "a.b", ":=");
+        assertHeaderIsRejected(Constants.EXPORT_PACKAGE, "a.b;version=;x=y");
+        assertHeaderIsRejected(Constants.EXPORT_PACKAGE, "a.b;x=,c.d");
+    }
+
+    @Test
+    public void importPackageWithEmptyValueIsRejected() {
+        assertEmptyValueIsRejected(Constants.IMPORT_PACKAGE, "a.b", "=");
+        assertEmptyValueIsRejected(Constants.IMPORT_PACKAGE, "a.b", ":=");
+    }
+
+    @Test
+    public void dynamicImportPackageWithEmptyValueIsRejected() {
+        assertEmptyValueIsRejected(Constants.DYNAMICIMPORT_PACKAGE, "a.b", "=");
+        assertEmptyValueIsRejected(Constants.DYNAMICIMPORT_PACKAGE, "a.b", ":=");
+    }
+
+    @Test
+    public void requireBundleWithEmptyValueIsRejected() {
+        assertEmptyValueIsRejected(Constants.REQUIRE_BUNDLE, "a.b", "=");
+        assertEmptyValueIsRejected(Constants.REQUIRE_BUNDLE, "a.b", ":=");
+    }
+
+    @Test
+    public void fragmentHostWithEmptyValueIsRejected() {
+        assertEmptyValueIsRejected(Constants.FRAGMENT_HOST, "a.b", "=");
+        assertEmptyValueIsRejected(Constants.FRAGMENT_HOST, "a.b", ":=");
+    }
+
+    @Test
+    public void emptyQuotedValueIsAccepted() throws Exception {
+        Attributes manifest = manifest("a.b");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, "lazy;x:=\"\"");
+        manifest.putValue(Constants.EXPORT_PACKAGE, "a.b;x=\"\";y:=\"\"");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertTrue(store.isLazyActivationPolicy());
+        Map<String, Object> parameters = store.getExportDescriptions().get(0).getParameters();
+        assertEquals("", parameters.get("x"));
+    }
+
+    @Test
+    public void legacyManifestIgnoresEmptyValueInRelease4Headers() throws Exception {
+        Attributes manifest = legacyManifest();
+        manifest.putValue(Constants.FRAGMENT_HOST, "com.acme.host;x=;y=z");
+        manifest.putValue(Constants.REQUIRE_BUNDLE, "com.acme.required;x=;y=z");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, "lazy;x:=;y:=z");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertNull(store.getFragmentDescription());
+        assertTrue(store.getRequireDescriptions().isEmpty());
+        assertFalse(store.isLazyActivationPolicy());
+    }
+
+    @Test
     public void legacyManifestIgnoresInvalidRelease4Headers() throws Exception {
         Attributes manifest = legacyManifest();
         manifest.putValue(Constants.FRAGMENT_HOST, "com.acme.host;bad");
@@ -683,6 +747,34 @@ public class AbstractArchiveStoreTest {
         } catch (UnsupportedOperationException expected) {
             // The list is unmodifiable.
         }
+    }
+
+    /**
+     * Asserts that an empty value makes the install fail. The test puts the empty value in the
+     * first, middle, and last positions of the header.
+     */
+    private static void assertEmptyValueIsRejected(String header, String path, String separator) {
+        String empty = "x" + separator;
+        String first = "y" + separator + "z";
+        String second = "v" + separator + "w";
+
+        assertHeaderIsRejected(header, path + ";" + empty + ";" + first);
+        assertHeaderIsRejected(header, path + "; " + empty + " ; " + first);
+        assertHeaderIsRejected(header, path + ";" + first + ";" + empty + ";" + second);
+        assertHeaderIsRejected(header, path + ";" + first + ";" + empty);
+        assertHeaderIsRejected(header, path + ";" + empty + " ");
+    }
+
+    private static void assertHeaderIsRejected(String header, String value) {
+        Attributes manifest = manifest("a.b");
+        manifest.putValue(header, value);
+
+        try {
+            new TestArchiveStore(manifest);
+        } catch (BundleException expected) {
+            return;
+        }
+        fail("Accepted " + header + ": " + value);
     }
 
     private static Attributes headers(String name, String value) {
