@@ -14,6 +14,7 @@ import static org.papoose.framework.launch.TestBundles.manifest;
 
 import com.acme.fixture.activator.RecordingActivator;
 import com.acme.fixture.activator.RestartingStopActivator;
+import com.acme.fixture.activator.RunnableStopActivator;
 import com.acme.fixture.activator.ServiceUsingActivator;
 import com.acme.fixture.activator.StartingStopActivator;
 import com.acme.fixture.activator.ThrowingStopActivator;
@@ -35,10 +36,16 @@ import org.osgi.framework.launch.Framework;
 import org.osgi.service.startlevel.StartLevel;
 
 import java.io.File;
+import java.io.FilterInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.jar.Manifest;
 
 /** Tests the stop of bundles through the Start Level service. */
@@ -108,8 +115,7 @@ public class BundleStopTest {
         Bundle bundle = installWithActivator("starting", StartingStopActivator.class);
         String started = RecordingActivator.STARTED + "starting";
         String stopped = RecordingActivator.STOPPED + "starting";
-        ServiceReference reference = context.getServiceReference(StartLevel.class.getName());
-        StartLevel startLevel = (StartLevel) context.getService(reference);
+        StartLevel startLevel = startLevel();
         System.clearProperty(started);
         System.clearProperty(stopped);
 
@@ -163,7 +169,7 @@ public class BundleStopTest {
     }
 
     @Test(timeout = 60000)
-    public void updateInFailedActivatorStopKeepsActivatorOfUpdate() throws Exception {
+    public void updateInActivatorStopIsRejected() throws Exception {
         Manifest updatedManifest = manifest("updated");
         updatedManifest
                 .getMainAttributes()
@@ -180,30 +186,104 @@ public class BundleStopTest {
         Bundle bundle = installWithActivator(manifest, UpdatingStopActivator.class);
         String updatingStopped = RecordingActivator.STOPPED + "updating";
         String updatedStarted = RecordingActivator.STARTED + "updated";
-        String updatedStopped = RecordingActivator.STOPPED + "updated";
         System.clearProperty(updatingStopped);
-        System.clearProperty(updatedStopped);
+        System.clearProperty(updatedStarted);
 
         try {
+            Throwable failure = null;
             bundle.start();
 
             try {
                 bundle.stop();
-                fail("A failure of BundleActivator.stop must give a BundleException");
-            } catch (BundleException expected) {
-                assertEquals("updated", bundle.getSymbolicName());
-                assertEquals(Bundle.ACTIVE, bundle.getState());
-                assertNull(System.getProperty(updatedStopped));
+            } catch (BundleException be) {
+                failure = be.getCause();
             }
 
+            assertTrue(failure instanceof BundleException);
+            assertEquals("updating", bundle.getSymbolicName());
+            assertEquals(Bundle.RESOLVED, bundle.getState());
+
+            bundle.start();
+            assertEquals(Bundle.ACTIVE, bundle.getState());
             bundle.stop();
 
-            assertNotNull(System.getProperty(updatedStopped));
+            assertEquals(Bundle.RESOLVED, bundle.getState());
+            assertNull(System.getProperty(updatedStarted));
         } finally {
             System.clearProperty(updatingStopped);
             System.clearProperty(updatedStarted);
-            System.clearProperty(updatedStopped);
         }
+    }
+
+    @Test(timeout = 60000)
+    public void stopSucceedsIfActivatorCatchesRejectedUpdate() throws Exception {
+        Bundle bundle = installWithActivator("catching", RunnableStopActivator.class);
+        Manifest updatedManifest = manifest("updated");
+        ClosingStream stream = new ClosingStream(jar(updatedManifest));
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        Runnable update =
+                () -> {
+                    try {
+                        bundle.update(stream);
+                    } catch (BundleException be) {
+                        failure.set(be);
+                    }
+                };
+        context.registerService(Runnable.class.getName(), update, null);
+        bundle.start();
+        BundleEvents events = BundleEvents.record(context, bundle);
+
+        bundle.stop(Bundle.STOP_TRANSIENT);
+
+        assertNotNull(failure.get());
+        assertTrue(stream.closed);
+        assertEquals("catching", bundle.getSymbolicName());
+        assertEquals(Bundle.RESOLVED, bundle.getState());
+        assertEquals(Arrays.asList("STOPPING", "STOPPED"), events.get());
+        assertTrue(startLevel().isBundlePersistentlyStarted(bundle));
+    }
+
+    @Test(timeout = 60000)
+    public void updateWaitsForStopOfOtherThread() throws Exception {
+        Bundle bundle = installWithActivator("waiting", RunnableStopActivator.class);
+        Manifest updatedManifest = manifest("updated");
+        InputStream updatedJar = jar(updatedManifest);
+        CountDownLatch stopping = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Runnable block =
+                () -> {
+                    stopping.countDown();
+                    try {
+                        release.await();
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
+                };
+        context.registerService(Runnable.class.getName(), block, null);
+        bundle.start();
+        FutureTask<Void> update =
+                new FutureTask<>(
+                        () -> {
+                            bundle.update(updatedJar);
+                            return null;
+                        });
+        Thread updater = new Thread(update);
+
+        try {
+            startLevel().setBundleStartLevel(bundle, 100);
+            stopping.await();
+            updater.start();
+
+            while (updater.getState() == Thread.State.NEW
+                    || updater.getState() == Thread.State.RUNNABLE) {
+                Thread.sleep(10);
+            }
+        } finally {
+            release.countDown();
+        }
+
+        update.get();
+        assertEquals("updated", bundle.getSymbolicName());
     }
 
     @Test(timeout = 60000)
@@ -232,6 +312,12 @@ public class BundleStopTest {
         }
     }
 
+    private StartLevel startLevel() {
+        ServiceReference reference = context.getServiceReference(StartLevel.class.getName());
+
+        return (StartLevel) context.getService(reference);
+    }
+
     private Bundle installWithActivator(String symbolicName, Class<?> activator) throws Exception {
         Manifest manifest = manifest(symbolicName);
 
@@ -244,6 +330,21 @@ public class BundleStopTest {
         InputStream bundleJar = jar(manifest, activator);
 
         return context.installBundle("test:" + activator.getSimpleName(), bundleJar);
+    }
+
+    /** An input stream that records its close. */
+    private static class ClosingStream extends FilterInputStream {
+        private boolean closed;
+
+        ClosingStream(InputStream in) {
+            super(in);
+        }
+
+        @Override
+        public void close() throws IOException {
+            closed = true;
+            super.close();
+        }
     }
 
     /** A service factory that records each bundle that releases its service. */

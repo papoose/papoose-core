@@ -1214,10 +1214,8 @@ public class BundleManager {
     /**
      * Removes the bundle activator of a bundle from the bundle controller. Then the method calls
      * the {@code stop} method of the bundle activator. A later deactivation does not call that
-     * bundle activator again, even if its {@code stop} method throws an exception. If the {@code
-     * stop} method updates the bundle and starts the new generation, the method keeps the bundle
-     * activator of the new generation. If the bundle has no bundle activator, the method does
-     * nothing.
+     * bundle activator again, even if its {@code stop} method throws an exception. If the bundle
+     * has no bundle activator, the method does nothing.
      *
      * @param bundleController the bundle to deactivate
      * @throws Exception the exception that the {@code stop} method of the bundle activator throws
@@ -1226,8 +1224,6 @@ public class BundleManager {
         final BundleActivator bundleActivator = bundleController.getBundleActivator();
 
         if (bundleActivator != null) {
-            // The stop method can update the bundle and start the new generation. That start sets
-            // the activator of the new generation.
             bundleController.setBundleActivator(null);
 
             SecurityUtils.doPrivilegedExceptionAction(
@@ -1385,6 +1381,10 @@ public class BundleManager {
      * Updates a bundle from an input stream. The method installs the new archive as a new
      * generation of the same bundle. The bundle keeps its id, location and autostart setting.
      *
+     * <p>If the calling thread stops the bundle at this time, the method throws an exception and
+     * does not change the bundle. For example, this occurs if the {@code stop} method of a bundle
+     * activator updates its own bundle.
+     *
      * <p>The method takes these steps:
      *
      * <ol>
@@ -1417,10 +1417,11 @@ public class BundleManager {
      *
      * @param bundle the bundle to update
      * @param inputStream the stream of the new bundle archive, or {@code null}
-     * @throws BundleException if the stop fails, if the method cannot open the stream, if the new
-     *     archive is not a valid bundle, if an installed bundle of a different bundle has the same
-     *     symbolic name and version, or if the install fails. The method also throws this exception
-     *     if an interrupt stops the wait for the write lock of this bundle manager.
+     * @throws BundleException if the calling thread stops the bundle at this time, if the stop of
+     *     step 1 fails, if the method cannot open the stream, if the new archive is not a valid
+     *     bundle, if an installed bundle of a different bundle has the same symbolic name and
+     *     version, or if the install fails. The method also throws this exception if an interrupt
+     *     stops the wait for the write lock of this bundle manager.
      * @throws SecurityException if the caller does not have {@link AdminPermission#LIFECYCLE} for
      *     the bundle with the new generation
      */
@@ -1476,9 +1477,15 @@ public class BundleManager {
             return;
         }
 
-        int state = generation.getState();
+        BundleGeneration bundleGeneration = (BundleGeneration) generation;
+        int state = bundleGeneration.getState();
+        if (state == Bundle.STOPPING && bundleGeneration.isWriteLockedByCurrentThread()) {
+            throw new BundleException(
+                    "Unable to update a bundle while it stops", BundleException.STATECHANGE_ERROR);
+        }
+
         if (state == Bundle.ACTIVE || state == Bundle.STARTING || state == Bundle.STOPPING) {
-            framework.requestStop((BundleGeneration) generation, Bundle.STOP_TRANSIENT);
+            framework.requestStop(bundleGeneration, Bundle.STOP_TRANSIENT);
         }
     }
 

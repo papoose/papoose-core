@@ -107,6 +107,15 @@ public class BundleGeneration extends Generation {
     }
 
     /**
+     * Tells if the calling thread holds the write lock of this generation.
+     *
+     * @return {@code true} if the calling thread holds the write lock
+     */
+    boolean isWriteLockedByCurrentThread() {
+        return lock.isWriteLockedByCurrentThread();
+    }
+
+    /**
      * Tells if the {@code start} method of the bundle activator of this generation runs. The caller
      * holds the write lock of this generation.
      *
