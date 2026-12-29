@@ -27,6 +27,9 @@ public class BundleGeneration extends Generation {
     private final List<BundleGeneration> requiredBundles = new CopyOnWriteArrayList<>();
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
 
+    /** The write lock of this generation guards this field. */
+    private boolean activatorStarting;
+
     /**
      * Creates a bundle generation.
      *
@@ -101,6 +104,26 @@ public class BundleGeneration extends Generation {
      */
     public ReadWriteLock getLock() {
         return lock;
+    }
+
+    /**
+     * Tells if the {@code start} method of the bundle activator of this generation runs. The caller
+     * holds the write lock of this generation.
+     *
+     * @return {@code true} if the {@code start} method runs
+     */
+    boolean isActivatorStarting() {
+        return activatorStarting;
+    }
+
+    /**
+     * Records if the {@code start} method of the bundle activator of this generation runs. The
+     * caller holds the write lock of this generation.
+     *
+     * @param activatorStarting {@code true} if the {@code start} method runs
+     */
+    void setActivatorStarting(boolean activatorStarting) {
+        this.activatorStarting = activatorStarting;
     }
 
     @Override

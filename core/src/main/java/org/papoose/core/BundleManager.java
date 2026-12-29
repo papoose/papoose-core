@@ -913,11 +913,12 @@ public class BundleManager {
     }
 
     /**
-     * Starts a bundle generation. If the generation is {@code STOPPING}, the method throws an
-     * exception and does not change the bundle. For example, this occurs if the {@code stop} method
-     * of a bundle activator starts its own bundle. If the generation is {@code ACTIVE}, the method
-     * does nothing. Otherwise, the method first records the autostart setting for {@code options},
-     * as {@link BundleController#recordAutostart(int)} says. The method resolves the bundle if its
+     * Starts a bundle generation. If the generation is {@code STOPPING}, or if the {@code start}
+     * method of its bundle activator runs, the method throws an exception and does not change the
+     * bundle. For example, this occurs if the {@code start} or {@code stop} method of a bundle
+     * activator starts its own bundle. If the generation is {@code ACTIVE}, the method does
+     * nothing. Otherwise, the method first records the autostart setting for {@code options}, as
+     * {@link BundleController#recordAutostart(int)} says. The method resolves the bundle if its
      * state is {@code INSTALLED}.
      *
      * <p>If {@code options} has {@link Bundle#START_ACTIVATION_POLICY} and the activation policy of
@@ -930,7 +931,8 @@ public class BundleManager {
      * @param options the options of {@link Bundle#start(int)}
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
      *     seconds, if an interrupt stops that wait, if the generation is {@code STOPPING}, if the
-     *     resolution of the bundle fails, or if the activation fails
+     *     {@code start} method of its bundle activator runs, if the resolution of the bundle fails,
+     *     or if the activation fails
      */
     public void beginStart(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
@@ -943,10 +945,17 @@ public class BundleManager {
         }
 
         try {
-            // The stop holds the write lock. Only the thread of the stop can see this state here.
+            // A stop and an activation hold the write lock. Only the thread that stops or activates
+            // the bundle gets the next two exceptions.
             if (bundleGeneration.getState() == Bundle.STOPPING) {
                 throw new BundleException(
                         "Unable to start a bundle while it stops",
+                        BundleException.STATECHANGE_ERROR);
+            }
+
+            if (bundleGeneration.isActivatorStarting()) {
+                throw new BundleException(
+                        "Unable to start a bundle while its activator starts",
                         BundleException.STATECHANGE_ERROR);
             }
 
@@ -1055,12 +1064,17 @@ public class BundleManager {
 
                     bundleController.setBundleActivator(bundleActivator);
 
-                    SecurityUtils.doPrivilegedExceptionAction(
-                            () -> {
-                                bundleActivator.start(bundleController.getBundleContext());
-                                return null;
-                            },
-                            framework.getAcc());
+                    bundleGeneration.setActivatorStarting(true);
+                    try {
+                        SecurityUtils.doPrivilegedExceptionAction(
+                                () -> {
+                                    bundleActivator.start(bundleController.getBundleContext());
+                                    return null;
+                                },
+                                framework.getAcc());
+                    } finally {
+                        bundleGeneration.setActivatorStarting(false);
+                    }
                 }
 
                 bundleGeneration.setState(Bundle.ACTIVE);

@@ -15,6 +15,8 @@ import static org.papoose.framework.launch.TestBundles.manifest;
 
 import com.acme.fixture.Marker;
 import com.acme.fixture.activator.RecordingActivator;
+import com.acme.fixture.activator.RestartingStartActivator;
+import com.acme.fixture.activator.StartingStartActivator;
 import com.acme.fixture.activator.ThreadedLoadStartActivator;
 import com.acme.fixture.activator.ThrowingStartActivator;
 import com.acme.fixture.base.Base;
@@ -392,6 +394,101 @@ public class BundleStartTest {
     }
 
     @Test(timeout = 60000)
+    public void repeatedStartOfBundleThatWaitsForLazyActivationIsAccepted() throws Exception {
+        Bundle bundle = installLazy("lazy");
+        BundleEvents events = BundleEvents.record(context, bundle);
+
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+
+        assertEquals(Bundle.STARTING, bundle.getState());
+        assertEquals(Collections.singletonList("LAZY_ACTIVATION"), events.get());
+
+        bundle.start();
+
+        assertEquals(Bundle.ACTIVE, bundle.getState());
+        assertEquals(Arrays.asList("LAZY_ACTIVATION", "STARTING", "STARTED"), events.get());
+    }
+
+    @Test(timeout = 60000)
+    public void startAfterInterruptedStartActivatesBundle() throws Exception {
+        Bundle bundle = installLazy("interrupted");
+        SynchronousBundleListener listener =
+                event -> {
+                    if (event.getType() == BundleEvent.RESOLVED) {
+                        Thread.currentThread().interrupt();
+                    }
+                };
+        context.addBundleListener(listener);
+
+        try {
+            bundle.start();
+            fail("The start of the bundle must throw a BundleException");
+        } catch (BundleException expected) {
+            assertNotEquals(Bundle.ACTIVE, bundle.getState());
+        } finally {
+            Thread.interrupted();
+            context.removeBundleListener(listener);
+        }
+
+        bundle.start();
+
+        assertEquals(Bundle.ACTIVE, bundle.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void startInActivatorStartIsRejected() throws Exception {
+        Bundle bundle = installWithActivator("starting", StartingStartActivator.class);
+        String started = RecordingActivator.STARTED + "starting";
+        String stopped = RecordingActivator.STOPPED + "starting";
+        System.clearProperty(started);
+        System.clearProperty(stopped);
+
+        try {
+            Throwable failure = null;
+
+            try {
+                bundle.start(Bundle.START_TRANSIENT);
+            } catch (BundleException be) {
+                failure = be.getCause();
+            }
+
+            assertEquals(Bundle.RESOLVED, bundle.getState());
+            assertEquals("1", System.getProperty(started));
+            assertNull(System.getProperty(stopped));
+            assertTrue(failure instanceof BundleException);
+            assertFalse(startLevel.isBundlePersistentlyStarted(bundle));
+        } finally {
+            System.clearProperty(started);
+            System.clearProperty(stopped);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void eagerStartSucceedsIfActivatorCatchesRejectedStart() throws Exception {
+        assertOneActivatorAfterRejectedStarts(bundle -> bundle.start(Bundle.START_TRANSIENT));
+    }
+
+    @Test(timeout = 60000)
+    public void eagerStartOfWaitingBundleSucceedsIfActivatorCatchesRejectedStart()
+            throws Exception {
+        assertOneActivatorAfterRejectedStarts(
+                bundle -> {
+                    bundle.start(Bundle.START_TRANSIENT | Bundle.START_ACTIVATION_POLICY);
+                    bundle.start(Bundle.START_TRANSIENT);
+                });
+    }
+
+    @Test(timeout = 60000)
+    public void lazyActivationSucceedsIfActivatorCatchesRejectedStart() throws Exception {
+        assertOneActivatorAfterRejectedStarts(
+                bundle -> {
+                    bundle.start(Bundle.START_TRANSIENT | Bundle.START_ACTIVATION_POLICY);
+                    bundle.loadClass(Marker.class.getName());
+                });
+    }
+
+    @Test(timeout = 60000)
     public void startOfActiveBundleKeepsAutostartSetting() throws Exception {
         Manifest manifest = manifest("eager");
         InputStream bundleJar = jar(manifest);
@@ -445,6 +542,42 @@ public class BundleStartTest {
         }
     }
 
+    /**
+     * Installs a lazy bundle with a {@link RestartingStartActivator}, activates it and stops it.
+     * The method asserts that the framework rejects both starts in the {@code start} method of the
+     * activator, and that it calls one activator. It also asserts that the autostart setting does
+     * not change.
+     *
+     * @param activation the transient activation of the bundle
+     */
+    private void assertOneActivatorAfterRejectedStarts(Activation activation) throws Exception {
+        Bundle bundle = installWithActivator("restarting", RestartingStartActivator.class);
+        String started = RecordingActivator.STARTED + "restarting";
+        String stopped = RecordingActivator.STOPPED + "restarting";
+        String rejected = RestartingStartActivator.REJECTED + "restarting";
+        System.clearProperty(started);
+        System.clearProperty(stopped);
+        System.clearProperty(rejected);
+
+        try {
+            activation.activate(bundle);
+
+            assertEquals(Bundle.ACTIVE, bundle.getState());
+            assertEquals("1", System.getProperty(started));
+            assertEquals("2", System.getProperty(rejected));
+            assertFalse(startLevel.isBundlePersistentlyStarted(bundle));
+
+            bundle.stop();
+
+            assertEquals(Bundle.RESOLVED, bundle.getState());
+            assertEquals("1", System.getProperty(stopped));
+        } finally {
+            System.clearProperty(started);
+            System.clearProperty(stopped);
+            System.clearProperty(rejected);
+        }
+    }
+
     private Bundle installFragment() throws Exception {
         Manifest hostManifest = manifest("host");
         InputStream hostJar = jar(hostManifest);
@@ -474,13 +607,22 @@ public class BundleStartTest {
     }
 
     private Bundle installWithThrowingStartActivator(String symbolicName) throws Exception {
+        return installWithActivator(symbolicName, ThrowingStartActivator.class);
+    }
+
+    private Bundle installWithActivator(String symbolicName, Class<?> activator) throws Exception {
         Manifest manifest = manifest(symbolicName);
         Attributes attributes = manifest.getMainAttributes();
         attributes.putValue("Bundle-ActivationPolicy", "lazy");
-        attributes.putValue("Bundle-Activator", ThrowingStartActivator.class.getName());
+        attributes.putValue("Bundle-Activator", activator.getName());
         attributes.putValue("Import-Package", "org.osgi.framework");
-        InputStream bundleJar = jar(manifest, Marker.class, ThrowingStartActivator.class);
+        InputStream bundleJar = jar(manifest, Marker.class, activator);
 
         return context.installBundle("test:" + symbolicName, bundleJar);
+    }
+
+    /** An operation that activates a bundle. */
+    private interface Activation {
+        void activate(Bundle bundle) throws Exception;
     }
 }
