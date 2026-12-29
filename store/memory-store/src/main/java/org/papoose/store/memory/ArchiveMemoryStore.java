@@ -237,22 +237,30 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         return result.isEmpty() ? null : Collections.enumeration(result);
     }
 
-    @SuppressWarnings({"EmptyCatchBlock"})
     public L18nResourceBundle getResourceBundle(Locale locale) {
-        try {
-            String path = this.getBundleLocalization();
-            if (path == null) {
-                path = "OSGI-INF/l10n/bundle";
-            }
-            path += (locale != null ? "_" + locale : "") + ".properties";
-            ZipEntry entry = getZipEntry(path);
-            if (entry != null) {
-                return new L18nResourceBundle(getInputStream(entry));
-            }
+        String baseName = this.getBundleLocalization();
+        if (baseName == null) {
+            baseName = "OSGI-INF/l10n/bundle";
+        }
+
+        return getResourceBundle(baseName, locale);
+    }
+
+    @Override
+    @SuppressWarnings({"EmptyCatchBlock"})
+    public L18nResourceBundle getResourceBundle(String baseName, Locale locale) {
+        String path = baseName + (locale != null ? "_" + locale : "") + ".properties";
+        ZipEntry entry = getZipEntry(path);
+        if (entry == null) {
+            return null;
+        }
+
+        try (InputStream in = getInputStream(entry)) {
+            return new L18nResourceBundle(in);
         } catch (IOException ioe) {
             // The localization resource cannot be read. The method returns null.
+            return null;
         }
-        return null;
     }
 
     public InputStream getInputStreamForCodeSource() throws IOException {

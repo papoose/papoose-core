@@ -1277,6 +1277,8 @@ public class BundleManager {
 
             boolean resolved = currentGeneration.getState() == Bundle.RESOLVED;
 
+            bundleController.keepUninstalledHeaders();
+
             Set<Generation> unused = new HashSet<>(bundleController.getGenerations().values());
             boolean remove = true;
             for (Generation generation : bundleController.getGenerations().values()) {

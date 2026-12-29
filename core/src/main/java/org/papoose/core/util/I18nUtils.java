@@ -74,6 +74,42 @@ public class I18nUtils {
     }
 
     /**
+     * Loads the localization entry of a locale from the first archive store that has the entry. The
+     * method asks the stores in list order with {@link ArchiveStore#getResourceBundle(String,
+     * Locale)}. A store that returns {@code null} has no entry. A store with a malformed entry also
+     * has no entry.
+     *
+     * @param stores the archive stores to search, in search order
+     * @param baseName the base name of the localization entries
+     * @param parent the parent of the resource bundle that the method finds
+     * @param locale the locale of the entry, or {@code null} for the entry without a locale
+     * @return the resource bundle of the first entry found, with {@code parent} as its parent, or
+     *     {@code parent} if no store has the entry
+     */
+    public static L18nResourceBundle loadResourceBundle(
+            List<ArchiveStore> stores, String baseName, L18nResourceBundle parent, Locale locale) {
+        for (ArchiveStore store : stores) {
+            L18nResourceBundle resourceBundle = readResourceBundle(store, baseName, locale);
+            if (resourceBundle != null) {
+                resourceBundle.setParent(parent);
+                return resourceBundle;
+            }
+        }
+
+        return parent;
+    }
+
+    private static L18nResourceBundle readResourceBundle(
+            ArchiveStore store, String baseName, Locale locale) {
+        try {
+            return store.getResourceBundle(baseName, locale);
+        } catch (IllegalArgumentException iae) {
+            // The localization entry has a malformed Unicode escape.
+            return null;
+        }
+    }
+
+    /**
      * Parse a string to obtain a Locale instance.
      *
      * <p>I don't know why <code>Locale</code> doesn't have a handy utility method to do this.
@@ -82,9 +118,9 @@ public class I18nUtils {
      * @return a <code>Locale</code> instance parsed from the local string
      */
     public static Locale parseLocale(String locale) {
-        String[] tokens = locale.split("_");
+        String[] tokens = locale.split("_", 3);
         if (tokens.length == 3) {
-            return new Locale(tokens[0], tokens[1], tokens[3]);
+            return new Locale(tokens[0], tokens[1], tokens[2]);
         }
         if (tokens.length == 2) {
             return new Locale(tokens[0], tokens[1]);

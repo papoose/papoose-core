@@ -10,6 +10,7 @@ import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.BundleListener;
+import org.osgi.framework.Constants;
 import org.osgi.framework.Filter;
 import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.FrameworkListener;
@@ -45,6 +46,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.Executor;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.jar.Attributes;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -68,6 +70,7 @@ public class BundleController implements Bundle {
     private volatile BundleContextProxy bundleContext;
     private volatile Generation currentGeneration;
     private volatile BundleActivator bundleActivator;
+    private volatile Dictionary<String, String> uninstalledHeaders;
 
     /**
      * Creates a bundle controller.
@@ -386,22 +389,99 @@ public class BundleController implements Bundle {
             return AttributeUtils.allocateReadOnlyDictionary(archiveStore.getAttributes());
         }
 
-        L18nResourceBundle parent = I18nUtils.loadResourceBundle(archiveStore, null, null);
+        Dictionary<String, String> headers = uninstalledHeaders;
+        if (headers != null && getState() == UNINSTALLED) {
+            return headers;
+        }
 
-        for (Locale intermediateLocale : I18nUtils.generateLocaleList(Locale.getDefault())) {
-            parent = I18nUtils.loadResourceBundle(archiveStore, parent, intermediateLocale);
+        return localizedHeaders(locale);
+    }
+
+    /**
+     * Keeps the headers of the current default locale. After the uninstall of this bundle, {@link
+     * #getHeaders(String)} gives these headers for each locale other than the empty locale. Call
+     * this method before the framework detaches the fragments and the hosts of this bundle.
+     */
+    void keepUninstalledHeaders() {
+        uninstalledHeaders = localizedHeaders(null);
+    }
+
+    private Dictionary<String, String> localizedHeaders(String locale) {
+        ArchiveStore archiveStore = getCurrentGeneration().getArchiveStore();
+        Attributes attributes = archiveStore.getAttributes();
+        String baseName = attributes.getValue(Constants.BUNDLE_LOCALIZATION);
+        if (baseName == null) {
+            baseName = Constants.BUNDLE_LOCALIZATION_DEFAULT_BASENAME;
+        }
+        List<ArchiveStore> stores = localizationStores();
+
+        L18nResourceBundle parent = I18nUtils.loadResourceBundle(stores, baseName, null, null);
+
+        Locale defaultLocale = Locale.getDefault();
+        for (Locale intermediateLocale : I18nUtils.generateLocaleList(defaultLocale)) {
+            parent = I18nUtils.loadResourceBundle(stores, baseName, parent, intermediateLocale);
         }
 
         if (locale != null) {
             Locale target = I18nUtils.parseLocale(locale);
-            if (!target.equals(Locale.getDefault())) {
+            if (!target.equals(defaultLocale)) {
                 for (Locale intermediateLocale : I18nUtils.generateLocaleList(target)) {
-                    parent = I18nUtils.loadResourceBundle(archiveStore, parent, intermediateLocale);
+                    parent =
+                            I18nUtils.loadResourceBundle(
+                                    stores, baseName, parent, intermediateLocale);
                 }
             }
         }
 
-        return AttributeUtils.allocateReadOnlyI18nDictionary(archiveStore.getAttributes(), parent);
+        return AttributeUtils.allocateReadOnlyI18nDictionary(attributes, parent);
+    }
+
+    /**
+     * Returns the archive stores to search for localization entries, in search order. A fragment
+     * with hosts searches the host with the highest version, then the fragments of that host. For
+     * equal versions, the host with the lowest bundle id wins. A bundle searches its own archive,
+     * then its attached fragments. Each other bundle searches only its own archive.
+     */
+    private List<ArchiveStore> localizationStores() {
+        Generation generation = getCurrentGeneration();
+        List<ArchiveStore> stores = new ArrayList<>();
+
+        if (generation instanceof FragmentGeneration) {
+            BundleGeneration host = localizationHost((FragmentGeneration) generation);
+            if (host != null) {
+                generation = host;
+            }
+        }
+
+        stores.add(generation.getArchiveStore());
+
+        if (generation instanceof BundleGeneration) {
+            for (FragmentGeneration fragment : ((BundleGeneration) generation).getFragments()) {
+                stores.add(fragment.getArchiveStore());
+            }
+        }
+
+        return stores;
+    }
+
+    private static BundleGeneration localizationHost(FragmentGeneration fragment) {
+        BundleGeneration result = null;
+
+        for (BundleGeneration host : fragment.getHosts()) {
+            if (result == null) {
+                result = host;
+                continue;
+            }
+
+            int order = host.getVersion().compareTo(result.getVersion());
+            long hostId = host.getBundleController().getBundleId();
+            long resultId = result.getBundleController().getBundleId();
+            if (order > 0 || (order == 0 && hostId < resultId)) {
+                result = host;
+            }
+        }
+
+        return result;
     }
 
     /** {@inheritDoc} */

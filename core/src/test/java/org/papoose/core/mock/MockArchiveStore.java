@@ -185,8 +185,26 @@ public class MockArchiveStore implements ArchiveStore {
         return null; // TODO: Implement this method.
     }
 
+    /**
+     * Gives the localization entries {@code OSGI-INF/l10n/bundle*.properties} from the class path
+     * resources {@code org/papoose/core/mock/bundle*.properties}.
+     *
+     * @param path the path of the entry
+     * @return a stream of the entry
+     * @throws IOException if the mock has no entry at the path
+     */
     public InputStream getInputStreamForEntry(String path) throws IOException {
-        return null; // TODO: Implement this method.
+        String prefix = "OSGI-INF/l10n/";
+        if (path.startsWith(prefix)) {
+            String resource = "org/papoose/core/mock/" + path.substring(prefix.length());
+            ClassLoader classLoader = MockArchiveStore.class.getClassLoader();
+            InputStream in = classLoader.getResourceAsStream(resource);
+            if (in != null) {
+                return in;
+            }
+        }
+
+        throw new IOException("Path does not exist: " + path);
     }
 
     public InputStream getInputStreamForResource(int location, String path) throws IOException {

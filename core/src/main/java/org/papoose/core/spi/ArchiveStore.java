@@ -230,6 +230,33 @@ public interface ArchiveStore {
     L18nResourceBundle getResourceBundle(Locale locale);
 
     /**
+     * Returns the localization resource bundle of the archive for a base name and a locale. The
+     * path of the entry is the base name, then an underscore and the locale if the locale is not
+     * {@code null}, then {@code .properties}. The framework calls this method for each step of the
+     * localization search, so an archive without the entry returns {@code null}.
+     *
+     * <p>The default implementation reads the entry with {@link #getInputStreamForEntry(String)}.
+     * It returns {@code null} if that method throws an {@code IOException} or returns {@code null}.
+     *
+     * @param baseName the base name of the localization entries
+     * @param locale the locale of the resource bundle, or {@code null} for the entry without a
+     *     locale
+     * @return the resource bundle, or {@code null} if the archive has no localization entry at the
+     *     path
+     * @throws IllegalArgumentException if the entry has a malformed Unicode escape
+     */
+    default L18nResourceBundle getResourceBundle(String baseName, Locale locale) {
+        String path = baseName + (locale != null ? "_" + locale : "") + ".properties";
+
+        try (InputStream in = getInputStreamForEntry(path)) {
+            return in == null ? null : new L18nResourceBundle(in);
+        } catch (IOException ioe) {
+            // The archive has no readable entry at the path.
+            return null;
+        }
+    }
+
+    /**
      * Opens a stream to the content of the whole bundle archive.
      *
      * @return a stream of the bundle archive

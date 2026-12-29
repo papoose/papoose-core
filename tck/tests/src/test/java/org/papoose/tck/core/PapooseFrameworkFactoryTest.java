@@ -68,9 +68,15 @@ public class PapooseFrameworkFactoryTest {
         assertEquals(Bundle.ACTIVE, framework.getState());
         assertEquals(Bundle.ACTIVE, testBundle.getState());
 
+        Dictionary<?, ?> headers = testBundle.getHeaders("fr");
+        Assert.assertEquals("bundle_fr", headers.get("L10N-Bundle"));
+
+        headers = testBundle.getHeaders("fr_FR");
+        Assert.assertEquals("bundle_fr_FR", headers.get("L10N-Bundle"));
+
         testBundle.uninstall();
 
-        Dictionary<?, ?> headers = testBundle.getHeaders("en");
+        headers = testBundle.getHeaders("en");
         Assert.assertEquals(
                 "org.papoose.test.bundles.test-bundle", headers.get("Bundle-SymbOLicName"));
 
@@ -86,11 +92,12 @@ public class PapooseFrameworkFactoryTest {
         headers = testBundle.getHeaders("en_US");
         Assert.assertEquals("bundle_en", headers.get("L10N-Bundle"));
 
+        // An uninstalled bundle gives only the raw values and the values of the default locale.
         headers = testBundle.getHeaders("fr");
-        Assert.assertEquals("bundle_fr", headers.get("L10N-Bundle"));
+        Assert.assertEquals("bundle_en", headers.get("L10N-Bundle"));
 
         headers = testBundle.getHeaders("fr_FR");
-        Assert.assertEquals("bundle_fr_FR", headers.get("L10N-Bundle"));
+        Assert.assertEquals("bundle_en", headers.get("L10N-Bundle"));
 
         headers = testBundle.getHeaders("");
         Assert.assertEquals("%bundle", headers.get("L10N-Bundle"));
