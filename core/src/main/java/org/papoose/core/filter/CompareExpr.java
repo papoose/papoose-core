@@ -100,8 +100,9 @@ abstract class CompareExpr implements Expr {
     }
 
     /**
-     * Compares two values. A {@link Comparable} property value uses {@code compareTo}. Other
-     * property values, and values that are not comparable with their own type, use {@code equals}.
+     * Compares two values. The method uses {@code equals} for a {@link Boolean}, for a value that
+     * is not {@link Comparable}, and for a value that is not comparable with its own type. The
+     * method uses {@code compareTo} for all other values.
      *
      * @param propertyValue the scalar property value
      * @param converted the filter value as an object of the type of the property value
@@ -111,7 +112,7 @@ abstract class CompareExpr implements Expr {
      */
     @SuppressWarnings("unchecked")
     static boolean compare(Object propertyValue, Object converted, IntPredicate accepts) {
-        if (!(propertyValue instanceof Comparable)) {
+        if (propertyValue instanceof Boolean || !(propertyValue instanceof Comparable)) {
             return propertyValue.equals(converted);
         }
 

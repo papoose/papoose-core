@@ -120,4 +120,27 @@ public class GreaterTest {
         dictionary.put("x", new TestValues.ComparableWithStringValue("5"));
         Assert.assertFalse(test.match(dictionary));
     }
+
+    @Test
+    public void matchUsesEqualityForBoolean() {
+        Dictionary<String, Object> dictionary = new Hashtable<>();
+        Greater isFalse = new Greater("flag", "false");
+        Greater isTrue = new Greater("flag", "true");
+
+        dictionary.put("flag", true);
+        Assert.assertFalse(isFalse.match(dictionary));
+        Assert.assertTrue(isTrue.match(dictionary));
+
+        dictionary.put("flag", false);
+        Assert.assertTrue(isFalse.match(dictionary));
+        Assert.assertFalse(isTrue.match(dictionary));
+
+        dictionary.put("flag", new boolean[] {true});
+        Assert.assertFalse(isFalse.match(dictionary));
+        Assert.assertTrue(isTrue.match(dictionary));
+
+        dictionary.put("flag", Arrays.asList(false));
+        Assert.assertTrue(isFalse.match(dictionary));
+        Assert.assertFalse(isTrue.match(dictionary));
+    }
 }
