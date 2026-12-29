@@ -8,6 +8,12 @@ Papoose OSGi Framework
 
 Papoose is an open source implementation of OSGi R4 Service Platform licensed under the Apache License 2.0.
 
+### Storage Directory ###
+
+The file store is the default store. It keeps the installed bundles in the `papoose` subdirectory of the directory that the `org.osgi.framework.storage` property names. If the property has no value, the file store uses the current directory.
+
+The storage directory must be a trusted location. Give write access only to trusted users and processes. A process with write access can change the code that the framework loads, and the signature of a bundle does not prevent all such changes.
+
 ### More Resources ###
 
 *  Discuss Papoose at [https://groups.google.com/g/papoose-r4](https://groups.google.com/g/papoose-r4)

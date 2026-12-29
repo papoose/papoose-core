@@ -30,6 +30,15 @@ import java.util.logging.Logger;
 
 /**
  * A {@link Store} that keeps bundle stores and archive stores in a directory of the file system.
+ *
+ * <p>The store directory must be a trusted location. Give write access only to trusted users and
+ * processes. The store does not detect all changes that a different process makes to its files. For
+ * a signed bundle, these two items have no check after the signer check:
+ *
+ * <ul>
+ *   <li>A native library file in the temporary directory of the archive store.
+ *   <li>The stream of the whole bundle archive.
+ * </ul>
  */
 public class FileStore implements Store {
     /** The key of the store version in the store properties file. */
