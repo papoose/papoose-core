@@ -133,7 +133,7 @@ public class BoundHost extends UnResolved implements CandidateBundle {
     /**
      * Creates a bound host for a bundle generation and one import description. The bound host uses
      * the fragments of the bundle generation. The imports of the bound host are the package names
-     * of the import description.
+     * of the import description. The bound host has no require descriptions.
      *
      * @param generation the host bundle generation
      * @param importDescription the import description that supplies the imports
@@ -145,8 +145,6 @@ public class BoundHost extends UnResolved implements CandidateBundle {
 
         this.bundleGeneration = generation;
         this.fragments = Collections.unmodifiableList(new ArrayList<>(generation.getFragments()));
-        this.requireDescriptions.addAll(
-                bundleGeneration.getArchiveStore().getRequireDescriptions());
 
         for (String packageName : importDescription.getPackageNames()) {
             this.imports.add(new ImportDescriptionWrapper(packageName, importDescription));

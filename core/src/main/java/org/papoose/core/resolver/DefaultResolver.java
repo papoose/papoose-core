@@ -284,16 +284,23 @@ public class DefaultResolver implements Resolver {
             for (RequiredBundleWrapper requiredBundle :
                     candidateBundle.getCandidateRequiredBundles()) {
                 BundleGeneration bundleGeneration = requiredBundle.getBundleGeneration();
+                BoundHost requiredHost = findBoundHost(result, bundleGeneration);
                 List<ExportDescription> descriptions =
                         new ArrayList<>(bundleGeneration.getArchiveStore().getExportDescriptions());
+                List<FragmentGeneration> requiredFragments =
+                        requiredHost == null
+                                ? bundleGeneration.getFragments()
+                                : requiredHost.getFragments();
                 List<ExportDescription> fragmentExports =
-                        ResolverUtils.collectFragmentExports(
-                                bundleGeneration, requiredBundle.getFragments());
+                        ResolverUtils.collectFragmentExports(bundleGeneration, requiredFragments);
                 descriptions.addAll(fragmentExports);
 
                 for (ExportDescription description : descriptions) {
                     for (String packageName : description.getPackageNames()) {
-                        Wire wire = new Wire(packageName, description, bundleGeneration);
+                        ExportDescription imported =
+                                findImportedExport(requiredHost, bundleGeneration, packageName);
+                        ExportDescription wired = imported == null ? description : imported;
+                        Wire wire = new Wire(packageName, wired, bundleGeneration);
                         requiredBundles.add(
                                 new Solution.RequiredBundleWrapper(
                                         wire, requiredBundle.isReExport()));
@@ -317,6 +324,44 @@ public class DefaultResolver implements Resolver {
         }
 
         return solutions;
+    }
+
+    /**
+     * Returns the export description that a bundle generation imports a package from. A requiring
+     * bundle gets this export description for the package in place of the export description of the
+     * bundle generation.
+     *
+     * @param boundHost the bound host of the bundle generation, or {@code null} if the resolve does
+     *     not bind the bundle generation
+     * @param bundleGeneration the bundle generation
+     * @param packageName the name of the package
+     * @return the export description, or {@code null} if the bundle generation does not import the
+     *     package
+     */
+    private static ExportDescription findImportedExport(
+            BoundHost boundHost, BundleGeneration bundleGeneration, String packageName) {
+        if (boundHost != null) {
+            for (CandidateWiring wiring : boundHost.getWirings()) {
+                if (wiring.getPackageName().equals(packageName)) {
+                    return wiring.getExportDescription();
+                }
+            }
+
+            return null;
+        }
+
+        BundleClassLoader classLoader = bundleGeneration.getClassLoader();
+        if (classLoader == null) {
+            return null;
+        }
+
+        for (Wire wire : classLoader.getWires()) {
+            if (wire.getPackageName().equals(packageName)) {
+                return wire.getExportDescription();
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -512,70 +557,10 @@ public class DefaultResolver implements Resolver {
                 checkPoint.getResolving().getRequireDescriptions();
 
         if (!requireDescriptions.isEmpty()) {
-            CheckPoint result = null;
             RequireDescription requireDescription = requireDescriptions.remove(0);
 
-            for (CandidateBundle candidate :
-                    ResolverUtils.collectEligibleBundlesFromUsed(requireDescription, checkPoint)) {
-                if (candidate instanceof Resolved) {
-                    try {
-                        Resolved resolvedHost = (Resolved) candidate;
-                        result =
-                                resolveRequiredBundles(
-                                        checkPoint.newCheckPointUsed(
-                                                resolvedHost, requireDescription));
-                    } catch (IncompatibleException ie) {
-                        LOGGER.log(
-                                Level.FINEST,
-                                "Incompatible collection of host and required bundle",
-                                ie);
-                    }
-                } else if (candidate instanceof UnBound) {
-                    assert false;
-                } else {
-                    try {
-                        BoundHost bound = (BoundHost) candidate;
-                        result =
-                                resolveRequiredBundles(
-                                        checkPoint.newCheckPoint(bound, requireDescription));
-                    } catch (IncompatibleException ie) {
-                        LOGGER.log(
-                                Level.FINEST,
-                                "Incompatible collection of host and required bundle",
-                                ie);
-                    }
-                }
-
-                if (result != null) {
-                    return result;
-                }
-            }
-
-            for (Candidate candidate :
-                    ResolverUtils.collectEligibleBundlesFromUnused(
-                            requireDescription, checkPoint)) {
-                if (candidate instanceof Resolved) {
-                    try {
-                        Resolved resolvedHost = (Resolved) candidate;
-                        result =
-                                resolveRequiredBundles(
-                                        checkPoint.newCheckPointUnused(
-                                                resolvedHost, requireDescription));
-                    } catch (IncompatibleException ie) {
-                        LOGGER.log(
-                                Level.FINEST,
-                                "Incompatible collection of host and required bundle",
-                                ie);
-                    }
-                } else if (candidate instanceof UnBound) {
-                    UnBound unBound = (UnBound) candidate;
-                    result =
-                            resolveRequiredBundles(
-                                    checkPoint.newCheckPoint(unBound, requireDescription));
-                } else {
-                    assert false;
-                }
-
+            if (ResolverUtils.isRequirePermitted(requireDescription, checkPoint)) {
+                CheckPoint result = resolveRequiredBundle(checkPoint, requireDescription);
                 if (result != null) {
                     return result;
                 }
@@ -584,9 +569,103 @@ public class DefaultResolver implements Resolver {
             if (requireDescription.getResolution() == Resolution.MANDATORY) {
                 return null;
             }
+
+            return resolveRequiredBundles(checkPoint);
         }
 
         return resolveWires(checkPoint);
+    }
+
+    /**
+     * Tries each eligible candidate for a require description of the current bound host, and
+     * continues the resolve with the first candidate that gives a solution. The method tries the
+     * used candidates, then the unused candidates, and then the unresolved candidates.
+     *
+     * @param checkPoint the check point of the resolver
+     * @param requireDescription the require description of the current bound host
+     * @return the check point of the solution, or {@code null} if no candidate gives a solution
+     */
+    private CheckPoint resolveRequiredBundle(
+            CheckPoint checkPoint, RequireDescription requireDescription) {
+        CheckPoint result = null;
+
+        for (CandidateBundle candidate :
+                ResolverUtils.collectEligibleBundlesFromUsed(requireDescription, checkPoint)) {
+            if (candidate instanceof Resolved) {
+                try {
+                    Resolved resolvedHost = (Resolved) candidate;
+                    CheckPoint next =
+                            checkPoint.newCheckPointUsed(resolvedHost, requireDescription);
+                    result = resolveRequiredBundles(next);
+                } catch (IncompatibleException ie) {
+                    LOGGER.log(
+                            Level.FINEST,
+                            "Incompatible collection of host and required bundle",
+                            ie);
+                }
+            } else if (candidate instanceof UnBound) {
+                assert false;
+            } else {
+                try {
+                    BoundHost bound = (BoundHost) candidate;
+                    CheckPoint next = checkPoint.newCheckPoint(bound, requireDescription);
+                    result = resolveRequiredBundles(next);
+                } catch (IncompatibleException ie) {
+                    LOGGER.log(
+                            Level.FINEST,
+                            "Incompatible collection of host and required bundle",
+                            ie);
+                }
+            }
+
+            if (result != null) {
+                return result;
+            }
+        }
+
+        for (Candidate candidate :
+                ResolverUtils.collectEligibleBundlesFromUnused(requireDescription, checkPoint)) {
+            if (candidate instanceof Resolved) {
+                try {
+                    Resolved resolvedHost = (Resolved) candidate;
+                    CheckPoint next =
+                            checkPoint.newCheckPointUnused(resolvedHost, requireDescription);
+                    result = resolveRequiredBundles(next);
+                } catch (IncompatibleException ie) {
+                    LOGGER.log(
+                            Level.FINEST,
+                            "Incompatible collection of host and required bundle",
+                            ie);
+                }
+            } else if (candidate instanceof UnBound) {
+                UnBound unBound = (UnBound) candidate;
+                CheckPoint next = checkPoint.newCheckPoint(unBound, requireDescription);
+                result = resolveRequiredBundles(next);
+            } else {
+                assert false;
+            }
+
+            if (result != null) {
+                return result;
+            }
+        }
+
+        for (UnBound unBound :
+                ResolverUtils.collectEligibleBundlesFromUnresolved(
+                        requireDescription, checkPoint)) {
+            try {
+                CheckPoint next = checkPoint.newCheckPointUnresolved(unBound, requireDescription);
+                result = resolveRequiredBundles(next);
+            } catch (IncompatibleException ie) {
+                LOGGER.log(Level.FINEST, "Incompatible collection of host and required bundle", ie);
+            }
+
+            if (result != null) {
+                return result;
+            }
+        }
+
+        return null;
     }
 
     private CheckPoint resolveWires(CheckPoint checkPoint) {

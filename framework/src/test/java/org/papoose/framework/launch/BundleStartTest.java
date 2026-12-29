@@ -21,6 +21,7 @@ import com.acme.fixture.activator.ThreadedLoadStartActivator;
 import com.acme.fixture.activator.ThrowingStartActivator;
 import com.acme.fixture.base.Base;
 import com.acme.fixture.derived.BaseUser;
+import com.acme.fixture.derived.Derived;
 
 import org.junit.After;
 import org.junit.Before;
@@ -38,6 +39,9 @@ import org.osgi.framework.launch.Framework;
 import org.osgi.service.startlevel.StartLevel;
 
 import java.io.InputStream;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
@@ -45,6 +49,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -236,6 +241,59 @@ public class BundleStartTest {
         } finally {
             context.removeBundleListener(listener);
             executor.shutdownNow();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void loadThatWaitsForDefinitionOfTriggerClassActivatesLazyBundle() throws Exception {
+        Manifest baseManifest = manifest("base");
+        Attributes baseAttributes = baseManifest.getMainAttributes();
+        baseAttributes.putValue("Bundle-ActivationPolicy", "lazy");
+        baseAttributes.putValue("Export-Package", BASE_PACKAGE);
+        InputStream baseJar = jar(baseManifest, Base.class, Marker.class);
+        Bundle base = context.installBundle("test:base", baseJar);
+        Manifest derivedManifest = manifest("derived");
+        Attributes derivedAttributes = derivedManifest.getMainAttributes();
+        derivedAttributes.putValue("Bundle-ActivationPolicy", "lazy");
+        derivedAttributes.putValue("Import-Package", BASE_PACKAGE);
+        InputStream derivedJar = jar(derivedManifest, Derived.class);
+        Bundle derived = context.installBundle("test:derived", derivedJar);
+        ClassLoader baseLoader = base.loadClass(Marker.class.getName()).getClassLoader();
+        base.start(Bundle.START_ACTIVATION_POLICY);
+        derived.start(Bundle.START_ACTIVATION_POLICY);
+        String className = Derived.class.getName();
+        FutureTask<Class<?>> firstLoad = new FutureTask<>(() -> derived.loadClass(className));
+        FutureTask<Integer> secondLoad =
+                new FutureTask<>(
+                        () -> {
+                            derived.loadClass(className);
+                            return derived.getState();
+                        });
+        Thread first = new Thread(firstLoad, "first load");
+        Thread second = new Thread(secondLoad, "second load");
+        AtomicReference<Object> stateAfterSecondLoad = new AtomicReference<>();
+        // The first load activates the base bundle before the derived bundle.
+        SynchronousBundleListener listener =
+                event -> {
+                    if (event.getType() == BundleEvent.STARTING && event.getBundle() == base) {
+                        stateAfterSecondLoad.set(resultOf(secondLoad));
+                    }
+                };
+        context.addBundleListener(listener);
+
+        try {
+            synchronized (baseLoader) {
+                // The first load defines the base class while it defines the derived class.
+                first.start();
+                awaitBlockedBy(first, Thread.currentThread());
+                second.start();
+                awaitBlockedBy(second, first);
+            }
+            firstLoad.get(10, TimeUnit.SECONDS);
+
+            assertEquals(Bundle.ACTIVE, stateAfterSecondLoad.get());
+        } finally {
+            context.removeBundleListener(listener);
         }
     }
 
@@ -576,6 +634,30 @@ public class BundleStartTest {
             System.clearProperty(stopped);
             System.clearProperty(rejected);
         }
+    }
+
+    private static Object resultOf(Future<?> future) {
+        try {
+            return future.get(5, TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            return e;
+        }
+    }
+
+    private static void awaitBlockedBy(Thread blocked, Thread owner) throws Exception {
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            ThreadInfo info = threads.getThreadInfo(blocked.getId());
+            if (info != null
+                    && info.getThreadState() == Thread.State.BLOCKED
+                    && info.getLockOwnerId() == owner.getId()) {
+                return;
+            }
+            Thread.sleep(10);
+        }
+
+        fail(blocked.getName() + " does not wait for " + owner.getName());
     }
 
     private Bundle installFragment() throws Exception {

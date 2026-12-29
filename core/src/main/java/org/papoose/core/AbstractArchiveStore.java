@@ -755,17 +755,19 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     }
 
     /**
-     * Returns the symbolic name of the host in the {@code Fragment-Host} header. The method ignores
-     * the whitespace around the name.
+     * Returns the symbolic name at the start of a clause of a header. The method ignores the
+     * whitespace around the name.
      *
-     * @param text the text of the header before the first {@code ;}
+     * @param text the text of the clause before the first {@code ;}
+     * @param header the name of the header, for the exception message
      * @return the symbolic name
      * @throws BundleException if the text is not exactly one symbolic name
      */
-    private static String obtainFragmentHostName(String text) throws BundleException {
+    private static String obtainClauseSymbolicName(String text, String header)
+            throws BundleException {
         String symbolicName = text.trim();
         if (!SymbolicNameClause.SYMBOLIC_NAME.matcher(symbolicName).matches()) {
-            throw new BundleException("Invalid symbolic name in Fragment-Host header: " + text);
+            throw new BundleException("Invalid symbolic name in " + header + " header: " + text);
         }
 
         return symbolicName;
@@ -782,13 +784,14 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
 
             if (index != -1) {
                 String hostText = description.substring(0, index);
-                String symbolicName = obtainFragmentHostName(hostText);
+                String symbolicName = obtainClauseSymbolicName(hostText, Constants.FRAGMENT_HOST);
                 fragmentDescription = new FragmentDescription(symbolicName, parameters);
 
                 Util.parseParameters(
                         description.substring(index + 1), fragmentDescription, parameters, true);
             } else {
-                String symbolicName = obtainFragmentHostName(description);
+                String symbolicName =
+                        obtainClauseSymbolicName(description, Constants.FRAGMENT_HOST);
                 fragmentDescription = new FragmentDescription(symbolicName, parameters);
             }
 
@@ -911,30 +914,39 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
      *
      * @param headers the main attributes of the bundle manifest
      * @return the require descriptions, or an empty list if the header is absent
-     * @throws BundleException if the parameters of a clause have invalid syntax
+     * @throws BundleException if the parameters of a clause have invalid syntax, if a clause has a
+     *     parameter that is neither a directive nor an attribute, if a symbolic name does not
+     *     conform to the syntax {@code token ('.' token)*}, or if the header names a symbolic name
+     *     more than one time
      */
     protected static List<RequireDescription> obtainBundleRequireBundle(Attributes headers)
             throws BundleException {
         List<RequireDescription> result = new ArrayList<>();
 
         if (headers.containsKey(Constants.REQUIRE_BUNDLE)) {
+            Set<String> symbolicNames = new HashSet<>();
             String[] descriptions = Util.split(headers.getValue(Constants.REQUIRE_BUNDLE), ",");
             for (String description : descriptions) {
                 Map<String, Object> parameters = new HashMap<>();
-                RequireDescription requireDescription;
                 int index = description.indexOf(';');
+                String nameText = index == -1 ? description : description.substring(0, index);
+                String symbolName = obtainClauseSymbolicName(nameText, Constants.REQUIRE_BUNDLE);
+                RequireDescription requireDescription =
+                        new RequireDescription(symbolName, parameters);
+
+                if (!symbolicNames.add(symbolName)) {
+                    throw new BundleException(
+                            "Duplicate symbolic name in Require-Bundle header: " + symbolName);
+                }
 
                 if (index != -1) {
-                    String symbolName = description.substring(0, index).trim();
-                    requireDescription =
-                            new RequireDescription(Util.checkSymbolName(symbolName), parameters);
-
-                    Util.parseParameters(
-                            description.substring(index + 1), requireDescription, parameters, true);
-                } else {
-                    String symbolName = description.trim();
-                    requireDescription =
-                            new RequireDescription(Util.checkSymbolName(symbolName), parameters);
+                    Set<String> paths = new HashSet<>();
+                    String clause = description.substring(index + 1);
+                    Util.parseParameters(clause, requireDescription, parameters, true, paths);
+                    if (!paths.isEmpty()) {
+                        throw new BundleException(
+                                "Invalid parameter in Require-Bundle header: " + description);
+                    }
                 }
 
                 if (requireDescription.getVisibility() == null) {

@@ -6,11 +6,15 @@ package org.papoose.framework.launch;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.papoose.framework.launch.TestBundles.jar;
+import static org.papoose.framework.launch.TestBundles.jarWithEntries;
 import static org.papoose.framework.launch.TestBundles.jarWithEntry;
 import static org.papoose.framework.launch.TestBundles.manifest;
+import static org.papoose.framework.launch.TestBundles.read;
 
 import com.acme.fixture.Marker;
 import com.acme.fixture.fragment.FragmentMarker;
@@ -23,6 +27,7 @@ import org.junit.rules.TemporaryFolder;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleException;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.Version;
 import org.osgi.framework.launch.Framework;
@@ -30,6 +35,17 @@ import org.osgi.service.packageadmin.PackageAdmin;
 import org.osgi.service.packageadmin.RequiredBundle;
 
 import java.io.InputStream;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 
@@ -37,6 +53,7 @@ import java.util.jar.Manifest;
 public class RequireBundleWiringTest {
     private static final String FRAMEWORK_IMPORT = "org.osgi.framework;version=\"[1.5,2)\"";
     private static final String USES_FRAMEWORK = ";uses:=\"org.osgi.framework\"";
+    private static final Map<String, String> NO_ENTRIES = Collections.emptyMap();
 
     @Rule public final TemporaryFolder storage = new TemporaryFolder();
 
@@ -169,6 +186,332 @@ public class RequireBundleWiringTest {
                 }
             }
         }
+    }
+
+    @Test(timeout = 60000)
+    public void requiringBundleGetsUnresolvedRequiredBundle() throws Exception {
+        Bundle exporter = installExporter("exporter", Marker.class);
+        Bundle requirer = installRequirer("exporter");
+
+        requirer.start();
+
+        assertEquals(Bundle.RESOLVED, exporter.getState());
+        assertSame(
+                exporter.loadClass(Marker.class.getName()),
+                requirer.loadClass(Marker.class.getName()));
+    }
+
+    @Test(timeout = 60000)
+    public void requiringBundleGetsRequiredBundleQueuedByEarlierBundle() throws Exception {
+        Bundle y = installExporter("y", Marker.class);
+        Bundle x = install("x", "y", null, NO_ENTRIES);
+        Bundle r = install("r", "x,y", null, NO_ENTRIES);
+
+        r.start();
+
+        Class<?> marker = y.loadClass(Marker.class.getName());
+        assertSame(marker, x.loadClass(Marker.class.getName()));
+        assertSame(marker, r.loadClass(Marker.class.getName()));
+    }
+
+    @Test(timeout = 60000)
+    public void bundlesThatRequireEachOtherGetEachOther() throws Exception {
+        Bundle a =
+                install(
+                        "a",
+                        "c",
+                        "test.resources",
+                        Collections.singletonMap("test/resources/a.txt", "a"));
+        Bundle c =
+                install(
+                        "c",
+                        "a",
+                        "test.resources",
+                        Collections.singletonMap("test/resources/c.txt", "c"));
+
+        c.start();
+
+        assertNotNull(c.getResource("test/resources/a.txt"));
+        assertNotNull(a.getResource("test/resources/c.txt"));
+    }
+
+    @Test(timeout = 60000)
+    public void requiringBundleGetsSubstitutedPackageFromExporterOfRequiredBundle()
+            throws Exception {
+        Bundle x = installExporter("x", Marker.class);
+        x.start();
+        Manifest manifest = manifest("a");
+        Attributes attributes = manifest.getMainAttributes();
+        attributes.putValue("Export-Package", "com.acme.fixture;include:=Nothing");
+        attributes.putValue("Import-Package", "com.acme.fixture");
+        InputStream bundleJar = jar(manifest);
+        Bundle a = context.installBundle("test:a", bundleJar);
+        a.start();
+        Bundle b = install("b", "a", null, NO_ENTRIES);
+
+        Class<?> loaded = b.loadClass(Marker.class.getName());
+
+        assertSame(x.loadClass(Marker.class.getName()), loaded);
+        assertSame(a.loadClass(Marker.class.getName()), loaded);
+    }
+
+    @Test(timeout = 60000)
+    public void requiringBundleGetsSubstitutedPackageOfRequiredBundleResolvedWithIt()
+            throws Exception {
+        Bundle x = installExporter("x", Marker.class);
+        x.start();
+        Manifest manifest = manifest("a");
+        Attributes attributes = manifest.getMainAttributes();
+        attributes.putValue("Export-Package", "com.acme.fixture;include:=Nothing");
+        attributes.putValue("Import-Package", "com.acme.fixture");
+        InputStream bundleJar = jar(manifest);
+        Bundle a = context.installBundle("test:a", bundleJar);
+        Bundle b = install("b", "a", null, NO_ENTRIES);
+
+        b.start();
+
+        assertEquals(Bundle.RESOLVED, a.getState());
+        Class<?> loaded = b.loadClass(Marker.class.getName());
+        assertSame(x.loadClass(Marker.class.getName()), loaded);
+        assertSame(a.loadClass(Marker.class.getName()), loaded);
+    }
+
+    @Test(timeout = 60000)
+    public void resourcesOfSplitPackageKeepRequireBundleOrder() throws Exception {
+        Bundle first = installCycleMember("first", null, "test.resources");
+        first.start();
+        Bundle second = installCycleMember("second", null, "test.resources");
+        second.start();
+        Bundle requirer = installCycleMember("requirer", "second,first", "test.resources");
+
+        List<String> contents = readAll(requirer, "test/resources/resource.txt");
+
+        assertEquals(Arrays.asList("second", "first", "requirer"), contents);
+    }
+
+    @Test(timeout = 60000)
+    public void resourceOfSplitPackageIsSearchedInEachRequiredBundle() throws Exception {
+        Bundle first = install("first", null, "test.resources", NO_ENTRIES);
+        first.start();
+        Bundle second =
+                install(
+                        "second",
+                        null,
+                        "test.resources",
+                        Collections.singletonMap("test/resources/second.txt", "second"));
+        second.start();
+        Bundle requirer = install("requirer", "first,second", null, NO_ENTRIES);
+
+        assertNotNull(requirer.getResource("test/resources/second.txt"));
+    }
+
+    @Test(timeout = 60000)
+    public void requiringBundleFindsOwnResourceOfSplitPackage() throws Exception {
+        Bundle first = install("first", null, "test.resources", NO_ENTRIES);
+        first.start();
+        Bundle requirer =
+                install(
+                        "requirer",
+                        "first",
+                        "test.resources",
+                        Collections.singletonMap("test/resources/own.txt", "own"));
+
+        assertNotNull(requirer.getResource("test/resources/own.txt"));
+    }
+
+    @Test(timeout = 60000)
+    public void requireCycleSearchEnds() throws Exception {
+        Bundle a = install("a", "c", "com.acme.fixture", NO_ENTRIES, Marker.class);
+        Bundle c = install("c", "a", "com.acme.fixture", NO_ENTRIES);
+
+        c.start();
+
+        assertSame(a.loadClass(Marker.class.getName()), c.loadClass(Marker.class.getName()));
+        try {
+            c.loadClass("com.acme.fixture.Missing");
+            fail("Loaded a missing class");
+        } catch (ClassNotFoundException expected) {
+            // No bundle of the cycle has the class.
+        }
+        assertNull(c.getResource("com/acme/fixture/missing.txt"));
+    }
+
+    @Test(timeout = 60000)
+    public void requireCycleSearchVisitsEachBundleOnce() throws Exception {
+        Bundle a = installCycleMember("a", "b,c", "test.resources");
+        installCycleMember("b", null, "test.resources");
+        installCycleMember("c", "d", "test.resources");
+        installCycleMember("d", "a", "test.resources");
+
+        a.start();
+
+        List<String> contents = readAll(a, "test/resources/resource.txt");
+        assertEquals(Arrays.asList("b", "d", "c", "a"), contents);
+    }
+
+    @Test(timeout = 60000)
+    public void optionalEntryWithoutCandidateKeepsLaterEntries() throws Exception {
+        Bundle y = installExporter("y", Marker.class);
+        Bundle r = install("r", "missing;resolution:=optional,y", null, NO_ENTRIES);
+
+        r.start();
+
+        assertSame(y.loadClass(Marker.class.getName()), r.loadClass(Marker.class.getName()));
+    }
+
+    @Test(timeout = 60000)
+    public void optionalEntryWithoutCandidateKeepsLaterMandatoryEntry() throws Exception {
+        Bundle r = install("r", "missing;resolution:=optional,alsoMissing", null, NO_ENTRIES);
+
+        try {
+            r.start();
+            fail("Resolved a bundle without its mandatory required bundle");
+        } catch (BundleException expected) {
+            // The mandatory required bundle is missing.
+        }
+        assertEquals(Bundle.INSTALLED, r.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void optionalEntryThatCannotResolveKeepsLaterEntries() throws Exception {
+        Manifest manifest = manifest("x");
+        manifest.getMainAttributes().putValue("Import-Package", "test.missing");
+        InputStream bundleJar = jar(manifest);
+        Bundle x = context.installBundle("test:x", bundleJar);
+        Bundle y = installExporter("y", Marker.class);
+        Bundle r = install("r", "x;resolution:=optional,y", null, NO_ENTRIES);
+
+        r.start();
+
+        assertEquals(Bundle.INSTALLED, x.getState());
+        assertSame(y.loadClass(Marker.class.getName()), r.loadClass(Marker.class.getName()));
+    }
+
+    @Test(timeout = 60000)
+    public void requiringBundleGetsFragmentExportOfRequiredBundleResolvedWithIt() throws Exception {
+        Manifest fragmentManifest = manifest("f");
+        Attributes fragmentAttributes = fragmentManifest.getMainAttributes();
+        fragmentAttributes.putValue("Fragment-Host", "h");
+        String fragmentPackage = FragmentMarker.class.getPackage().getName();
+        fragmentAttributes.putValue("Export-Package", fragmentPackage);
+        InputStream fragmentJar = jar(fragmentManifest, FragmentMarker.class);
+        context.installBundle("test:f", fragmentJar);
+        Bundle h = install("h", null, null, NO_ENTRIES);
+        Bundle r = install("r", "h", null, NO_ENTRIES);
+
+        r.start();
+
+        assertEquals(Bundle.RESOLVED, h.getState());
+        assertSame(
+                h.loadClass(FragmentMarker.class.getName()),
+                r.loadClass(FragmentMarker.class.getName()));
+    }
+
+    @Test(timeout = 60000)
+    public void classOfSplitPackageKeepsRequireBundleOrder() throws Exception {
+        Bundle first = install("first", null, "com.acme.fixture", NO_ENTRIES, Marker.class);
+        first.start();
+        Bundle second = install("second", null, "com.acme.fixture", NO_ENTRIES, Marker.class);
+        second.start();
+        Bundle secondFirst = install("sf", "second,first", null, NO_ENTRIES);
+        Bundle firstSecond = install("fs", "first,second", null, NO_ENTRIES);
+
+        Class<?> fromSecondFirst = secondFirst.loadClass(Marker.class.getName());
+        Class<?> fromFirstSecond = firstSecond.loadClass(Marker.class.getName());
+
+        assertSame(second.loadClass(Marker.class.getName()), fromSecondFirst);
+        assertSame(first.loadClass(Marker.class.getName()), fromFirstSecond);
+    }
+
+    @Test(timeout = 60000)
+    public void classOfSplitPackageIsSearchedInEachRequiredBundle() throws Exception {
+        Bundle first = install("first", null, "com.acme.fixture", NO_ENTRIES);
+        first.start();
+        Bundle second = install("second", null, "com.acme.fixture", NO_ENTRIES, Marker.class);
+        second.start();
+        Bundle requirer = install("requirer", "first,second", null, NO_ENTRIES);
+
+        Class<?> loaded = requirer.loadClass(Marker.class.getName());
+
+        assertSame(second.loadClass(Marker.class.getName()), loaded);
+    }
+
+    @Test(timeout = 60000)
+    public void classLoadInRequireCycleTakesNoLockOfOtherClassLoader() throws Exception {
+        String fragmentPackage = FragmentMarker.class.getPackage().getName();
+        Bundle a = install("a", "c", "com.acme.fixture", NO_ENTRIES, Marker.class);
+        Bundle c = install("c", "a", fragmentPackage, NO_ENTRIES, FragmentMarker.class);
+        c.start();
+        Class<?> marker = a.loadClass(Marker.class.getName());
+        ClassLoader loaderOfA = marker.getClassLoader();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+
+        try {
+            Future<Class<?>> load;
+            Class<?> loaded;
+            synchronized (loaderOfA) {
+                load = executor.submit(() -> c.loadClass(Marker.class.getName()));
+                loaded = load.get(10, TimeUnit.SECONDS);
+            }
+
+            assertSame(marker, loaded);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void dynamicImportDoesNotResolveOptionalRequiredBundle() throws Exception {
+        Bundle exporter = installExporter("exporter", Marker.class);
+        Bundle importer = installDynamicImporter("x;resolution:=optional");
+        importer.start();
+        Bundle x = install("x", null, "test.x", NO_ENTRIES);
+
+        Class<?> loaded = importer.loadClass(Marker.class.getName());
+
+        assertSame(exporter.loadClass(Marker.class.getName()), loaded);
+        assertEquals(Bundle.INSTALLED, x.getState());
+    }
+
+    private static List<String> readAll(Bundle bundle, String name) throws Exception {
+        List<String> result = new ArrayList<>();
+        Enumeration<?> urls = bundle.getResources(name);
+        while (urls != null && urls.hasMoreElements()) {
+            URL url = (URL) urls.nextElement();
+            result.add(read(url));
+        }
+
+        return result;
+    }
+
+    private Bundle install(
+            String symbolicName,
+            String requires,
+            String exports,
+            Map<String, String> entries,
+            Class<?>... classes)
+            throws Exception {
+        Manifest manifest = manifest(symbolicName);
+        Attributes attributes = manifest.getMainAttributes();
+        if (requires != null) {
+            attributes.putValue("Require-Bundle", requires);
+        }
+        if (exports != null) {
+            attributes.putValue("Export-Package", exports);
+        }
+        InputStream bundleJar = jarWithEntries(manifest, entries, classes);
+
+        return context.installBundle("test:" + symbolicName, bundleJar);
+    }
+
+    private Bundle installDynamicImporter(String requires) throws Exception {
+        Manifest manifest = manifest("importer");
+        Attributes attributes = manifest.getMainAttributes();
+        attributes.putValue("Require-Bundle", requires);
+        attributes.putValue("DynamicImport-Package", "*");
+        InputStream bundleJar = jar(manifest);
+
+        return context.installBundle("test:importer", bundleJar);
     }
 
     private Bundle installRequired(String symbolicName, String version) throws Exception {

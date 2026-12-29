@@ -28,6 +28,7 @@ import org.papoose.core.resolver.UnResolved;
 import java.security.Permission;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -258,59 +259,135 @@ public class ResolverUtils {
     }
 
     /**
-     * Returns the used candidate bundles of the check point that match a require description.
+     * Returns whether the current bound host of a check point can require a symbolic name. Each
+     * generation of the bound host that declares a {@code Require-Bundle} entry for the name must
+     * have {@code BundlePermission[<symbolic name>, REQUIRE]}. The host is a declaring generation
+     * only if its own header has an entry for the name. The permission checks include the local
+     * permissions of each archive, see {@link Generation#isPermitted(Permission)}.
      *
-     * <p>A bundle matches if its symbolic name equals the symbolic name of the require description.
-     * If the require description has a {@code bundle-version} attribute, the version range of that
-     * attribute must also include the version of the bundle.
+     * @param requireDescription the require description of the entry
+     * @param checkPoint the check point of the resolver
+     * @return {@code true} if each declaring generation has the permission
+     */
+    public static boolean isRequirePermitted(
+            RequireDescription requireDescription, CheckPoint checkPoint) {
+        String symbolicName = requireDescription.getSymbolName();
+        Permission permission = new BundlePermission(symbolicName, BundlePermission.REQUIRE);
+
+        for (Generation generation : collectDeclaringGenerations(symbolicName, checkPoint)) {
+            if (!generation.isPermitted(permission)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Returns the generations of the current bound host of a check point that declare a {@code
+     * Require-Bundle} entry for a symbolic name. These are the host, if its archive has such an
+     * entry, and each bound fragment whose archive has such an entry.
+     *
+     * @param symbolicName the symbolic name of the entry
+     * @param checkPoint the check point of the resolver
+     * @return a new list of the declaring generations, the host first
+     */
+    private static List<Generation> collectDeclaringGenerations(
+            String symbolicName, CheckPoint checkPoint) {
+        BoundHost resolving = checkPoint.getResolving();
+        List<Generation> result = new ArrayList<>();
+
+        BundleGeneration host = resolving.getBundleGeneration();
+        if (declaresRequire(host, symbolicName)) {
+            result.add(host);
+        }
+        for (FragmentGeneration fragment : resolving.getFragments()) {
+            if (declaresRequire(fragment, symbolicName)) {
+                result.add(fragment);
+            }
+        }
+
+        return result;
+    }
+
+    private static boolean declaresRequire(Generation generation, String symbolicName) {
+        for (RequireDescription description :
+                generation.getArchiveStore().getRequireDescriptions()) {
+            if (symbolicName.equals(description.getSymbolName())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Returns whether a bundle generation is eligible for a require description. Its symbolic name
+     * must equal the symbolic name of the require description. If the require description has a
+     * {@code bundle-version} attribute, the version range of that attribute must include the
+     * version of the bundle. The bundle generation must have {@code BundlePermission[<symbolic
+     * name>, PROVIDE]} for the symbolic name of each declaring generation.
+     *
+     * @param requireDescription the require description to match
+     * @param bundleGeneration the bundle generation to examine
+     * @param declaring the generations that declare the require description
+     * @return {@code true} if the bundle generation is eligible
+     */
+    private static boolean isEligible(
+            RequireDescription requireDescription,
+            Generation bundleGeneration,
+            List<Generation> declaring) {
+        if (!requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName())) {
+            return false;
+        }
+
+        Map<String, Object> parameters = requireDescription.getParameters();
+        if (parameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
+            VersionRange range = (VersionRange) parameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
+            if (!range.includes(bundleGeneration.getVersion())) {
+                return false;
+            }
+        }
+
+        for (Generation requirer : declaring) {
+            String requirerName = requirer.getSymbolicName();
+            Permission permission = new BundlePermission(requirerName, BundlePermission.PROVIDE);
+            if (!bundleGeneration.isPermitted(permission)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Returns the used candidate bundles of the check point that are eligible for a require
+     * description of the current bound host.
+     *
+     * <p>A bundle is eligible if its symbolic name equals the symbolic name of the require
+     * description. If the require description has a {@code bundle-version} attribute, the version
+     * range of that attribute must also include the version of the bundle. The bundle must have
+     * {@code BundlePermission[<symbolic name>, PROVIDE]} for the symbolic name of each generation
+     * of the current bound host that declares the require description, see {@link
+     * #isRequirePermitted(RequireDescription, CheckPoint)}.
      *
      * <p>The result has the resolved bundles first. In each group, a higher bundle version comes
      * before a lower bundle version, and for the same version a lower bundle id comes first.
      *
      * @param requireDescription the require description to match
      * @param checkPoint the check point of the resolver
-     * @return the used candidate bundles that match the require description, in the order above
+     * @return the used candidate bundles that are eligible, in the order above
      */
     public static List<CandidateBundle> collectEligibleBundlesFromUsed(
             RequireDescription requireDescription, CheckPoint checkPoint) {
+        String symbolicName = requireDescription.getSymbolName();
+        List<Generation> declaring = collectDeclaringGenerations(symbolicName, checkPoint);
         List<CandidateBundle> result = new ArrayList<>();
-        Map<String, Object> prameters = requireDescription.getParameters();
 
         for (CandidateBundle candidate : checkPoint.getUsed()) {
-            if (candidate instanceof Resolved) {
-                Resolved resolvedHost = (Resolved) candidate;
-                BundleGeneration bundleGeneration = resolvedHost.getBundleGeneration();
-
-                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName())) {
-                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
-                        VersionRange range =
-                                (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
-
-                        if (range.includes(bundleGeneration.getVersion())) {
-                            result.add(candidate);
-                        }
-                    } else {
-                        result.add(candidate);
-                    }
-                }
-            } else if (candidate instanceof UnBound) {
-                assert false;
-            } else {
-                BoundHost bound = (BoundHost) candidate;
-                BundleGeneration bundleGeneration = bound.getBundleGeneration();
-
-                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName())) {
-                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
-                        VersionRange range =
-                                (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
-
-                        if (range.includes(bundleGeneration.getVersion())) {
-                            result.add(candidate);
-                        }
-                    } else {
-                        result.add(candidate);
-                    }
-                }
+            BundleGeneration bundleGeneration = candidate.getBundleGeneration();
+            if (isEligible(requireDescription, bundleGeneration, declaring)) {
+                result.add(candidate);
             }
         }
 
@@ -320,59 +397,54 @@ public class ResolverUtils {
     }
 
     /**
-     * Returns the unused candidates of the check point that match a require description.
-     *
-     * <p>A bundle matches if its symbolic name equals the symbolic name of the require description.
-     * If the require description has a {@code bundle-version} attribute, the version range of that
-     * attribute must also include the version of the bundle.
+     * Returns the unused candidates of the check point that are eligible for a require description
+     * of the current bound host. A candidate is eligible as {@link
+     * #collectEligibleBundlesFromUsed(RequireDescription, CheckPoint)} says. A fragment is not
+     * eligible.
      *
      * <p>The result has the resolved bundles first. In each group, a higher bundle version comes
      * before a lower bundle version, and for the same version a lower bundle id comes first.
      *
      * @param requireDescription the require description to match
      * @param checkPoint the check point of the resolver
-     * @return the unused candidates that match the require description, in the order above
+     * @return the unused candidates that are eligible, in the order above
      */
     public static List<Candidate> collectEligibleBundlesFromUnused(
             RequireDescription requireDescription, CheckPoint checkPoint) {
-        List<Candidate> result = new ArrayList<>();
-        Map<String, Object> prameters = requireDescription.getParameters();
+        return collectEligibleBundles(requireDescription, checkPoint, checkPoint.getUnused());
+    }
 
-        for (Candidate candidate : checkPoint.getUnused()) {
-            if (candidate instanceof Resolved) {
-                Resolved resolvedHost = (Resolved) candidate;
-                BundleGeneration bundleGeneration = resolvedHost.getBundleGeneration();
+    /**
+     * Returns the unresolved candidates of the check point that are eligible for a require
+     * description of the current bound host. A candidate is eligible as {@link
+     * #collectEligibleBundlesFromUsed(RequireDescription, CheckPoint)} says. A fragment is not
+     * eligible.
+     *
+     * <p>In the result, a higher bundle version comes before a lower bundle version, and for the
+     * same version a lower bundle id comes first.
+     *
+     * @param requireDescription the require description to match
+     * @param checkPoint the check point of the resolver
+     * @return the unresolved candidates that are eligible, in the order above
+     */
+    public static List<UnBound> collectEligibleBundlesFromUnresolved(
+            RequireDescription requireDescription, CheckPoint checkPoint) {
+        return collectEligibleBundles(requireDescription, checkPoint, checkPoint.getUnResolved());
+    }
 
-                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName())) {
-                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
-                        VersionRange range =
-                                (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
+    private static <T extends Candidate> List<T> collectEligibleBundles(
+            RequireDescription requireDescription,
+            CheckPoint checkPoint,
+            Collection<T> candidates) {
+        String symbolicName = requireDescription.getSymbolName();
+        List<Generation> declaring = collectDeclaringGenerations(symbolicName, checkPoint);
+        List<T> result = new ArrayList<>();
 
-                        if (range.includes(bundleGeneration.getVersion())) {
-                            result.add(candidate);
-                        }
-                    } else {
-                        result.add(candidate);
-                    }
-                }
-            } else if (candidate instanceof UnBound) {
-                UnBound unBound = (UnBound) candidate;
-                Generation bundleGeneration = unBound.getToBeResolved();
-
-                if (requireDescription.getSymbolName().equals(bundleGeneration.getSymbolicName())) {
-                    if (prameters.containsKey(Constants.BUNDLE_VERSION_ATTRIBUTE)) {
-                        VersionRange range =
-                                (VersionRange) prameters.get(Constants.BUNDLE_VERSION_ATTRIBUTE);
-
-                        if (range.includes(bundleGeneration.getVersion())) {
-                            result.add(candidate);
-                        }
-                    } else {
-                        result.add(candidate);
-                    }
-                }
-            } else {
-                assert false;
+        for (T candidate : candidates) {
+            Generation generation = candidate.getGeneration();
+            if (generation instanceof BundleGeneration
+                    && isEligible(requireDescription, generation, declaring)) {
+                result.add(candidate);
             }
         }
 

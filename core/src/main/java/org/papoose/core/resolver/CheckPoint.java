@@ -288,12 +288,10 @@ public class CheckPoint {
             throws IncompatibleException {
         CheckPoint checkPoint = new CheckPoint(this);
 
+        boolean reExport = isReExport(requireDescription);
         checkPoint
                 .getResolving()
-                .addCandidateRequiredBundle(
-                        new RequiredBundleWrapper(
-                                resolvedHost,
-                                requireDescription.getVisibility() == Visibility.REEXPORT));
+                .addCandidateRequiredBundle(new RequiredBundleWrapper(resolvedHost, reExport));
 
         return checkPoint;
     }
@@ -314,12 +312,10 @@ public class CheckPoint {
             throws IncompatibleException {
         CheckPoint checkPoint = new CheckPoint(this);
 
+        boolean reExport = isReExport(requireDescription);
         checkPoint
                 .getResolving()
-                .addCandidateRequiredBundle(
-                        new RequiredBundleWrapper(
-                                resolvedHost,
-                                requireDescription.getVisibility() == Visibility.REEXPORT));
+                .addCandidateRequiredBundle(new RequiredBundleWrapper(resolvedHost, reExport));
         assertTrue(checkPoint.getUsed().add(resolvedHost));
         assertTrue(checkPoint.getUnused().remove(resolvedHost));
 
@@ -327,44 +323,83 @@ public class CheckPoint {
     }
 
     /**
-     * Creates a copy of this check point in which a used bound host gets a candidate required
-     * bundle. The used bound host that is equal to {@code bound} gets a required bundle wrapper for
-     * itself. This method marks the required bundle as a re-export if the visibility of the require
-     * description is {@link Visibility#REEXPORT}.
+     * Creates a copy of this check point in which the current bound host requires a bound host of
+     * this resolve. This method marks the required bundle as a re-export if the visibility of the
+     * require description is {@link Visibility#REEXPORT}. This method does not change the used and
+     * unused candidates.
      *
-     * @param bound the bound host to change in the copy
+     * @param bound the bound host to require
      * @param requireDescription the require description of the required bundle
      * @return the new check point
-     * @throws IncompatibleException if the bound host is incompatible with its fragments
+     * @throws IncompatibleException if the current bound host is incompatible with its fragments
      */
     public CheckPoint newCheckPoint(BoundHost bound, RequireDescription requireDescription)
             throws IncompatibleException {
         CheckPoint checkPoint = new CheckPoint(this);
 
-        for (CandidateBundle candidateBundle : checkPoint.getUsed()) {
-            if (candidateBundle.equals(bound)) {
-                BoundHost boundHost = (BoundHost) candidateBundle;
-                boundHost.addCandidateRequiredBundle(
-                        new RequiredBundleWrapper(
-                                boundHost,
-                                requireDescription.getVisibility() == Visibility.REEXPORT));
-            }
-        }
+        boolean reExport = isReExport(requireDescription);
+        checkPoint
+                .getResolving()
+                .addCandidateRequiredBundle(new RequiredBundleWrapper(bound, reExport));
 
         return checkPoint;
     }
 
     /**
-     * Creates a copy of this check point for an unbound candidate and a require description.
+     * Creates a copy of this check point in which the current bound host requires an unbound
+     * candidate. This method marks the required bundle as a re-export if the visibility of the
+     * require description is {@link Visibility#REEXPORT}. This method moves the unbound candidate
+     * from the unused candidates to the unresolved candidates.
      *
-     * @param unBound the unbound candidate
-     * @param requiredBundle the require description
+     * @param unBound the unbound candidate to require. Its generation must be a {@link
+     *     BundleGeneration}.
+     * @param requiredBundle the require description of the required bundle
      * @return the new check point
      */
     public CheckPoint newCheckPoint(UnBound unBound, RequireDescription requiredBundle) {
         CheckPoint checkPoint = new CheckPoint(this);
 
-        return checkPoint; // TODO: Implement this method.
+        boolean reExport = isReExport(requiredBundle);
+        try {
+            checkPoint
+                    .getResolving()
+                    .addCandidateRequiredBundle(new RequiredBundleWrapper(unBound, reExport));
+        } catch (IncompatibleException neverHappens) {
+            // The bound host declares the exception for a required bundle but does not throw it.
+            assert false;
+        }
+        assertTrue(checkPoint.unResolved.add(unBound));
+        assertTrue(checkPoint.unused.remove(unBound));
+
+        return checkPoint;
+    }
+
+    /**
+     * Creates a copy of this check point in which the current bound host requires an unresolved
+     * candidate. This method marks the required bundle as a re-export if the visibility of the
+     * require description is {@link Visibility#REEXPORT}. The candidate stays in the unresolved
+     * candidates.
+     *
+     * @param unBound the unresolved candidate to require. Its generation must be a {@link
+     *     BundleGeneration}.
+     * @param requireDescription the require description of the required bundle
+     * @return the new check point
+     * @throws IncompatibleException if the current bound host is incompatible with its fragments
+     */
+    public CheckPoint newCheckPointUnresolved(
+            UnBound unBound, RequireDescription requireDescription) throws IncompatibleException {
+        CheckPoint checkPoint = new CheckPoint(this);
+
+        boolean reExport = isReExport(requireDescription);
+        checkPoint
+                .getResolving()
+                .addCandidateRequiredBundle(new RequiredBundleWrapper(unBound, reExport));
+
+        return checkPoint;
+    }
+
+    private static boolean isReExport(RequireDescription requireDescription) {
+        return requireDescription.getVisibility() == Visibility.REEXPORT;
     }
 
     // add a wire to the bundle being resolved

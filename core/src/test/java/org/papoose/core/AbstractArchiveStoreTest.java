@@ -506,6 +506,27 @@ public class AbstractArchiveStoreTest {
     }
 
     @Test
+    public void requireBundleWithInvalidSymbolicNameIsRejected() {
+        assertHeaderIsRejected(Constants.REQUIRE_BUNDLE, "com.acme/x");
+        assertHeaderIsRejected(Constants.REQUIRE_BUNDLE, "a..b");
+        assertHeaderIsRejected(Constants.REQUIRE_BUNDLE, "a.b,,c.d");
+    }
+
+    @Test
+    public void requireBundleWithBareParameterIsRejected() {
+        assertHeaderIsRejected(Constants.REQUIRE_BUNDLE, "a.b;bad");
+        assertHeaderIsRejected(Constants.REQUIRE_BUNDLE, "a.b;");
+        assertHeaderIsRejected(Constants.REQUIRE_BUNDLE, "a.b;x=1;");
+    }
+
+    @Test
+    public void requireBundleWithDuplicateSymbolicNameIsRejected() {
+        assertHeaderIsRejected(Constants.REQUIRE_BUNDLE, "a.b,a.b");
+        assertHeaderIsRejected(
+                Constants.REQUIRE_BUNDLE, "a.b;bundle-version=\"[1,2)\", a.b;visibility:=reexport");
+    }
+
+    @Test
     public void fragmentHostWithEmptyValueIsRejected() {
         assertEmptyValueIsRejected(Constants.FRAGMENT_HOST, "a.b", "=");
         assertEmptyValueIsRejected(Constants.FRAGMENT_HOST, "a.b", ":=");

@@ -4,60 +4,45 @@
 package org.papoose.core.resolver;
 
 import org.papoose.core.BundleGeneration;
-import org.papoose.core.FragmentGeneration;
 
-import java.util.Collections;
-import java.util.List;
-import java.util.Set;
-
-/** */
-class RequiredBundleWrapper implements CandidateBundle {
-    private final CandidateBundle delegate;
+/**
+ * A required bundle of a candidate bundle. The candidate identifies the bundle generation of the
+ * required bundle. The required bundle can be resolved, bound or unbound in the current resolve.
+ */
+class RequiredBundleWrapper {
+    private final Candidate candidate;
     private final boolean reExport;
 
-    RequiredBundleWrapper(CandidateBundle delegate, boolean reExport) {
-        assert delegate != null;
+    /**
+     * Creates a required bundle.
+     *
+     * @param candidate the candidate of the required bundle. Its generation must be a {@link
+     *     BundleGeneration}.
+     * @param reExport {@code true} if the requiring bundle re-exports the packages of the required
+     *     bundle
+     */
+    RequiredBundleWrapper(Candidate candidate, boolean reExport) {
+        assert candidate != null;
+        assert candidate.getGeneration() instanceof BundleGeneration;
 
-        this.delegate = delegate;
+        this.candidate = candidate;
         this.reExport = reExport;
     }
 
+    /**
+     * Returns the bundle generation of the required bundle.
+     *
+     * @return the bundle generation of the required bundle
+     */
     public BundleGeneration getBundleGeneration() {
-        return delegate.getBundleGeneration();
+        return (BundleGeneration) candidate.getGeneration();
     }
 
-    public List<FragmentGeneration> getFragments() {
-        return delegate.getFragments();
-    }
-
-    public List<RequiredBundleWrapper> getCandidateRequiredBundles() {
-        return Collections.emptyList();
-    }
-
-    public List<ImportDescriptionWrapper> getImports() {
-        return delegate.getImports();
-    }
-
-    public Set<ExportDescriptionWrapper> getExports() {
-        return delegate.getExports();
-    }
-
-    public boolean addCandidateWiring(CandidateWiring candidateWiring) {
-        return delegate.addCandidateWiring(candidateWiring);
-    }
-
-    public boolean replaceCandidateWiring(CandidateWiring candidateWiring) {
-        return delegate.replaceCandidateWiring(candidateWiring);
-    }
-
-    public Set<CandidateWiring> getWirings() {
-        return delegate.getWirings();
-    }
-
-    public Set<CandidateWiring> getCandidateWirings() {
-        return delegate.getCandidateWirings();
-    }
-
+    /**
+     * Returns whether the requiring bundle re-exports the packages of the required bundle.
+     *
+     * @return {@code true} if the visibility of the require description is {@code reexport}
+     */
     public boolean isReExport() {
         return reExport;
     }
