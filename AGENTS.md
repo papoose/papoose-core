@@ -19,8 +19,9 @@ follow the stricter rule.
 
 - Format: `google-java-format --aosp --replace $(git ls-files '*.java')`
 - Format check: `google-java-format --aosp --dry-run --set-exit-if-changed $(git ls-files '*.java')`
-- Tests, including the TCK tests: `./mvnw test`
-- Gate: the format check, then `./mvnw test`
+- Tests: `./mvnw test`. This command does not run the `tck` module.
+- Tests, including the `tck` module: `./mvnw -Ptck install`. CI runs this command.
+- Gate: the format check, then `./mvnw -Ptck install`
 
 Checkstyle runs in the `validate` phase, so `./mvnw test` runs it. Run it alone
 with `./mvnw validate`. The rules are in `config/checkstyle/checkstyle.xml`.
@@ -44,7 +45,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 Do all of these steps before each commit. Do not ask for permission to do
 them.
 
-1. Run the formatter, then `./mvnw test`.
+1. Run the formatter, then `./mvnw -Ptck install`.
 2. Check each comment that the change adds or changes against "Code comments"
    in `CODING_STANDARDS.md`. Also check the commit body.
 3. Run `/code-review` against the diff, unless the change is trivial.
