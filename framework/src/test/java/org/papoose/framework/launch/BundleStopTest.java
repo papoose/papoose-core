@@ -4,14 +4,19 @@
 package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.papoose.framework.launch.TestBundles.jar;
 import static org.papoose.framework.launch.TestBundles.manifest;
 
+import com.acme.fixture.activator.RecordingActivator;
+import com.acme.fixture.activator.RestartingStopActivator;
 import com.acme.fixture.activator.ServiceUsingActivator;
 import com.acme.fixture.activator.ThrowingStopActivator;
 import com.acme.fixture.activator.UninstallingStopActivator;
+import com.acme.fixture.activator.UpdatingStopActivator;
 
 import org.junit.After;
 import org.junit.Before;
@@ -25,7 +30,9 @@ import org.osgi.framework.ServiceFactory;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.framework.launch.Framework;
 
+import java.io.File;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.jar.Manifest;
@@ -33,6 +40,7 @@ import java.util.jar.Manifest;
 /** Tests the stop of bundles through the Start Level service. */
 public class BundleStopTest {
     @Rule public final TemporaryFolder storage = new TemporaryFolder();
+    @Rule public final TemporaryFolder updates = new TemporaryFolder();
 
     private Framework framework;
     private BundleContext context;
@@ -59,6 +67,104 @@ public class BundleStopTest {
             fail("A failure of BundleActivator.stop must give a BundleException");
         } catch (BundleException expected) {
             assertEquals(Bundle.RESOLVED, bundle.getState());
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void stopAfterFailedStopDoesNotCallActivatorStopAgain() throws Exception {
+        Manifest manifest = manifest("throwing");
+        manifest.getMainAttributes().putValue("Bundle-ActivationPolicy", "lazy");
+        Bundle bundle = installWithActivator(manifest, ThrowingStopActivator.class);
+        String stopped = RecordingActivator.STOPPED + "throwing";
+        System.clearProperty(stopped);
+
+        try {
+            bundle.start();
+
+            try {
+                bundle.stop();
+                fail("A failure of BundleActivator.stop must give a BundleException");
+            } catch (BundleException expected) {
+                assertEquals("1", System.getProperty(stopped));
+            }
+
+            bundle.start(Bundle.START_ACTIVATION_POLICY);
+            assertEquals(Bundle.STARTING, bundle.getState());
+            bundle.stop();
+
+            assertEquals(Bundle.RESOLVED, bundle.getState());
+            assertEquals("1", System.getProperty(stopped));
+        } finally {
+            System.clearProperty(stopped);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void restartInActivatorStopDoesNotKeepActivator() throws Exception {
+        Manifest manifest = manifest("restarting");
+        manifest.getMainAttributes().putValue("Bundle-ActivationPolicy", "lazy");
+        Bundle bundle = installWithActivator(manifest, RestartingStopActivator.class);
+        String stopped = RecordingActivator.STOPPED + "restarting";
+        System.clearProperty(stopped);
+
+        try {
+            bundle.start();
+            bundle.stop();
+            assertEquals(Bundle.RESOLVED, bundle.getState());
+            assertEquals("1", System.getProperty(stopped));
+
+            bundle.start(Bundle.START_ACTIVATION_POLICY);
+            assertEquals(Bundle.STARTING, bundle.getState());
+            bundle.stop();
+
+            assertEquals(Bundle.RESOLVED, bundle.getState());
+            assertEquals("1", System.getProperty(stopped));
+        } finally {
+            System.clearProperty(stopped);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void updateInFailedActivatorStopKeepsActivatorOfUpdate() throws Exception {
+        Manifest updatedManifest = manifest("updated");
+        updatedManifest
+                .getMainAttributes()
+                .putValue("Bundle-Activator", RecordingActivator.class.getName());
+        updatedManifest.getMainAttributes().putValue("Import-Package", "org.osgi.framework");
+        File updatedJar = new File(updates.getRoot(), "updated.jar");
+        try (InputStream in = jar(updatedManifest, RecordingActivator.class)) {
+            Files.copy(in, updatedJar.toPath());
+        }
+
+        Manifest manifest = manifest("updating");
+        String updateLocation = updatedJar.toURI().toString();
+        manifest.getMainAttributes().putValue("Bundle-UpdateLocation", updateLocation);
+        Bundle bundle = installWithActivator(manifest, UpdatingStopActivator.class);
+        String updatingStopped = RecordingActivator.STOPPED + "updating";
+        String updatedStarted = RecordingActivator.STARTED + "updated";
+        String updatedStopped = RecordingActivator.STOPPED + "updated";
+        System.clearProperty(updatingStopped);
+        System.clearProperty(updatedStopped);
+
+        try {
+            bundle.start();
+
+            try {
+                bundle.stop();
+                fail("A failure of BundleActivator.stop must give a BundleException");
+            } catch (BundleException expected) {
+                assertEquals("updated", bundle.getSymbolicName());
+                assertEquals(Bundle.ACTIVE, bundle.getState());
+                assertNull(System.getProperty(updatedStopped));
+            }
+
+            bundle.stop();
+
+            assertNotNull(System.getProperty(updatedStopped));
+        } finally {
+            System.clearProperty(updatingStopped);
+            System.clearProperty(updatedStarted);
+            System.clearProperty(updatedStopped);
         }
     }
 
@@ -90,11 +196,16 @@ public class BundleStopTest {
 
     private Bundle installWithActivator(String symbolicName, Class<?> activator) throws Exception {
         Manifest manifest = manifest(symbolicName);
+
+        return installWithActivator(manifest, activator);
+    }
+
+    private Bundle installWithActivator(Manifest manifest, Class<?> activator) throws Exception {
         manifest.getMainAttributes().putValue("Bundle-Activator", activator.getName());
         manifest.getMainAttributes().putValue("Import-Package", "org.osgi.framework");
         InputStream bundleJar = jar(manifest, activator);
 
-        return context.installBundle("test:" + symbolicName, bundleJar);
+        return context.installBundle("test:" + activator.getSimpleName(), bundleJar);
     }
 
     /** A service factory that records each bundle that releases its service. */

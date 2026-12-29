@@ -1189,9 +1189,12 @@ public class BundleManager {
     }
 
     /**
-     * Calls the {@code stop} method of the bundle activator of a bundle. Then the method removes
-     * the bundle activator from the bundle controller. If the bundle has no bundle activator, the
-     * method does nothing.
+     * Removes the bundle activator of a bundle from the bundle controller. Then the method calls
+     * the {@code stop} method of the bundle activator. A later deactivation does not call that
+     * bundle activator again, even if its {@code stop} method throws an exception. If the {@code
+     * stop} method starts the bundle again, the method also removes the bundle activator of that
+     * start. If the {@code stop} method updates the bundle, the method keeps the bundle activator
+     * of the new generation. If the bundle has no bundle activator, the method does nothing.
      *
      * @param bundleController the bundle to deactivate
      * @throws Exception the exception that the {@code stop} method of the bundle activator throws
@@ -1200,13 +1203,24 @@ public class BundleManager {
         final BundleActivator bundleActivator = bundleController.getBundleActivator();
 
         if (bundleActivator != null) {
-            SecurityUtils.doPrivilegedExceptionAction(
-                    () -> {
-                        bundleActivator.stop(bundleController.getBundleContext());
-                        return null;
-                    },
-                    framework.getAcc());
+            Generation generation = bundleController.getCurrentGeneration();
+
             bundleController.setBundleActivator(null);
+
+            try {
+                SecurityUtils.doPrivilegedExceptionAction(
+                        () -> {
+                            bundleActivator.stop(bundleController.getBundleContext());
+                            return null;
+                        },
+                        framework.getAcc());
+            } finally {
+                // The stop method can start or update the bundle. A start sets a new activator.
+                // After an update, the activator belongs to the new generation.
+                if (bundleController.getCurrentGeneration() == generation) {
+                    bundleController.setBundleActivator(null);
+                }
+            }
         }
     }
 
