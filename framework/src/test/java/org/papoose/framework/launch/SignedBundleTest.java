@@ -7,6 +7,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.papoose.framework.launch.TestBundles.manifest;
 import static org.papoose.framework.launch.TestBundles.startIgnoringFailure;
 
@@ -32,6 +33,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -40,6 +45,8 @@ import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -49,6 +56,8 @@ import javax.security.auth.x500.X500Principal;
 /** Tests the signers that the framework gives for signed bundles. */
 public class SignedBundleTest {
     private static final String DATA = "com/acme/shared/data.txt";
+    private static final String ROOT_CLASS = "com.acme.root.RootType";
+    private static final String NESTED_CLASS = "com.acme.nested.NestedType";
     private static final X500Principal SIGNER_ONE = new X500Principal("CN=Signer One,O=ACME,C=US");
 
     @Rule public final TemporaryFolder storage = new TemporaryFolder();
@@ -193,6 +202,24 @@ public class SignedBundleTest {
     }
 
     @Test(timeout = 60000)
+    public void classChangedAfterSignerCheckIsNotLoaded() throws Exception {
+        BundleContext context = start("FILE", new HashMap<>());
+        Bundle unchanged = context.installBundle("test:classes", fixture("signed-classes.jar"));
+        Certificate[] rootCertificates = certificates(unchanged, ROOT_CLASS);
+        Certificate[] nestedCertificates = certificates(unchanged, NESTED_CLASS);
+        unchanged.uninstall();
+        Bundle changed = context.installBundle("test:changed", fixture("signed-classes.jar"));
+        assertEquals(1, changed.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+
+        changeStoredArchives();
+
+        assertEquals(1, rootCertificates.length);
+        assertEquals(1, nestedCertificates.length);
+        assertNotLoaded(changed, ROOT_CLASS);
+        assertNotLoaded(changed, NESTED_CLASS);
+    }
+
+    @Test(timeout = 60000)
     public void nestedJarClassSharesProtectionDomainOfBundle() throws Exception {
         for (String storeType : new String[] {"FILE", "MEMORY"}) {
             BundleContext context = start(storeType, new HashMap<>());
@@ -217,6 +244,41 @@ public class SignedBundleTest {
 
     /** A class in the nested jar of a test bundle. */
     public static class NestedType {}
+
+    private static Certificate[] certificates(Bundle bundle, String className) throws Exception {
+        Class<?> type = bundle.loadClass(className);
+
+        return type.getProtectionDomain().getCodeSource().getCertificates();
+    }
+
+    private static void assertNotLoaded(Bundle bundle, String className) throws Exception {
+        try {
+            Class<?> type = bundle.loadClass(className);
+            Object instance = type.getConstructor().newInstance();
+            Certificate[] certificates =
+                    type.getProtectionDomain().getCodeSource().getCertificates();
+            fail("Loaded " + instance + " class with " + certificates.length + " certificates");
+        } catch (ClassNotFoundException cnfe) {
+            // The file store rejects the changed class.
+        }
+    }
+
+    /** Changes the classes of each JAR file below the storage directory in place. */
+    private void changeStoredArchives() throws IOException {
+        List<Path> files;
+        try (Stream<Path> paths = Files.walk(storage.getRoot().toPath())) {
+            files =
+                    paths.filter(path -> path.toString().endsWith(".jar"))
+                            .collect(Collectors.toList());
+        }
+
+        for (Path file : files) {
+            String content = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
+            byte[] changed =
+                    content.replace("original", "modified").getBytes(StandardCharsets.ISO_8859_1);
+            Files.write(file, changed, StandardOpenOption.WRITE);
+        }
+    }
 
     private int importerState(String signerFilter) throws Exception {
         Map<String, String> configuration = trustRepository();

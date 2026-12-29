@@ -4,7 +4,6 @@
 package org.papoose.core.util;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -48,9 +47,11 @@ final class SignedJarVerifier {
      * directory. The local headers in stream order must give the same entries.
      *
      * @param archive the archive file
+     * @param digests receives each entry, with the content that this method verifies. If the
+     *     archive is unsigned, the entries in {@code digests} are incomplete.
      * @return the signer chains, or an empty list if the archive is unsigned
      */
-    static List<List<X509Certificate>> getSignerChains(File archive) {
+    static List<List<X509Certificate>> getSignerChains(File archive, JarDigests digests) {
         try {
             List<String> streamNames;
             try (InputStream in = new FileInputStream(archive)) {
@@ -74,7 +75,25 @@ final class SignedJarVerifier {
 
                 List<String> names = new ArrayList<>(entries.keySet());
 
-                return verify(streamNames, names, name -> readEntry(zip, entries.get(name)));
+                Set<String> unread = new HashSet<>(names);
+                EntryReader reader =
+                        name -> {
+                            byte[] content = readEntry(zip, entries.get(name));
+                            digests.add(name, content);
+                            unread.remove(name);
+
+                            return content;
+                        };
+
+                List<List<X509Certificate>> chains = verify(streamNames, names, reader);
+
+                if (!chains.isEmpty()) {
+                    for (String name : new ArrayList<>(unread)) {
+                        reader.read(name);
+                    }
+                }
+
+                return chains;
             }
         } catch (IOException | GeneralSecurityException e) {
             LOGGER.log(Level.FINE, "Archive is treated as unsigned", e);
@@ -127,7 +146,7 @@ final class SignedJarVerifier {
                 if (result.containsKey(name)) {
                     throw new IOException("Duplicate entry " + name);
                 }
-                result.put(name, content ? readAll(zip) : null);
+                result.put(name, content ? Util.readAll(zip) : null);
             }
         }
 
@@ -345,19 +364,8 @@ final class SignedJarVerifier {
 
     private static byte[] readEntry(ZipFile zip, ZipEntry entry) throws IOException {
         try (InputStream in = zip.getInputStream(entry)) {
-            return readAll(in);
+            return Util.readAll(in);
         }
-    }
-
-    private static byte[] readAll(InputStream in) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
-        int count;
-        while ((count = in.read(buffer)) != -1) {
-            out.write(buffer, 0, count);
-        }
-
-        return out.toByteArray();
     }
 
     /** Reads the content of an entry of the archive. */

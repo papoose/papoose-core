@@ -11,6 +11,7 @@ import org.papoose.core.descriptions.Extension;
 import org.papoose.core.descriptions.Resolution;
 import org.papoose.core.descriptions.Visibility;
 
+import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
@@ -82,6 +83,20 @@ public final class Util {
         while ((len = input.read(buffer)) != -1) {
             output.write(buffer, 0, len);
         }
+    }
+
+    /**
+     * Reads all bytes of an input stream. This method does not close the stream.
+     *
+     * @param input the stream to read from
+     * @return the bytes of the stream
+     * @throws IOException if a read fails
+     */
+    public static byte[] readAll(InputStream input) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        copy(input, output);
+
+        return output.toByteArray();
     }
 
     /**

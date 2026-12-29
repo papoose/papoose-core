@@ -279,7 +279,23 @@ public class SecurityUtils {
      *     unsigned.
      */
     public static List<List<X509Certificate>> getSignerChains(File archive) {
-        return SignedJarVerifier.getSignerChains(archive);
+        JarDigests digests = new JarDigests();
+
+        return getSignerChains(archive, digests);
+    }
+
+    /**
+     * Returns the certificate chains of the signers of an archive file, and records the digests of
+     * the verified entries. The rules of {@link #getSignerChains(File)} give the signers.
+     *
+     * @param archive the archive file
+     * @param digests an instance without entries. If the archive is signed, it receives each entry
+     *     that is not a directory. If the archive is unsigned, its content is not specified.
+     * @return the signer chains, signer certificate first. The list is empty if the archive is
+     *     unsigned.
+     */
+    public static List<List<X509Certificate>> getSignerChains(File archive, JarDigests digests) {
+        return SignedJarVerifier.getSignerChains(archive, digests);
     }
 
     /**

@@ -16,16 +16,20 @@ import org.papoose.core.Papoose;
 import org.papoose.core.UrlUtils;
 import org.papoose.core.descriptions.NativeCodeDescription;
 import org.papoose.core.util.FileUtils;
+import org.papoose.core.util.JarDigests;
 import org.papoose.core.util.SecurityUtils;
 import org.papoose.core.util.Util;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.ref.SoftReference;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
@@ -64,8 +68,10 @@ class ArchiveFileStore extends AbstractArchiveStore {
     private final URL codeSource;
     private final Object nativeCodeLock = new Object();
     private SortedSet<NativeCodeDescription> nativeCodeDescriptions = new TreeSet<>();
+    private final Object signerLock = new Object();
     private transient Certificate[] certificates;
     private transient List<List<X509Certificate>> signerChains;
+    private transient JarDigests archiveDigests;
 
     ArchiveFileStore(Papoose framework, long bundleId, int generaton, File archiveRoot)
             throws BundleException {
@@ -240,11 +246,11 @@ class ArchiveFileStore extends AbstractArchiveStore {
     }
 
     private void copyEntry(JarEntry entry, File file) throws IOException {
-        try (InputStream in = archive.getInputStream(entry);
+        try (InputStream in = openEntry(entry);
                 OutputStream out = new FileOutputStream(file)) {
             Util.copy(in, out);
         } catch (IOException ioe) {
-            if (!file.delete()) {
+            if (file.exists() && !file.delete()) {
                 LOGGER.log(Level.WARNING, "Unable to delete partial native library " + file);
             }
             throw ioe;
@@ -380,7 +386,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
             path += (locale != null ? "_" + locale : "") + ".properties";
             JarEntry entry = archive.getJarEntry(path);
             if (entry != null) {
-                return new L18nResourceBundle(archive.getInputStream(entry));
+                return new L18nResourceBundle(openEntry(entry));
             }
         } catch (IOException ioe) {
             // The localization resource cannot be read. The method returns null.
@@ -398,7 +404,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
         if (zipEntry == null) {
             throw new IOException("Path does not exist: " + path);
         } else {
-            return archive.getInputStream(archive.getEntry(path));
+            return openEntry(zipEntry);
         }
     }
 
@@ -430,15 +436,92 @@ class ArchiveFileStore extends AbstractArchiveStore {
 
     @Override
     public List<List<X509Certificate>> getSignerChains() {
-        if (signerChains == null) {
-            File archiveFile = new File(archiveRoot, ARCHIVE_JAR_NAME);
-            PrivilegedAction<List<List<X509Certificate>>> action =
-                    () -> SecurityUtils.getSignerChains(archiveFile);
-            List<List<X509Certificate>> chains = AccessController.doPrivileged(action);
-            signerChains = Collections.unmodifiableList(chains);
+        synchronized (signerLock) {
+            if (signerChains == null) {
+                File archiveFile = new File(archiveRoot, ARCHIVE_JAR_NAME);
+                JarDigests digests = new JarDigests();
+                PrivilegedAction<List<List<X509Certificate>>> action =
+                        () -> SecurityUtils.getSignerChains(archiveFile, digests);
+                List<List<X509Certificate>> chains = AccessController.doPrivileged(action);
+                archiveDigests = chains.isEmpty() ? null : digests;
+                signerChains = Collections.unmodifiableList(chains);
+            }
+
+            return signerChains;
+        }
+    }
+
+    /**
+     * Returns the digests of the verified entries of the archive. The first call checks the signers
+     * of the archive.
+     *
+     * @return the digests, or {@code null} if the archive is unsigned
+     */
+    private JarDigests getArchiveDigests() {
+        synchronized (signerLock) {
+            List<List<X509Certificate>> chains = getSignerChains();
+
+            return chains.isEmpty() ? null : archiveDigests;
+        }
+    }
+
+    private InputStream openEntry(ZipEntry entry) throws IOException {
+        JarDigests digests = getArchiveDigests();
+
+        return openEntry(archive, entry, digests);
+    }
+
+    /**
+     * Opens a stream to an entry of a JAR file. If digests are available, the stream gives the
+     * content that this method compared with them.
+     *
+     * @param jarFile the JAR file
+     * @param entry the entry
+     * @param digests the digests of the entries of the JAR file, or {@code null}
+     * @return a stream of the entry content
+     * @throws IOException if the entry cannot be read, or if its content does not match its digest
+     */
+    private static InputStream openEntry(JarFile jarFile, ZipEntry entry, JarDigests digests)
+            throws IOException {
+        if (digests == null || entry.isDirectory()) {
+            return jarFile.getInputStream(entry);
         }
 
-        return signerChains;
+        byte[] content;
+        try (InputStream in = jarFile.getInputStream(entry)) {
+            content = Util.readAll(in);
+        }
+
+        String name = entry.getName();
+        // On Java 8, a lookup of a directory without the final slash gives an entry without it.
+        boolean directory = content.length == 0 && jarFile.getEntry(name + "/") != null;
+        if (!directory && !digests.matches(name, content)) {
+            throw new IOException("Entry of a signed bundle was changed: " + name);
+        }
+
+        return new ByteArrayInputStream(content);
+    }
+
+    /**
+     * Reads the manifest of a JAR file and compares it with its digest.
+     *
+     * @param jarFile the JAR file
+     * @param digests the digests of the entries of the JAR file
+     * @return the manifest, or {@code null} if the JAR file has no manifest
+     * @throws IOException if the manifest cannot be read, or if it does not match its digest
+     */
+    private static Manifest readManifest(JarFile jarFile, JarDigests digests) throws IOException {
+        Enumeration<JarEntry> entries = jarFile.entries();
+        while (entries.hasMoreElements()) {
+            JarEntry entry = entries.nextElement();
+            if (JarFile.MANIFEST_NAME.equalsIgnoreCase(entry.getName())) {
+                try (InputStream in = openEntry(jarFile, entry, digests)) {
+                    return new Manifest(in);
+                }
+            }
+        }
+
+        return null;
     }
 
     @SuppressWarnings({"EmptyCatchBlock"})
@@ -454,9 +537,39 @@ class ArchiveFileStore extends AbstractArchiveStore {
         return getFrameworkName() + " " + getBundleId() + " " + archive.getName();
     }
 
+    /** Holds the manifest of one JAR file. This class is safe for concurrent use. */
+    private static final class ManifestCache {
+        private SoftReference<Manifest> reference = new SoftReference<>(null);
+
+        /**
+         * Returns the manifest of the JAR file. If digests are available, the manifest agrees with
+         * its digest.
+         *
+         * @param jarFile the JAR file, the same one for each call
+         * @param digests the digests of the entries of the JAR file, or {@code null}
+         * @return the manifest, or {@code null} if the JAR file has no manifest
+         * @throws IOException if the manifest cannot be read, or if it does not match its digest
+         */
+        synchronized Manifest get(JarFile jarFile, JarDigests digests) throws IOException {
+            Manifest unverified = jarFile.getManifest();
+            if (digests == null || unverified == null) {
+                return unverified;
+            }
+
+            Manifest result = reference.get();
+            if (result == null) {
+                result = readManifest(jarFile, digests);
+                reference = new SoftReference<>(result);
+            }
+
+            return result;
+        }
+    }
+
     private class BundleDirectoryResourceLocation extends AbstractUrlResourceLocation {
         private final String path;
         private final int location;
+        private final ManifestCache manifestCache = new ManifestCache();
 
         BundleDirectoryResourceLocation(String path, int location) {
             super(codeSource);
@@ -508,7 +621,9 @@ class ArchiveFileStore extends AbstractArchiveStore {
         }
 
         public Manifest getManifest() throws IOException {
-            return archive.getManifest();
+            JarDigests digests = getArchiveDigests();
+
+            return manifestCache.get(archive, digests);
         }
 
         private class BundleDirectoryResourceHandle extends AbstractResourceHandle {
@@ -537,7 +652,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
             }
 
             public InputStream getInputStream() throws IOException {
-                return archive.getInputStream(entry);
+                return openEntry(entry);
             }
 
             public int getContentLength() {
@@ -604,8 +719,10 @@ class ArchiveFileStore extends AbstractArchiveStore {
 
     private class BundleJarResourceLocation extends AbstractUrlResourceLocation {
         private final JarFile jarFile;
+        private final JarDigests digests;
         private final String path;
         private final int location;
+        private final ManifestCache manifestCache = new ManifestCache();
 
         BundleJarResourceLocation(JarEntry entry, int location) throws BundleException {
             super(
@@ -620,7 +737,14 @@ class ArchiveFileStore extends AbstractArchiveStore {
                 requireBelowTmp(jarLocation);
 
                 FileUtils.buildDirectoriesFromFilePath(tmp, entry.getName(), '/');
-                Util.copy(archive.getInputStream(entry), new FileOutputStream(jarLocation));
+                if (getArchiveDigests() == null) {
+                    this.digests = null;
+                    Util.copy(archive.getInputStream(entry), new FileOutputStream(jarLocation));
+                } else {
+                    byte[] content = Util.readAll(openEntry(entry));
+                    this.digests = JarDigests.of(content);
+                    Files.write(jarLocation.toPath(), content);
+                }
 
                 this.jarFile = new JarFile(jarLocation, false);
             } catch (IOException ioe) {
@@ -644,7 +768,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
         }
 
         public Manifest getManifest() throws IOException {
-            return jarFile.getManifest();
+            return manifestCache.get(jarFile, digests);
         }
 
         private class BundleJarResourceHandle extends AbstractResourceHandle {
@@ -678,7 +802,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
             }
 
             public InputStream getInputStream() throws IOException {
-                return jarFile.getInputStream(entry);
+                return openEntry(jarFile, entry, digests);
             }
 
             public int getContentLength() {
