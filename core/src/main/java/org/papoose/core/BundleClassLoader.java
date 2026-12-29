@@ -21,6 +21,7 @@ import java.net.URLClassLoader;
 import java.security.AccessController;
 import java.security.CodeSource;
 import java.security.PermissionCollection;
+import java.security.PrivilegedAction;
 import java.security.PrivilegedActionException;
 import java.security.PrivilegedExceptionAction;
 import java.security.ProtectionDomain;
@@ -29,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,6 +41,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -53,6 +56,23 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private static final List<PermissionInfo> NO_LOCAL_PERMISSIONS = Collections.emptyList();
     private static final URL[] EMPTY_URLS = new URL[0];
+
+    /**
+     * The superclasses of the accessor classes that the JVM generates for reflective calls. Java 8
+     * has them in {@code sun.reflect}. Java 9 and later have them in {@code jdk.internal.reflect}.
+     * The JVM loads the superclass through the class loader of the class that declares the called
+     * member.
+     */
+    private static final Set<String> ACCESSOR_SUPERCLASSES =
+            Collections.unmodifiableSet(
+                    new HashSet<>(
+                            Arrays.asList(
+                                    "sun.reflect.ConstructorAccessorImpl",
+                                    "sun.reflect.MethodAccessorImpl",
+                                    "sun.reflect.SerializationConstructorAccessorImpl",
+                                    "jdk.internal.reflect.ConstructorAccessorImpl",
+                                    "jdk.internal.reflect.MethodAccessorImpl",
+                                    "jdk.internal.reflect.SerializationConstructorAccessorImpl")));
 
     /**
      * The class loaders that wait for a lazy activation, in the order of detection. The list exists
@@ -192,6 +212,13 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
      * parent does not have such a class, the search continues as {@link #delegateLoadClass(String)}
      * says.
      *
+     * <p>The JVM generates accessor classes for reflective calls. If the search does not find a
+     * superclass of these classes, the boot delegation parent loads the superclass. This applies
+     * for each value of the boot delegation property. If a security manager is installed and the
+     * package of the superclass is not boot delegated, a caller without the permission to access
+     * the package gets a {@link ClassNotFoundException}. The JVM has this permission when it
+     * generates an accessor class.
+     *
      * @param className the name of the class
      * @return the class
      * @throws ClassNotFoundException if the class loader cannot find the class
@@ -215,7 +242,50 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
             }
         }
 
+        if (ACCESSOR_SUPERCLASSES.contains(className)) {
+            return loadAccessorSuperclass(className, packageName);
+        }
+
         return delegateLoadClass(className);
+    }
+
+    /**
+     * Loads a class with a name in {@link #ACCESSOR_SUPERCLASSES}. A class that a bundle defines
+     * has priority over the class of the JVM. After the JVM generates an accessor class, {@link
+     * #findLoadedClass(String)} returns the superclass of the JVM.
+     *
+     * <p>The method also loads the class of the JVM after an update or an uninstall of the bundle,
+     * and after a stop of the framework.
+     *
+     * @param className the name of the class
+     * @param packageName the name of the package of the class
+     * @return the class
+     * @throws ClassNotFoundException if no bundle has the class, and the JVM does not have it or a
+     *     security manager refuses the access to the package of the JVM
+     */
+    private Class<?> loadAccessorSuperclass(String className, String packageName)
+            throws ClassNotFoundException {
+        try {
+            Class<?> result = delegateLoadClass(className);
+            PrivilegedAction<ClassLoader> definingLoader = result::getClassLoader;
+            if (AccessController.doPrivileged(definingLoader) != null) {
+                return result;
+            }
+        } catch (ClassNotFoundException | RuntimeException e) {
+            // No bundle has the class, or the framework cannot search this bundle generation.
+            LOGGER.log(Level.FINEST, "Unable to load the accessor superclass from a bundle", e);
+        }
+
+        SecurityManager securityManager = System.getSecurityManager();
+        if (securityManager != null) {
+            try {
+                securityManager.checkPackageAccess(packageName);
+            } catch (SecurityException se) {
+                throw new ClassNotFoundException(className, se);
+            }
+        }
+
+        return framework.getBootDelegationParent().loadClass(className);
     }
 
     @Override
