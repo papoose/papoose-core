@@ -200,6 +200,16 @@ public class NativeCodeSelectionTest {
     }
 
     @Test
+    public void filterWithCaseVariantsOfPropertyThrowsNativeCodeError() throws Exception {
+        properties.setProperty("window.system", "x11");
+        properties.setProperty("Window.System", "x11");
+
+        assertNativeCodeError(
+                "a.so; osname=Linux; processor=x86-64;"
+                        + " selection-filter=\"(window.system=x11)\", *");
+    }
+
+    @Test
     public void invalidFilterOfClauseWithOtherOsNameIsIgnored() throws Exception {
         assertSelectedOrdinal(
                 1,

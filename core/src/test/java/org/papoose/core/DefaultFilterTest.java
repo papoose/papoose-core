@@ -40,6 +40,26 @@ public class DefaultFilterTest {
     }
 
     @Test
+    public void matchRejectsKeysThatDifferOnlyInCase() throws Exception {
+        Dictionary<String, Object> dictionary = new Hashtable<>();
+        dictionary.put("a", "1");
+        dictionary.put("A", "1");
+
+        assertMatchRejects("(a=1)", dictionary);
+        assertMatchRejects("(b=1)", dictionary);
+    }
+
+    @Test
+    public void matchCaseAcceptsKeysThatDifferOnlyInCase() throws Exception {
+        Dictionary<String, Object> dictionary = new Hashtable<>();
+        dictionary.put("a", "1");
+        dictionary.put("A", "2");
+
+        Assert.assertTrue(createFilter("(a=1)").matchCase(dictionary));
+        Assert.assertFalse(createFilter("(a=2)").matchCase(dictionary));
+    }
+
+    @Test
     public void matchReturnsFalseForNullDictionary() throws Exception {
         Filter filter = createFilter("(room=bedroom)");
 
@@ -61,6 +81,19 @@ public class DefaultFilterTest {
 
         Assert.assertTrue(createFilter("(room=bedroom)").match(reference));
         Assert.assertFalse(createFilter("(room=abc)").match(reference));
+    }
+
+    private void assertMatchRejects(String filterString, Dictionary<String, Object> dictionary)
+            throws Exception {
+        Filter filter = createFilter(filterString);
+
+        try {
+            filter.match(dictionary);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+
+        Assert.fail("The filter did not throw IllegalArgumentException");
     }
 
     private Filter createFilter(String filter) throws Exception {

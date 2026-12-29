@@ -88,6 +88,7 @@ public class DefaultFilter implements Filter {
      *
      * @param dictionary the dictionary to match, or {@code null}
      * @return {@code true} if the dictionary matches this filter
+     * @throws IllegalArgumentException if the dictionary has two keys that differ only in case
      */
     @Override
     @SuppressWarnings("rawtypes")
@@ -100,7 +101,11 @@ public class DefaultFilter implements Filter {
                 if (key instanceof String) {
                     Object value = dictionary.get(key);
                     if (value != null) {
-                        caseInsensitive.put((String) key, value);
+                        Object previous = caseInsensitive.put((String) key, value);
+                        if (previous != null) {
+                            throw new IllegalArgumentException(
+                                    "The dictionary has case variants of the key: " + key);
+                        }
                     }
                 }
             }

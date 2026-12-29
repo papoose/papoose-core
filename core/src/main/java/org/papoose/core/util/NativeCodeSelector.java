@@ -84,8 +84,9 @@ public final class NativeCodeSelector {
      *     {@link NativeCodeDescription#WILDCARD}
      * @throws BundleException with the type {@link BundleException#NATIVECODE_ERROR} if no clause
      *     is a candidate and the list does not hold {@link NativeCodeDescription#WILDCARD}, if a
-     *     selection filter that the method parses has invalid syntax, or if a clause has an {@code
-     *     osversion} parameter and the framework OS version is not a valid version
+     *     selection filter that the method parses has invalid syntax, if the method matches a
+     *     selection filter and two framework property keys differ only in case, or if a clause has
+     *     an {@code osversion} parameter and the framework OS version is not a valid version
      */
     public static NativeCodeDescription select(
             Papoose framework, List<NativeCodeDescription> clauses) throws BundleException {
@@ -220,8 +221,15 @@ public final class NativeCodeSelector {
             }
 
             Filter filter = new DefaultFilter(expr);
-            if (filter.match(framework.getProperties())) {
-                return true;
+            try {
+                if (filter.match(framework.getProperties())) {
+                    return true;
+                }
+            } catch (IllegalArgumentException iae) {
+                throw new BundleException(
+                        "Framework properties have case variants of the same key",
+                        BundleException.NATIVECODE_ERROR,
+                        iae);
             }
         }
 
