@@ -978,7 +978,7 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
 
                 Util.parseLazyActivationDescription(
                         description.substring(index + 1), lazyActivationDescription);
-            } else if ("lazy".equals(description)) {
+            } else if ("lazy".equals(description.trim())) {
                 lazyActivationDescription = new LazyActivationDescription(true);
             } else {
                 throw new BundleException("Only lazy activation policy is allowed");

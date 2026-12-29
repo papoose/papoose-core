@@ -433,6 +433,16 @@ public class AbstractArchiveStoreTest {
     }
 
     @Test
+    public void activationPolicyIgnoresWhiteSpaceAroundPolicy() throws Exception {
+        Attributes manifest = manifest("a.b");
+        manifest.putValue(Constants.BUNDLE_ACTIVATIONPOLICY, " lazy ");
+
+        TestArchiveStore store = new TestArchiveStore(manifest);
+
+        assertTrue(store.isLazyActivationPolicy());
+    }
+
+    @Test
     public void legacyManifestIgnoresInvalidRelease4Headers() throws Exception {
         Attributes manifest = legacyManifest();
         manifest.putValue(Constants.FRAGMENT_HOST, "com.acme.host;bad");
