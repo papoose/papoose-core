@@ -10,7 +10,7 @@ import org.osgi.framework.BundleContext;
 /**
  * A bundle activator whose {@code stop} method updates its bundle. The first call of the {@code
  * stop} method sets the property {@code fixture.stopped.<symbolic name>} to {@code true}. Then it
- * starts the bundle, updates the bundle from its update location, and throws an exception. A call
+ * updates the bundle from its update location, starts the bundle, and throws an exception. A call
  * does nothing if the property has a value.
  */
 public class UpdatingStopActivator implements BundleActivator {
@@ -27,8 +27,8 @@ public class UpdatingStopActivator implements BundleActivator {
         }
 
         System.setProperty(stopped, "true");
-        bundle.start();
         bundle.update();
+        bundle.start();
 
         throw new Exception("The stop method of the activator fails");
     }

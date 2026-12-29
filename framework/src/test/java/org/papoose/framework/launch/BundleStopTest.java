@@ -4,6 +4,7 @@
 package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -14,6 +15,7 @@ import static org.papoose.framework.launch.TestBundles.manifest;
 import com.acme.fixture.activator.RecordingActivator;
 import com.acme.fixture.activator.RestartingStopActivator;
 import com.acme.fixture.activator.ServiceUsingActivator;
+import com.acme.fixture.activator.StartingStopActivator;
 import com.acme.fixture.activator.ThrowingStopActivator;
 import com.acme.fixture.activator.UninstallingStopActivator;
 import com.acme.fixture.activator.UpdatingStopActivator;
@@ -27,8 +29,10 @@ import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.ServiceFactory;
+import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.framework.launch.Framework;
+import org.osgi.service.startlevel.StartLevel;
 
 import java.io.File;
 import java.io.InputStream;
@@ -95,6 +99,40 @@ public class BundleStopTest {
             assertEquals(Bundle.RESOLVED, bundle.getState());
             assertEquals("1", System.getProperty(stopped));
         } finally {
+            System.clearProperty(stopped);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void startInActivatorStopIsRejected() throws Exception {
+        Bundle bundle = installWithActivator("starting", StartingStopActivator.class);
+        String started = RecordingActivator.STARTED + "starting";
+        String stopped = RecordingActivator.STOPPED + "starting";
+        ServiceReference reference = context.getServiceReference(StartLevel.class.getName());
+        StartLevel startLevel = (StartLevel) context.getService(reference);
+        System.clearProperty(started);
+        System.clearProperty(stopped);
+
+        try {
+            for (int cycle = 1; cycle <= 2; cycle++) {
+                String calls = Integer.toString(cycle);
+                Throwable failure = null;
+                bundle.start();
+
+                try {
+                    bundle.stop();
+                } catch (BundleException be) {
+                    failure = be.getCause();
+                }
+
+                assertEquals(Bundle.RESOLVED, bundle.getState());
+                assertEquals(calls, System.getProperty(started));
+                assertEquals(calls, System.getProperty(stopped));
+                assertTrue(failure instanceof BundleException);
+                assertFalse(startLevel.isBundlePersistentlyStarted(bundle));
+            }
+        } finally {
+            System.clearProperty(started);
             System.clearProperty(stopped);
         }
     }

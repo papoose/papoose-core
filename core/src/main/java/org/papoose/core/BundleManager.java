@@ -913,10 +913,12 @@ public class BundleManager {
     }
 
     /**
-     * Starts a bundle generation. If the generation is {@code ACTIVE}, the method does nothing.
-     * Otherwise, the method first records the autostart setting for {@code options}, as {@link
-     * BundleController#recordAutostart(int)} says. The method resolves the bundle if its state is
-     * {@code INSTALLED}.
+     * Starts a bundle generation. If the generation is {@code STOPPING}, the method throws an
+     * exception and does not change the bundle. For example, this occurs if the {@code stop} method
+     * of a bundle activator starts its own bundle. If the generation is {@code ACTIVE}, the method
+     * does nothing. Otherwise, the method first records the autostart setting for {@code options},
+     * as {@link BundleController#recordAutostart(int)} says. The method resolves the bundle if its
+     * state is {@code INSTALLED}.
      *
      * <p>If {@code options} has {@link Bundle#START_ACTIVATION_POLICY} and the activation policy of
      * the bundle is lazy, the bundle waits for lazy activation. The first call sets the state to
@@ -927,8 +929,8 @@ public class BundleManager {
      * @param bundleGeneration the bundle generation to start
      * @param options the options of {@link Bundle#start(int)}
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
-     *     seconds, if an interrupt stops that wait, if the resolution of the bundle fails, or if
-     *     the activation fails
+     *     seconds, if an interrupt stops that wait, if the generation is {@code STOPPING}, if the
+     *     resolution of the bundle fails, or if the activation fails
      */
     public void beginStart(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
@@ -941,6 +943,13 @@ public class BundleManager {
         }
 
         try {
+            // The stop holds the write lock. Only the thread of the stop can see this state here.
+            if (bundleGeneration.getState() == Bundle.STOPPING) {
+                throw new BundleException(
+                        "Unable to start a bundle while it stops",
+                        BundleException.STATECHANGE_ERROR);
+            }
+
             if (bundleGeneration.getState() == Bundle.ACTIVE) {
                 return;
             }
@@ -1192,9 +1201,9 @@ public class BundleManager {
      * Removes the bundle activator of a bundle from the bundle controller. Then the method calls
      * the {@code stop} method of the bundle activator. A later deactivation does not call that
      * bundle activator again, even if its {@code stop} method throws an exception. If the {@code
-     * stop} method starts the bundle again, the method also removes the bundle activator of that
-     * start. If the {@code stop} method updates the bundle, the method keeps the bundle activator
-     * of the new generation. If the bundle has no bundle activator, the method does nothing.
+     * stop} method updates the bundle and starts the new generation, the method keeps the bundle
+     * activator of the new generation. If the bundle has no bundle activator, the method does
+     * nothing.
      *
      * @param bundleController the bundle to deactivate
      * @throws Exception the exception that the {@code stop} method of the bundle activator throws
@@ -1203,24 +1212,16 @@ public class BundleManager {
         final BundleActivator bundleActivator = bundleController.getBundleActivator();
 
         if (bundleActivator != null) {
-            Generation generation = bundleController.getCurrentGeneration();
-
+            // The stop method can update the bundle and start the new generation. That start sets
+            // the activator of the new generation.
             bundleController.setBundleActivator(null);
 
-            try {
-                SecurityUtils.doPrivilegedExceptionAction(
-                        () -> {
-                            bundleActivator.stop(bundleController.getBundleContext());
-                            return null;
-                        },
-                        framework.getAcc());
-            } finally {
-                // The stop method can start or update the bundle. A start sets a new activator.
-                // After an update, the activator belongs to the new generation.
-                if (bundleController.getCurrentGeneration() == generation) {
-                    bundleController.setBundleActivator(null);
-                }
-            }
+            SecurityUtils.doPrivilegedExceptionAction(
+                    () -> {
+                        bundleActivator.stop(bundleController.getBundleContext());
+                        return null;
+                    },
+                    framework.getAcc());
         }
     }
 

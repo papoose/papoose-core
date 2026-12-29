@@ -6,12 +6,13 @@ package com.acme.fixture.activator;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleException;
 
 /**
- * A bundle activator whose {@code stop} method starts its bundle again. Each call of the {@code
- * stop} method adds one to the number in the property {@code fixture.stopped.<symbolic name>}. The
- * first call starts the bundle with its activation policy, stops the bundle, and then starts the
- * bundle without its activation policy.
+ * A bundle activator whose {@code stop} method tries to start its bundle again. Each call of the
+ * {@code stop} method adds one to the number in the property {@code fixture.stopped.<symbolic
+ * name>}. The first call tries to start the bundle with its activation policy, stops the bundle,
+ * and then tries to start the bundle without its activation policy.
  */
 public class RestartingStopActivator implements BundleActivator {
     @Override
@@ -26,9 +27,17 @@ public class RestartingStopActivator implements BundleActivator {
         System.setProperty(stopped, Integer.toString(calls));
 
         if (calls == 1) {
-            bundle.start(Bundle.START_ACTIVATION_POLICY);
+            tryStart(bundle, Bundle.START_ACTIVATION_POLICY);
             bundle.stop();
-            bundle.start();
+            tryStart(bundle, 0);
+        }
+    }
+
+    private static void tryStart(Bundle bundle, int options) {
+        try {
+            bundle.start(options);
+        } catch (BundleException expected) {
+            // The framework rejects a start of a bundle that stops.
         }
     }
 }
