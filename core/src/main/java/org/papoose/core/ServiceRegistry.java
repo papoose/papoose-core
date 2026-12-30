@@ -453,8 +453,9 @@ class ServiceRegistry {
             }
 
             // changeServiceListeners changes the service listeners and finds the listener hooks
-            // under this lock. Each listener is in this list or goes to the new hook through
-            // changeServiceListeners, but not both.
+            // under this lock. The new hook gets each registration in one added call only, from
+            // this list or from changeServiceListeners. If a registration in this list is removed
+            // before that added call, the new hook can get the removed call first.
             if (Arrays.asList(c).contains(ListenerHook.class.getName())) {
                 ServiceReference reference = serviceRegistration.getReference();
                 newListenerHook = new HookEntry(entry, reference, 0, serviceId);
