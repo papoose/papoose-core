@@ -89,6 +89,7 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
     private final BundleGeneration bundleGeneration;
     private final Set<Wire> wires;
     private final List<Wire> requiredBundles;
+    private volatile Set<BundleGeneration> reExportedGenerations = Collections.emptySet();
     private final String[] exportedPackages;
     private final List<DynamicDescription> dynamicImports;
     private final List<ResourceLocation> boundClassPath;
@@ -183,6 +184,19 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
      */
     public Set<Wire> getWires() {
         return Collections.unmodifiableSet(wires);
+    }
+
+    /**
+     * Returns the generations that this bundle re-exports.
+     *
+     * @return an unmodifiable set in re-export order
+     */
+    public Set<BundleGeneration> getReExportedGenerations() {
+        return reExportedGenerations;
+    }
+
+    void setReExportedGenerations(Set<BundleGeneration> generations) {
+        reExportedGenerations = Collections.unmodifiableSet(new LinkedHashSet<>(generations));
     }
 
     /**

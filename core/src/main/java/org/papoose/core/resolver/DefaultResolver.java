@@ -35,6 +35,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -267,6 +268,10 @@ public class DefaultResolver implements Resolver {
 
     private static Set<Solution> extractSolutions(CheckPoint result) {
         Set<Solution> solutions = new HashSet<>();
+        Map<BundleGeneration, BoundHost> hosts = new IdentityHashMap<>();
+        for (BoundHost host : result.getResolved()) {
+            hosts.put(host.getBundleGeneration(), host);
+        }
 
         for (BoundHost candidateBundle : result.getResolved()) {
             Set<Wire> wires = new HashSet<>();
@@ -279,33 +284,29 @@ public class DefaultResolver implements Resolver {
                                 (BundleGeneration) candidateWiring.getCandidate().getGeneration()));
             }
 
-            List<Solution.RequiredBundleWrapper> requiredBundles = new ArrayList<>();
+            BundleGeneration bundle = candidateBundle.getBundleGeneration();
 
+            // A private path can reach a generation before a path that re-exports it.
+            Set<BundleGeneration> required = new LinkedHashSet<>();
+            Set<BundleGeneration> reExported = new LinkedHashSet<>();
+            required.add(bundle);
+            reExported.add(bundle);
             for (RequiredBundleWrapper requiredBundle :
                     candidateBundle.getCandidateRequiredBundles()) {
-                BundleGeneration bundleGeneration = requiredBundle.getBundleGeneration();
-                BoundHost requiredHost = findBoundHost(result, bundleGeneration);
-                List<ExportDescription> descriptions =
-                        new ArrayList<>(bundleGeneration.getArchiveStore().getExportDescriptions());
-                List<FragmentGeneration> requiredFragments =
-                        requiredHost == null
-                                ? bundleGeneration.getFragments()
-                                : requiredHost.getFragments();
-                List<ExportDescription> fragmentExports =
-                        ResolverUtils.collectFragmentExports(bundleGeneration, requiredFragments);
-                descriptions.addAll(fragmentExports);
-
-                for (ExportDescription description : descriptions) {
-                    for (String packageName : description.getPackageNames()) {
-                        ExportDescription imported =
-                                findImportedExport(requiredHost, bundleGeneration, packageName);
-                        ExportDescription wired = imported == null ? description : imported;
-                        Wire wire = new Wire(packageName, wired, bundleGeneration);
-                        requiredBundles.add(
-                                new Solution.RequiredBundleWrapper(
-                                        wire, requiredBundle.isReExport()));
-                    }
+                BundleGeneration generation = requiredBundle.getBundleGeneration();
+                collectRequired(hosts, generation, required);
+                if (requiredBundle.isReExport()) {
+                    collectRequired(hosts, generation, reExported);
                 }
+            }
+            required.remove(bundle);
+            reExported.remove(bundle);
+
+            List<Solution.RequiredBundleWrapper> requiredBundles = new ArrayList<>();
+            for (BundleGeneration generation : required) {
+                boolean reExport = reExported.contains(generation);
+                BoundHost host = hosts.get(generation);
+                addRequiredBundleWires(host, generation, reExport, requiredBundles);
             }
 
             List<FragmentGeneration> fragments =
@@ -316,14 +317,63 @@ public class DefaultResolver implements Resolver {
             }
 
             solutions.add(
-                    new Solution(
-                            candidateBundle.getBundleGeneration(),
-                            fragments,
-                            wires,
-                            requiredBundles));
+                    new Solution(bundle, fragments, wires, requiredBundles, required, reExported));
         }
 
         return solutions;
+    }
+
+    private static void collectRequired(
+            Map<BundleGeneration, BoundHost> hosts,
+            BundleGeneration generation,
+            Set<BundleGeneration> visited) {
+        if (!visited.add(generation)) {
+            return;
+        }
+
+        // The bound host for a dynamic import has no Require-Bundle descriptions.
+        BundleClassLoader loader = generation.getClassLoader();
+        if (loader != null) {
+            visited.addAll(loader.getReExportedGenerations());
+            return;
+        }
+
+        BoundHost host = hosts.get(generation);
+        if (host == null) {
+            return;
+        }
+
+        for (RequiredBundleWrapper required : host.getCandidateRequiredBundles()) {
+            if (required.isReExport()) {
+                collectRequired(hosts, required.getBundleGeneration(), visited);
+            }
+        }
+    }
+
+    private static void addRequiredBundleWires(
+            BoundHost requiredHost,
+            BundleGeneration bundleGeneration,
+            boolean reExport,
+            List<Solution.RequiredBundleWrapper> requiredBundles) {
+        List<ExportDescription> descriptions =
+                new ArrayList<>(bundleGeneration.getArchiveStore().getExportDescriptions());
+        List<FragmentGeneration> requiredFragments =
+                requiredHost == null
+                        ? bundleGeneration.getFragments()
+                        : requiredHost.getFragments();
+        List<ExportDescription> fragmentExports =
+                ResolverUtils.collectFragmentExports(bundleGeneration, requiredFragments);
+        descriptions.addAll(fragmentExports);
+
+        for (ExportDescription description : descriptions) {
+            for (String packageName : description.getPackageNames()) {
+                ExportDescription imported =
+                        findImportedExport(requiredHost, bundleGeneration, packageName);
+                ExportDescription wired = imported == null ? description : imported;
+                Wire wire = new Wire(packageName, wired, bundleGeneration);
+                requiredBundles.add(new Solution.RequiredBundleWrapper(wire, reExport));
+            }
+        }
     }
 
     /**
