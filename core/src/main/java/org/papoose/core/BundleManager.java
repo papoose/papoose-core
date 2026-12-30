@@ -38,6 +38,7 @@ import java.security.AccessController;
 import java.security.PrivilegedAction;
 import java.security.PrivilegedExceptionAction;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -1031,10 +1032,15 @@ public class BundleManager {
      *
      * <p>If the activator fails, the method removes the activator from the bundle controller. A
      * later stop of the bundle does not call the {@code stop} method of that activator. Then the
-     * method sets the state to {@code STOPPING} and then to {@code RESOLVED}. It fires a {@code
-     * STOPPING} and a {@code STOPPED} bundle event. If the bundle is uninstalled during the
-     * activation, the method throws an exception. The bundle stays {@code UNINSTALLED}, and the
-     * method fires no more events.
+     * method sets the state to {@code STOPPING} and fires a {@code STOPPING} bundle event. It
+     * unregisters the services of the bundle, releases the services that the bundle uses and clears
+     * the listeners of the bundle. Last, the method sets the state to {@code RESOLVED} and fires a
+     * {@code STOPPED} bundle event.
+     *
+     * <p>If the bundle is uninstalled during the activation, the method throws an exception. The
+     * bundle stays {@code UNINSTALLED}, and the method fires no more events. If the {@code start}
+     * method of the activator was called, the method also releases the services and clears the
+     * listeners.
      *
      * @param bundleGeneration the bundle generation to activate
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
@@ -1124,8 +1130,14 @@ public class BundleManager {
         if (bundleGeneration.getState() != Bundle.UNINSTALLED) {
             bundleGeneration.setState(Bundle.STOPPING);
 
-            fireBundleEvent(new BundleEvent(BundleEvent.STOPPING, bundleController));
+            try {
+                fireBundleEvent(new BundleEvent(BundleEvent.STOPPING, bundleController));
+            } catch (RuntimeException | Error e) {
+                throwable = ServiceRegistry.combine(throwable, e);
+            }
         }
+
+        releaseResources(bundleController, throwable);
 
         if (bundleGeneration.getState() != Bundle.UNINSTALLED) {
             bundleGeneration.setState(Bundle.RESOLVED);
@@ -1189,8 +1201,9 @@ public class BundleManager {
      * @param options the options of {@link Bundle#stop(int)}
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
      *     seconds, if an interrupt stops that wait, if its activation is in progress, if the bundle
-     *     is uninstalled during the deactivation, or if the deactivation throws an exception. For a
-     *     failed deactivation, the method completes the stop before it throws the exception.
+     *     is uninstalled during the deactivation, or if the deactivation or the release of the
+     *     services throws an exception. For such a failure, the method completes the stop before it
+     *     throws the exception.
      */
     public void beginStop(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
@@ -1235,11 +1248,7 @@ public class BundleManager {
                 throwable = t;
             }
 
-            ServiceRegistry serviceRegistry = framework.getServiceRegistry();
-            serviceRegistry.unregister(bundleController);
-            serviceRegistry.ungetService(bundleController);
-
-            bundleController.clearListeners();
+            throwable = releaseResources(bundleController, throwable);
 
             if (bundleGeneration.getState() == Bundle.UNINSTALLED) {
                 throw new BundleException(
@@ -1256,6 +1265,36 @@ public class BundleManager {
         } finally {
             bundleGeneration.getLock().writeLock().unlock();
         }
+    }
+
+    /**
+     * Unregisters the services of a bundle, releases the services that the bundle uses and clears
+     * the listeners of the bundle. An exception in one step does not prevent the next steps.
+     *
+     * @param bundleController the bundle
+     * @param failure the exception that the bundle activator threw, or {@code null}
+     * @return {@code failure} with the exceptions of the steps as suppressed exceptions. If {@code
+     *     failure} is {@code null}, the first exception of the steps, or {@code null} if no step
+     *     throws an exception.
+     */
+    private Throwable releaseResources(BundleController bundleController, Throwable failure) {
+        ServiceRegistry serviceRegistry = framework.getServiceRegistry();
+        List<Runnable> steps =
+                Arrays.asList(
+                        () -> serviceRegistry.unregister(bundleController),
+                        () -> serviceRegistry.ungetService(bundleController),
+                        bundleController::clearListeners);
+
+        Throwable result = failure;
+        for (Runnable step : steps) {
+            try {
+                step.run();
+            } catch (Throwable t) {
+                result = ServiceRegistry.combine(result, t);
+            }
+        }
+
+        return result;
     }
 
     /**

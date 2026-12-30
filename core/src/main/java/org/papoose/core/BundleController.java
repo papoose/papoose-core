@@ -292,6 +292,11 @@ public class BundleController implements Bundle {
             framework.getServiceRegistry().ungetService(this);
             framework.getServiceRegistry().unregister(this);
 
+            // A service listener can uninstall this bundle at the UNREGISTERING event.
+            if (currentGeneration.getState() == UNINSTALLED) {
+                return;
+            }
+
             BundleManager bundleManager = framework.getBundleManager();
 
             bundleManager.uninstall(this);

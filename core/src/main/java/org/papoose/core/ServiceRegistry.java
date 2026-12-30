@@ -1046,7 +1046,9 @@ class ServiceRegistry {
      * Releases each service that a bundle uses. The bundle is not a user of the services when the
      * method calls {@link ServiceFactory#ungetService} for each service from a {@link
      * ServiceFactory}. A {@code Throwable} from the factory gives a framework {@code ERROR} event.
-     * The caller must not hold the registry lock.
+     * An exception for one service does not prevent the release of the other services. The method
+     * throws the first exception after it processes all services. The caller must not hold the
+     * registry lock.
      *
      * @param bundleController the bundle that uses the services
      */
@@ -1068,9 +1070,16 @@ class ServiceRegistry {
             }
         }
 
+        Throwable failure = null;
         for (Map.Entry<ServiceEntry, Object> used : services.entrySet()) {
-            releaseFactoryService(used.getKey(), bundleController, used.getValue());
+            try {
+                releaseFactoryService(used.getKey(), bundleController, used.getValue());
+            } catch (RuntimeException | Error e) {
+                failure = combine(failure, e);
+            }
         }
+
+        throwUnchecked(failure);
     }
 
     public void setProperties(long serviceId, Dictionary<String, Object> old) {
@@ -1195,7 +1204,8 @@ class ServiceRegistry {
     /**
      * Unregisters the services that a bundle has at the time of the call. The caller must not hold
      * the registry lock. A service that a listener or a different thread unregisters during this
-     * call is skipped.
+     * call is skipped. An exception for one service does not prevent the unregistration of the
+     * other services. The method throws the first exception after it processes all services.
      *
      * @param bundleController the bundle that registered the services
      */
@@ -1211,8 +1221,44 @@ class ServiceRegistry {
             }
         }
 
+        Throwable failure = null;
         for (long serviceId : serviceIds) {
-            unregisterIfRegistered(serviceId);
+            try {
+                unregisterIfRegistered(serviceId);
+            } catch (RuntimeException | Error e) {
+                failure = combine(failure, e);
+            }
+        }
+
+        throwUnchecked(failure);
+    }
+
+    /**
+     * Adds an exception to an earlier exception as a suppressed exception.
+     *
+     * @param first the earlier exception, or {@code null}
+     * @param next the exception to add
+     * @return {@code first}, or {@code next} if {@code first} is {@code null}
+     */
+    static Throwable combine(Throwable first, Throwable next) {
+        if (first == null) {
+            return next;
+        }
+
+        if (first != next) {
+            first.addSuppressed(next);
+        }
+
+        return first;
+    }
+
+    /** Throws an unchecked exception. If {@code failure} is {@code null}, the method returns. */
+    private static void throwUnchecked(Throwable failure) {
+        if (failure instanceof Error) {
+            throw (Error) failure;
+        }
+        if (failure != null) {
+            throw (RuntimeException) failure;
         }
     }
 
