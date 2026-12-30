@@ -533,7 +533,8 @@ class ArchiveFileStore extends AbstractArchiveStore {
     }
 
     /**
-     * Reads the manifest of a JAR file and compares it with its digest.
+     * Reads the manifest of a JAR file and compares it with its digest. If the signer check
+     * recorded the name of the manifest, only the entry with this name is the manifest.
      *
      * @param jarFile the JAR file
      * @param digests the digests of the entries of the JAR file
@@ -541,13 +542,30 @@ class ArchiveFileStore extends AbstractArchiveStore {
      * @throws IOException if the manifest cannot be read, or if it does not match its digest
      */
     private static Manifest readManifest(JarFile jarFile, JarDigests digests) throws IOException {
+        JarEntry entry = manifestEntry(jarFile, digests);
+        if (entry == null) {
+            return null;
+        }
+
+        try (InputStream in = openEntry(jarFile, entry, digests)) {
+            return new Manifest(in);
+        }
+    }
+
+    private static JarEntry manifestEntry(JarFile jarFile, JarDigests digests) {
+        String manifestName = digests.getManifestName();
+
+        // On some Java versions, a lookup by name can give a directory entry with a final slash.
         Enumeration<JarEntry> entries = jarFile.entries();
         while (entries.hasMoreElements()) {
             JarEntry entry = entries.nextElement();
-            if (JarFile.MANIFEST_NAME.equalsIgnoreCase(entry.getName())) {
-                try (InputStream in = openEntry(jarFile, entry, digests)) {
-                    return new Manifest(in);
-                }
+            String name = entry.getName();
+            boolean found =
+                    manifestName == null
+                            ? JarFile.MANIFEST_NAME.equalsIgnoreCase(name)
+                            : manifestName.equals(name);
+            if (found) {
+                return entry;
             }
         }
 
@@ -570,6 +588,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
     /** Holds the manifest of one JAR file. This class is safe for concurrent use. */
     private static final class ManifestCache {
         private SoftReference<Manifest> reference = new SoftReference<>(null);
+        private boolean missing;
 
         /**
          * Returns the manifest of the JAR file. If digests are available, the manifest agrees with
@@ -581,14 +600,17 @@ class ArchiveFileStore extends AbstractArchiveStore {
          * @throws IOException if the manifest cannot be read, or if it does not match its digest
          */
         synchronized Manifest get(JarFile jarFile, JarDigests digests) throws IOException {
-            Manifest unverified = jarFile.getManifest();
-            if (digests == null || unverified == null) {
-                return unverified;
+            if (digests == null) {
+                return jarFile.getManifest();
+            }
+            if (missing) {
+                return null;
             }
 
             Manifest result = reference.get();
             if (result == null) {
                 result = readManifest(jarFile, digests);
+                missing = result == null;
                 reference = new SoftReference<>(result);
             }
 

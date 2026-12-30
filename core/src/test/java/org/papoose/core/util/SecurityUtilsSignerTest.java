@@ -112,6 +112,26 @@ public class SecurityUtilsSignerTest {
     }
 
     @Test
+    public void unsignedSecondManifestKeepsCertificates() throws Exception {
+        byte[] signed = SignedJars.resource("signed-rsa.jar");
+        byte[] second = SignedJars.add(signed, "meta-inf/manifest.mf", bytes("second"));
+
+        assertNotNull(certificates(second));
+        assertNotNull(SecurityUtils.getCertificates(second, TRUST_ALL));
+    }
+
+    @Test
+    public void changedSignedSecondManifestGivesNoCertificates() throws Exception {
+        byte[] signed = SignedJars.resource("signed-second-manifest.jar");
+        byte[] changed = SignedJars.replace(signed, "meta-inf/manifest.mf", bytes("changed"));
+
+        assertNotNull(certificates(signed));
+        assertNotNull(SecurityUtils.getCertificates(signed, TRUST_ALL));
+        assertNull(certificates(changed));
+        assertNull(SecurityUtils.getCertificates(changed, TRUST_ALL));
+    }
+
+    @Test
     public void oneInvalidSignatureGivesNoCertificates() throws Exception {
         byte[] signed = SignedJars.resource("signed-two.jar");
         byte[] otherBlock = SignedJars.entry(signed, "META-INF/ONE.RSA");

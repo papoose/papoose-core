@@ -88,6 +88,7 @@ final class SignedJarVerifier {
                 List<List<X509Certificate>> chains = verify(streamNames, names, reader);
 
                 if (!chains.isEmpty()) {
+                    digests.setManifestName(streamNames.get(0));
                     for (String name : new ArrayList<>(unread)) {
                         reader.read(name);
                     }
@@ -154,7 +155,7 @@ final class SignedJarVerifier {
     }
 
     /**
-     * Verifies the signatures of an archive.
+     * Verifies the signatures of an archive. The first entry in stream order is the manifest.
      *
      * @param streamOrder the entry names in stream order
      * @param names the entry names that the store serves
@@ -187,7 +188,8 @@ final class SignedJarVerifier {
             return Collections.emptyList();
         }
 
-        byte[] manifestBytes = reader.read(streamOrder.get(0));
+        String manifestName = streamOrder.get(0);
+        byte[] manifestBytes = reader.read(manifestName);
 
         List<List<X509Certificate>> chains = new ArrayList<>();
         for (Map.Entry<String, String> signatureFile : signatureFiles.entrySet()) {
@@ -216,7 +218,7 @@ final class SignedJarVerifier {
         Manifest manifest = new Manifest(new ByteArrayInputStream(manifestBytes));
         for (String name : names) {
             String upperCaseName = name.toUpperCase(Locale.ENGLISH);
-            if (MANIFEST_NAME.equals(upperCaseName) || isSignatureResource(upperCaseName)) {
+            if (name.equals(manifestName) || isSignatureResource(upperCaseName)) {
                 continue;
             }
 

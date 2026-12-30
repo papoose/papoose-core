@@ -19,6 +19,7 @@ public final class JarDigests {
     private static final String ALGORITHM = "SHA-256";
 
     private final Map<String, byte[]> digests = new HashMap<>();
+    private String manifestName;
 
     /** Creates an instance without entries. */
     public JarDigests() {}
@@ -46,6 +47,25 @@ public final class JarDigests {
         byte[] actual = digest(content);
 
         return expected != null && MessageDigest.isEqual(expected, actual);
+    }
+
+    /**
+     * Records the name of the verified manifest.
+     *
+     * @param manifestName the name of the entry
+     */
+    void setManifestName(String manifestName) {
+        this.manifestName = manifestName;
+    }
+
+    /**
+     * Returns the name of the manifest that the signers of the JAR file sign. The JAR file can have
+     * more entries whose names differ from this name only in case. Those entries are not manifests.
+     *
+     * @return the name of the entry, or {@code null} if no signer check recorded a manifest
+     */
+    public String getManifestName() {
+        return manifestName;
     }
 
     private static byte[] digest(byte[] content) {

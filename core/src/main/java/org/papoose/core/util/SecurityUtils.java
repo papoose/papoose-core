@@ -290,7 +290,8 @@ public class SecurityUtils {
      *
      * @param archive the archive file
      * @param digests an instance without entries. If the archive is signed, it receives each entry
-     *     that is not a directory. If the archive is unsigned, its content is not specified.
+     *     that is not a directory, and the name of the manifest. If the archive is unsigned, its
+     *     content is not specified.
      * @return the signer chains, signer certificate first. The list is empty if the archive is
      *     unsigned.
      */
@@ -306,7 +307,9 @@ public class SecurityUtils {
      * <p>The archive is signed only if all of these conditions are true:
      *
      * <ul>
-     *   <li>{@code META-INF/MANIFEST.MF} is the first resource.
+     *   <li>{@code META-INF/MANIFEST.MF} is the first resource. The case of its name is ignored. A
+     *       further resource with such a name is not a manifest, and the rules for other resources
+     *       apply to it.
      *   <li>The signature resources come before all other resources. A signature resource is a
      *       resource directly in {@code META-INF/} with the extension {@code .SF}, {@code .RSA} or
      *       {@code .DSA}.

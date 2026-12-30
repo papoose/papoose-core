@@ -5,6 +5,7 @@ package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -32,6 +33,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -55,6 +58,13 @@ import javax.security.auth.x500.X500Principal;
 
 /** Tests the signers that the framework gives for signed bundles. */
 public class SignedBundleTest {
+    private static final String MANIFEST = "META-INF/MANIFEST.MF";
+    private static final String[] SECOND_MANIFESTS = {
+        "meta-inf/manifest.mf",
+        "META-INF/Manifest.mf",
+        "META-INF/MAN\u0130FEST.MF",
+        "META-INF/MANIFEST.MF/"
+    };
     private static final String DATA = "com/acme/shared/data.txt";
     private static final String ROOT_CLASS = "com.acme.root.RootType";
     private static final String NESTED_CLASS = "com.acme.nested.NestedType";
@@ -220,6 +230,83 @@ public class SignedBundleTest {
     }
 
     @Test(timeout = 60000)
+    public void secondManifestAfterSignatureFilesIsNotUsed() throws Exception {
+        byte[] forged = forgedManifest();
+        for (String name : SECOND_MANIFESTS) {
+            for (int position : new int[] {3, 4, Integer.MAX_VALUE}) {
+                byte[] jar = insert(bytes(fixture("signed-classes.jar")), position, name, forged);
+
+                assertVerifiedManifestIsUsed(name + " at " + position, jar);
+                assertVerifiedManifestIsUsed(name + " first in directory", reverseDirectory(jar));
+            }
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void secondManifestThatIsNotReadableIsIgnored() throws Exception {
+        byte[] invalid = "no manifest\n\n".getBytes(StandardCharsets.UTF_8);
+        byte[] signed = bytes(fixture("signed-classes.jar"));
+        byte[] jar = insert(signed, Integer.MAX_VALUE, "meta-inf/manifest.mf", invalid);
+
+        assertVerifiedManifestIsUsed("last in directory", jar);
+        assertVerifiedManifestIsUsed("first in directory", reverseDirectory(jar));
+    }
+
+    @Test(timeout = 60000)
+    public void secondManifestWithStandardNameIsNotUsed() throws Exception {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        for (Map.Entry<String, byte[]> entry :
+                entries(bytes(fixture("signed-classes.jar"))).entrySet()) {
+            String name = entry.getKey();
+            entries.put(MANIFEST.equals(name) ? "meta-inf/manifest.mf" : name, entry.getValue());
+        }
+        entries.put(MANIFEST, forgedManifest());
+        byte[] jar = zip(entries);
+
+        assertVerifiedManifestIsUsed("last in directory", jar);
+        assertVerifiedManifestIsUsed("first in directory", reverseDirectory(jar));
+    }
+
+    @Test(timeout = 60000)
+    public void bundleWithSecondManifestBeforeSignatureFilesIsUnsigned() throws Exception {
+        for (String storeType : new String[] {"FILE", "MEMORY"}) {
+            BundleContext context = start(storeType, new HashMap<>());
+            for (int position = 0; position < 3; position++) {
+                byte[] signed = bytes(fixture("signed-classes.jar"));
+                byte[] jar = insert(signed, position, "meta-inf/manifest.mf", forgedManifest());
+
+                Map<?, ?> signers = signers(context, jar, Bundle.SIGNERS_ALL);
+                Map<?, ?> reordered = signers(context, reverseDirectory(jar), Bundle.SIGNERS_ALL);
+
+                assertTrue(storeType + " " + position, signers.isEmpty());
+                assertTrue(storeType + " " + position, reordered.isEmpty());
+            }
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void secondManifestInNestedJarMakesBundleUnsigned() throws Exception {
+        for (String storeType : new String[] {"FILE", "MEMORY"}) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Map<String, byte[]> entries = entries(bytes(fixture("signed-classes.jar")));
+            byte[] nested =
+                    insert(
+                            entries.get("nested.jar"),
+                            Integer.MAX_VALUE,
+                            "meta-inf/manifest.mf",
+                            forgedManifest());
+            entries.put("nested.jar", nested);
+
+            Map<?, ?> signers = signers(context, zip(entries), Bundle.SIGNERS_ALL);
+
+            assertTrue(storeType, signers.isEmpty());
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
     public void nestedJarClassSharesProtectionDomainOfBundle() throws Exception {
         for (String storeType : new String[] {"FILE", "MEMORY"}) {
             BundleContext context = start(storeType, new HashMap<>());
@@ -244,6 +331,72 @@ public class SignedBundleTest {
 
     /** A class in the nested jar of a test bundle. */
     public static class NestedType {}
+
+    /** Installs a bundle in each store. The bundle is signed and uses its verified manifest. */
+    private void assertVerifiedManifestIsUsed(String message, byte[] jar) throws Exception {
+        for (String storeType : new String[] {"FILE", "MEMORY"}) {
+            String description = storeType + " " + message;
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:manifests", stream(jar));
+
+            Class<?> type = bundle.loadClass(ROOT_CLASS);
+
+            assertEquals(description, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+            assertEquals(description, 1, certificates(bundle, ROOT_CLASS).length);
+            assertNull(description, type.getPackage().getImplementationTitle());
+            assertEquals(description, "org.papoose.test.signed.classes", bundle.getSymbolicName());
+
+            stop();
+        }
+    }
+
+    private static byte[] forgedManifest() throws IOException {
+        Manifest manifest = manifest("org.papoose.test.forged");
+        manifest.getMainAttributes().putValue("Implementation-Title", "FORGED");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        manifest.write(bytes);
+
+        return bytes.toByteArray();
+    }
+
+    /** Inserts an entry before the entry at a position, or at the end. */
+    private static byte[] insert(byte[] jar, int position, String name, byte[] content)
+            throws IOException {
+        Map<String, byte[]> result = new LinkedHashMap<>();
+        int index = 0;
+        for (Map.Entry<String, byte[]> entry : entries(jar).entrySet()) {
+            if (index == position) {
+                result.put(name, content);
+            }
+            result.put(entry.getKey(), entry.getValue());
+            index++;
+        }
+        result.putIfAbsent(name, content);
+
+        return zip(result);
+    }
+
+    /** Reverses the central directory. The order of the local headers stays the same. */
+    private static byte[] reverseDirectory(byte[] jar) {
+        ByteBuffer in = ByteBuffer.wrap(jar).order(ByteOrder.LITTLE_ENDIAN);
+        int end = jar.length - 22;
+        int start = in.getInt(end + 16);
+        byte[] result = jar.clone();
+
+        int target = end;
+        for (int header = start; header < end; ) {
+            int length =
+                    46
+                            + in.getShort(header + 28)
+                            + in.getShort(header + 30)
+                            + in.getShort(header + 32);
+            target -= length;
+            System.arraycopy(jar, header, result, target, length);
+            header += length;
+        }
+
+        return result;
+    }
 
     private static Certificate[] certificates(Bundle bundle, String className) throws Exception {
         Class<?> type = bundle.loadClass(className);
