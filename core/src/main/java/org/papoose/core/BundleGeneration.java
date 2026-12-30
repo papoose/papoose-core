@@ -28,7 +28,7 @@ public class BundleGeneration extends Generation {
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
 
     /** The write lock of this generation guards this field. */
-    private boolean activatorStarting;
+    private boolean activating;
 
     /**
      * Creates a bundle generation.
@@ -116,23 +116,25 @@ public class BundleGeneration extends Generation {
     }
 
     /**
-     * Tells if the {@code start} method of the bundle activator of this generation runs. The caller
+     * Tells if the activation of this generation is in progress. The activation starts before the
+     * {@code STARTING} bundle event. It ends after the {@code start} method of the bundle
+     * activator. A generation that waits for lazy activation is not in an activation. The caller
      * holds the write lock of this generation.
      *
-     * @return {@code true} if the {@code start} method runs
+     * @return {@code true} if the activation is in progress
      */
-    boolean isActivatorStarting() {
-        return activatorStarting;
+    boolean isActivating() {
+        return activating;
     }
 
     /**
-     * Records if the {@code start} method of the bundle activator of this generation runs. The
-     * caller holds the write lock of this generation.
+     * Records if the activation of this generation is in progress. The caller holds the write lock
+     * of this generation.
      *
-     * @param activatorStarting {@code true} if the {@code start} method runs
+     * @param activating {@code true} if the activation is in progress
      */
-    void setActivatorStarting(boolean activatorStarting) {
-        this.activatorStarting = activatorStarting;
+    void setActivating(boolean activating) {
+        this.activating = activating;
     }
 
     @Override

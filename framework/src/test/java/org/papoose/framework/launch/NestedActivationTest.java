@@ -4,6 +4,7 @@
 package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.papoose.framework.launch.TestBundles.jar;
@@ -20,14 +21,17 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleEvent;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.ServiceReference;
+import org.osgi.framework.SynchronousBundleListener;
 import org.osgi.framework.launch.Framework;
 import org.osgi.service.startlevel.StartLevel;
 
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
@@ -67,6 +71,107 @@ public class NestedActivationTest {
 
         System.clearProperty(STARTED);
         System.clearProperty(STOPPED);
+    }
+
+    @Test(timeout = 30000)
+    public void startInStartingEventIsRejected() throws Exception {
+        callInStartingEvent(() -> bundle.start());
+
+        bundle.start(Bundle.START_TRANSIENT);
+
+        assertRejected();
+        assertOneStartAndOneStop();
+        assertFalse(isPersistentlyStarted());
+    }
+
+    @Test(timeout = 30000)
+    public void lazyStartInStartingEventIsRejected() throws Exception {
+        callInStartingEvent(() -> bundle.start(Bundle.START_ACTIVATION_POLICY));
+
+        bundle.start(Bundle.START_TRANSIENT);
+
+        assertRejected();
+        assertOneStartAndOneStop();
+        assertFalse(isPersistentlyStarted());
+    }
+
+    @Test(timeout = 30000)
+    public void startInStartingEventOfLazyActivationIsRejected() throws Exception {
+        bundle.start(Bundle.START_TRANSIENT | Bundle.START_ACTIVATION_POLICY);
+        callInStartingEvent(() -> bundle.start());
+
+        bundle.loadClass(Marker.class.getName());
+
+        assertRejected();
+        assertOneStartAndOneStop();
+        assertFalse(isPersistentlyStarted());
+    }
+
+    @Test(timeout = 30000)
+    public void classLoadInStartingEventOfWaitingBundleGivesOneActivator() throws Exception {
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        callInStartingEvent(() -> bundle.loadClass(Marker.class.getName()));
+
+        bundle.start();
+
+        assertNull(failure.get());
+        assertOneStartAndOneStop();
+    }
+
+    @Test(timeout = 30000)
+    public void classLoadOfOtherThreadInStartingEventWaitsForActivation() throws Exception {
+        bundle.start(Bundle.START_ACTIVATION_POLICY);
+        FutureTask<Integer> load =
+                new FutureTask<>(
+                        () -> {
+                            bundle.loadClass(Marker.class.getName());
+
+                            return bundle.getState();
+                        });
+        Thread loader = new Thread(load);
+        callInStartingEvent(
+                () -> {
+                    loader.start();
+                    while (loader.getState() != Thread.State.TIMED_WAITING
+                            && loader.getState() != Thread.State.TERMINATED) {
+                        Thread.sleep(10);
+                    }
+                });
+
+        bundle.start();
+
+        assertNull(failure.get());
+        assertEquals(Bundle.ACTIVE, load.get().intValue());
+        assertOneStartAndOneStop();
+    }
+
+    @Test(timeout = 30000)
+    public void uninstallInStartingEventEndsActivation() throws Exception {
+        Manifest listenerManifest = manifest("listener");
+        InputStream listenerJar = jar(listenerManifest);
+        Bundle listenerBundle = context.installBundle("test:listener", listenerJar);
+        listenerBundle.start();
+        BundleContext listenerContext = listenerBundle.getBundleContext();
+        callInStartingEvent(listenerContext, () -> bundle.uninstall());
+
+        activateThroughClassLoader();
+
+        assertNull(failure.get());
+        assertEquals(Bundle.UNINSTALLED, bundle.getState());
+        assertNull(System.getProperty(STARTED));
+    }
+
+    @Test(timeout = 30000)
+    public void updateInStartingEventOfClassLoaderActivationIsRejected() throws Exception {
+        Manifest updatedManifest = manifest("updated");
+        InputStream updatedJar = jar(updatedManifest);
+        callInStartingEvent(() -> bundle.update(updatedJar));
+
+        activateThroughClassLoader();
+
+        assertRejected();
+        assertEquals("nested", bundle.getSymbolicName());
+        assertOneStartAndOneStop();
     }
 
     @Test(timeout = 30000)
@@ -140,6 +245,32 @@ public class NestedActivationTest {
         Runnable service = () -> record(call);
 
         context.registerService(Runnable.class.getName(), service, null);
+    }
+
+    private void callInStartingEvent(Call call) {
+        callInStartingEvent(context, call);
+    }
+
+    /**
+     * Runs a call at the first {@code STARTING} event of the bundle and records its exception.
+     *
+     * @param listenerContext the bundle context that gets the listener
+     * @param call the call to run
+     */
+    private void callInStartingEvent(BundleContext listenerContext, Call call) {
+        SynchronousBundleListener listener =
+                new SynchronousBundleListener() {
+                    @Override
+                    public void bundleChanged(BundleEvent event) {
+                        if (event.getType() == BundleEvent.STARTING
+                                && event.getBundle() == bundle) {
+                            listenerContext.removeBundleListener(this);
+                            record(call);
+                        }
+                    }
+                };
+
+        listenerContext.addBundleListener(listener);
     }
 
     private void record(Call call) {

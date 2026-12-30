@@ -913,13 +913,14 @@ public class BundleManager {
     }
 
     /**
-     * Starts a bundle generation. If the generation is {@code STOPPING}, or if the {@code start}
-     * method of its bundle activator runs, the method throws an exception and does not change the
-     * bundle. For example, this occurs if the {@code start} or {@code stop} method of a bundle
-     * activator starts its own bundle. If the generation is {@code ACTIVE}, the method does
-     * nothing. Otherwise, the method first records the autostart setting for {@code options}, as
-     * {@link BundleController#recordAutostart(int)} says. The method resolves the bundle if its
-     * state is {@code INSTALLED}.
+     * Starts a bundle generation. If the generation is {@code STOPPING}, or if its activation is in
+     * progress, the method throws an exception and does not change the bundle. For example, this
+     * occurs if the {@code start} or {@code stop} method of a bundle activator starts its own
+     * bundle. It also occurs if a synchronous bundle listener starts the bundle during its {@code
+     * STARTING} event. If the generation is {@code ACTIVE}, the method does nothing. Otherwise, the
+     * method first records the autostart setting for {@code options}, as {@link
+     * BundleController#recordAutostart(int)} says. The method resolves the bundle if its state is
+     * {@code INSTALLED}.
      *
      * <p>If {@code options} has {@link Bundle#START_ACTIVATION_POLICY} and the activation policy of
      * the bundle is lazy, the bundle waits for lazy activation. The first call sets the state to
@@ -935,9 +936,9 @@ public class BundleManager {
      * @param bundleGeneration the bundle generation to start
      * @param options the options of {@link Bundle#start(int)}
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
-     *     seconds, if an interrupt stops that wait, if the generation is {@code STOPPING}, if the
-     *     {@code start} method of its bundle activator runs, if the resolution of the bundle fails,
-     *     if the thread is interrupted before the activation, or if the activation fails
+     *     seconds, if an interrupt stops that wait, if the generation is {@code STOPPING}, if its
+     *     activation is in progress, if the resolution of the bundle fails, if the thread is
+     *     interrupted before the activation, or if the activation fails
      */
     public void beginStart(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
@@ -958,9 +959,9 @@ public class BundleManager {
                         BundleException.STATECHANGE_ERROR);
             }
 
-            if (bundleGeneration.isActivatorStarting()) {
+            if (bundleGeneration.isActivating()) {
                 throw new BundleException(
-                        "Unable to start a bundle while its activator starts",
+                        "Unable to start a bundle during its activation",
                         BundleException.STATECHANGE_ERROR);
             }
 
@@ -1017,10 +1018,11 @@ public class BundleManager {
 
     /**
      * Activates a bundle generation in the {@code STARTING} state. For a generation in a different
-     * state, the method does nothing. The method fires a {@code STARTING} bundle event and turns
-     * off lazy activation in the class loader. If the bundle has a bundle activator class, the
-     * method creates an instance and calls its {@code start} method. Then the method sets the state
-     * to {@code ACTIVE} and fires a {@code STARTED} bundle event.
+     * state, or if the activation is in progress, the method does nothing. The method fires a
+     * {@code STARTING} bundle event and turns off lazy activation in the class loader. If the
+     * bundle has a bundle activator class, the method creates an instance and calls its {@code
+     * start} method. Then the method sets the state to {@code ACTIVE} and fires a {@code STARTED}
+     * bundle event.
      *
      * <p>If the activator fails, the method removes the activator from the bundle controller. A
      * later stop of the bundle does not call the {@code stop} method of that activator. Then the
@@ -1029,8 +1031,8 @@ public class BundleManager {
      *
      * @param bundleGeneration the bundle generation to activate
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
-     *     seconds, if an interrupt stops that wait, or if the method cannot load, create or start
-     *     the bundle activator
+     *     seconds, if an interrupt stops that wait, if the bundle is uninstalled during the {@code
+     *     STARTING} event, or if the method cannot load, create or start the bundle activator
      */
     public void performActivation(BundleGeneration bundleGeneration) throws BundleException {
         try {
@@ -1043,7 +1045,7 @@ public class BundleManager {
         }
 
         try {
-            if (bundleGeneration.getState() != Bundle.STARTING) {
+            if (bundleGeneration.getState() != Bundle.STARTING || bundleGeneration.isActivating()) {
                 return;
             }
 
@@ -1062,7 +1064,16 @@ public class BundleManager {
         final BundleController bundleController = bundleGeneration.getBundleController();
         ArchiveStore archiveStore = bundleGeneration.getArchiveStore();
 
-        fireBundleEvent(new BundleEvent(BundleEvent.STARTING, bundleController));
+        bundleGeneration.setActivating(true);
+        try {
+            fireBundleEvent(new BundleEvent(BundleEvent.STARTING, bundleController));
+        } finally {
+            bundleGeneration.setActivating(false);
+        }
+
+        if (bundleGeneration.getState() == Bundle.UNINSTALLED) {
+            throw new BundleException("Bundle was uninstalled during its activation");
+        }
 
         bundleGeneration.getClassLoader().setLazyActivation(false);
 
@@ -1071,29 +1082,11 @@ public class BundleManager {
         String bundleActivatorClassName = archiveStore.getBundleActivatorClass();
         try {
             if (bundleActivatorClassName != null) {
-                Class<?> bundleActivatorClass =
-                        bundleGeneration.getClassLoader().loadClass(bundleActivatorClassName);
-
-                if (bundleActivatorClass == null) {
-                    throw new BundleException(
-                            "Bundle activator class " + bundleActivatorClassName + " not found");
-                }
-
-                final BundleActivator bundleActivator =
-                        (BundleActivator) bundleActivatorClass.newInstance();
-
-                bundleController.setBundleActivator(bundleActivator);
-
-                bundleGeneration.setActivatorStarting(true);
+                bundleGeneration.setActivating(true);
                 try {
-                    SecurityUtils.doPrivilegedExceptionAction(
-                            () -> {
-                                bundleActivator.start(bundleController.getBundleContext());
-                                return null;
-                            },
-                            framework.getAcc());
+                    startActivator(bundleGeneration, bundleActivatorClassName);
                 } finally {
-                    bundleGeneration.setActivatorStarting(false);
+                    bundleGeneration.setActivating(false);
                 }
             }
 
@@ -1133,12 +1126,38 @@ public class BundleManager {
     }
 
     /**
-     * Stops a bundle generation. If the {@code start} method of its bundle activator runs, the
-     * method throws an exception and does not change the bundle. For example, this occurs if the
-     * {@code start} method of a bundle activator stops its own bundle. If {@code options} does not
-     * have {@link Bundle#STOP_TRANSIENT}, the method sets the autostart setting of the bundle to
-     * {@link AutostartSetting#STOPPED}. If the generation is not {@code ACTIVE} and does not wait
-     * for lazy activation, the method does nothing more.
+     * Creates the bundle activator of a bundle generation, gives it to the bundle controller and
+     * calls its {@code start} method.
+     */
+    private void startActivator(BundleGeneration bundleGeneration, String className)
+            throws Exception {
+        final BundleController bundleController = bundleGeneration.getBundleController();
+        Class<?> bundleActivatorClass = bundleGeneration.getClassLoader().loadClass(className);
+
+        if (bundleActivatorClass == null) {
+            throw new BundleException("Bundle activator class " + className + " not found");
+        }
+
+        final BundleActivator bundleActivator =
+                (BundleActivator) bundleActivatorClass.newInstance();
+
+        bundleController.setBundleActivator(bundleActivator);
+
+        SecurityUtils.doPrivilegedExceptionAction(
+                () -> {
+                    bundleActivator.start(bundleController.getBundleContext());
+                    return null;
+                },
+                framework.getAcc());
+    }
+
+    /**
+     * Stops a bundle generation. If its activation is in progress, the method throws an exception
+     * and does not change the bundle. For example, this occurs if the {@code start} method of a
+     * bundle activator stops its own bundle. If {@code options} does not have {@link
+     * Bundle#STOP_TRANSIENT}, the method sets the autostart setting of the bundle to {@link
+     * AutostartSetting#STOPPED}. If the generation is not {@code ACTIVE} and does not wait for lazy
+     * activation, the method does nothing more.
      *
      * <p>For an active generation, or a generation that waits for lazy activation, the method turns
      * off lazy activation in the class loader, sets the state to {@code STOPPING} and fires a
@@ -1151,10 +1170,9 @@ public class BundleManager {
      * @param bundleGeneration the bundle generation to stop
      * @param options the options of {@link Bundle#stop(int)}
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
-     *     seconds, if an interrupt stops that wait, if the {@code start} method of its bundle
-     *     activator runs, if the bundle is uninstalled during the deactivation, or if the
-     *     deactivation throws an exception. For a failed deactivation, the method completes the
-     *     stop before it throws the exception.
+     *     seconds, if an interrupt stops that wait, if its activation is in progress, if the bundle
+     *     is uninstalled during the deactivation, or if the deactivation throws an exception. For a
+     *     failed deactivation, the method completes the stop before it throws the exception.
      */
     public void beginStop(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
@@ -1169,9 +1187,9 @@ public class BundleManager {
         try {
             // An activation holds the write lock. Only the thread that activates the bundle gets
             // this exception.
-            if (bundleGeneration.isActivatorStarting()) {
+            if (bundleGeneration.isActivating()) {
                 throw new BundleException(
-                        "Unable to stop a bundle while its activator starts",
+                        "Unable to stop a bundle during its activation",
                         BundleException.STATECHANGE_ERROR);
             }
 
@@ -1409,10 +1427,9 @@ public class BundleManager {
      * Updates a bundle from an input stream. The method installs the new archive as a new
      * generation of the same bundle. The bundle keeps its id, location and autostart setting.
      *
-     * <p>If the calling thread stops the bundle at this time, or runs the {@code start} method of
-     * its bundle activator, the method throws an exception and does not change the bundle. For
-     * example, this occurs if the {@code start} or {@code stop} method of a bundle activator
-     * updates its own bundle.
+     * <p>If the calling thread activates or stops the bundle at this time, the method throws an
+     * exception and does not change the bundle. For example, this occurs if the {@code start} or
+     * {@code stop} method of a bundle activator updates its own bundle.
      *
      * <p>The method takes these steps:
      *
@@ -1446,12 +1463,11 @@ public class BundleManager {
      *
      * @param bundle the bundle to update
      * @param inputStream the stream of the new bundle archive, or {@code null}
-     * @throws BundleException if the calling thread stops the bundle at this time, if the {@code
-     *     start} method of its bundle activator runs, if the stop of step 1 fails, if the method
-     *     cannot open the stream, if the new archive is not a valid bundle, if an installed bundle
-     *     of a different bundle has the same symbolic name and version, or if the install fails.
-     *     The method also throws this exception if an interrupt stops the wait for the write lock
-     *     of this bundle manager.
+     * @throws BundleException if the calling thread activates or stops the bundle at this time, if
+     *     the stop of step 1 fails, if the method cannot open the stream, if the new archive is not
+     *     a valid bundle, if an installed bundle of a different bundle has the same symbolic name
+     *     and version, or if the install fails. The method also throws this exception if an
+     *     interrupt stops the wait for the write lock of this bundle manager.
      * @throws SecurityException if the caller does not have {@link AdminPermission#LIFECYCLE} for
      *     the bundle with the new generation
      */
