@@ -1133,10 +1133,12 @@ public class BundleManager {
     }
 
     /**
-     * Stops a bundle generation. If {@code options} does not have {@link Bundle#STOP_TRANSIENT},
-     * the method sets the autostart setting of the bundle to {@link AutostartSetting#STOPPED}. If
-     * the generation is not {@code ACTIVE} and does not wait for lazy activation, the method does
-     * nothing more.
+     * Stops a bundle generation. If the {@code start} method of its bundle activator runs, the
+     * method throws an exception and does not change the bundle. For example, this occurs if the
+     * {@code start} method of a bundle activator stops its own bundle. If {@code options} does not
+     * have {@link Bundle#STOP_TRANSIENT}, the method sets the autostart setting of the bundle to
+     * {@link AutostartSetting#STOPPED}. If the generation is not {@code ACTIVE} and does not wait
+     * for lazy activation, the method does nothing more.
      *
      * <p>For an active generation, or a generation that waits for lazy activation, the method turns
      * off lazy activation in the class loader, sets the state to {@code STOPPING} and fires a
@@ -1149,9 +1151,10 @@ public class BundleManager {
      * @param bundleGeneration the bundle generation to stop
      * @param options the options of {@link Bundle#stop(int)}
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
-     *     seconds, if an interrupt stops that wait, if the bundle is uninstalled during the
-     *     deactivation, or if the deactivation throws an exception. For a failed deactivation, the
-     *     method completes the stop before it throws the exception.
+     *     seconds, if an interrupt stops that wait, if the {@code start} method of its bundle
+     *     activator runs, if the bundle is uninstalled during the deactivation, or if the
+     *     deactivation throws an exception. For a failed deactivation, the method completes the
+     *     stop before it throws the exception.
      */
     public void beginStop(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
@@ -1164,6 +1167,14 @@ public class BundleManager {
         }
 
         try {
+            // An activation holds the write lock. Only the thread that activates the bundle gets
+            // this exception.
+            if (bundleGeneration.isActivatorStarting()) {
+                throw new BundleException(
+                        "Unable to stop a bundle while its activator starts",
+                        BundleException.STATECHANGE_ERROR);
+            }
+
             BundleController bundleController = bundleGeneration.getBundleController();
 
             if ((options & Bundle.STOP_TRANSIENT) == 0) {
@@ -1398,9 +1409,10 @@ public class BundleManager {
      * Updates a bundle from an input stream. The method installs the new archive as a new
      * generation of the same bundle. The bundle keeps its id, location and autostart setting.
      *
-     * <p>If the calling thread stops the bundle at this time, the method throws an exception and
-     * does not change the bundle. For example, this occurs if the {@code stop} method of a bundle
-     * activator updates its own bundle.
+     * <p>If the calling thread stops the bundle at this time, or runs the {@code start} method of
+     * its bundle activator, the method throws an exception and does not change the bundle. For
+     * example, this occurs if the {@code start} or {@code stop} method of a bundle activator
+     * updates its own bundle.
      *
      * <p>The method takes these steps:
      *
@@ -1434,11 +1446,12 @@ public class BundleManager {
      *
      * @param bundle the bundle to update
      * @param inputStream the stream of the new bundle archive, or {@code null}
-     * @throws BundleException if the calling thread stops the bundle at this time, if the stop of
-     *     step 1 fails, if the method cannot open the stream, if the new archive is not a valid
-     *     bundle, if an installed bundle of a different bundle has the same symbolic name and
-     *     version, or if the install fails. The method also throws this exception if an interrupt
-     *     stops the wait for the write lock of this bundle manager.
+     * @throws BundleException if the calling thread stops the bundle at this time, if the {@code
+     *     start} method of its bundle activator runs, if the stop of step 1 fails, if the method
+     *     cannot open the stream, if the new archive is not a valid bundle, if an installed bundle
+     *     of a different bundle has the same symbolic name and version, or if the install fails.
+     *     The method also throws this exception if an interrupt stops the wait for the write lock
+     *     of this bundle manager.
      * @throws SecurityException if the caller does not have {@link AdminPermission#LIFECYCLE} for
      *     the bundle with the new generation
      */
