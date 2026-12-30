@@ -3,17 +3,10 @@
 
 package org.papoose.core.util;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * The digests of the entries of a JAR file at one point in time. An instance shows if the content
@@ -29,42 +22,6 @@ public final class JarDigests {
 
     /** Creates an instance without entries. */
     public JarDigests() {}
-
-    /**
-     * Records the entries of a JAR file that a byte array holds. The entries are the entries of the
-     * central directory. Directories are not recorded. This method writes the content to a file in
-     * the default temporary directory, and deletes the file before it returns.
-     *
-     * @param jar the content of the JAR file
-     * @return the digests of the entries
-     * @throws IOException if the JAR file cannot be read, or if the file cannot be written or
-     *     deleted
-     */
-    public static JarDigests of(byte[] jar) throws IOException {
-        JarDigests result = new JarDigests();
-
-        Path file = Files.createTempFile("papoose", ".jar");
-        try {
-            Files.write(file, jar);
-
-            try (ZipFile zip = new ZipFile(file.toFile())) {
-                Enumeration<? extends ZipEntry> entries = zip.entries();
-                while (entries.hasMoreElements()) {
-                    ZipEntry entry = entries.nextElement();
-                    if (!entry.isDirectory()) {
-                        try (InputStream in = zip.getInputStream(entry)) {
-                            byte[] content = Util.readAll(in);
-                            result.add(entry.getName(), content);
-                        }
-                    }
-                }
-            }
-        } finally {
-            Files.delete(file);
-        }
-
-        return result;
-    }
 
     /**
      * Records an entry. This method replaces an earlier record with the same name.

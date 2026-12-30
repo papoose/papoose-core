@@ -504,10 +504,32 @@ class ArchiveFileStore extends AbstractArchiveStore {
         // On Java 8, a lookup of a directory without the final slash gives an entry without it.
         boolean directory = content.length == 0 && jarFile.getEntry(name + "/") != null;
         if (!directory && !digests.matches(name, content)) {
-            throw new IOException("Entry of a signed bundle was changed: " + name);
+            throw new IOException("Entry of a signed bundle is changed or damaged: " + name);
         }
 
         return new ByteArrayInputStream(content);
+    }
+
+    /**
+     * Writes a nested JAR file and opens it. If this method fails, it deletes the file.
+     *
+     * @param file the file to write
+     * @param content the content of the nested JAR file
+     * @return the open JAR file
+     * @throws IOException if the file cannot be written, or if the content is not a JAR file
+     */
+    static JarFile writeNestedJar(File file, byte[] content) throws IOException {
+        JarFile result = null;
+        try {
+            Files.write(file.toPath(), content);
+            result = new JarFile(file, false);
+
+            return result;
+        } finally {
+            if (result == null && file.exists() && !file.delete()) {
+                LOGGER.log(Level.WARNING, "Unable to delete partial nested jar " + file);
+            }
+        }
     }
 
     /**
@@ -748,13 +770,12 @@ class ArchiveFileStore extends AbstractArchiveStore {
                 if (getArchiveDigests() == null) {
                     this.digests = null;
                     Util.copy(archive.getInputStream(entry), new FileOutputStream(jarLocation));
+                    this.jarFile = new JarFile(jarLocation, false);
                 } else {
                     byte[] content = Util.readAll(openEntry(entry));
-                    this.digests = JarDigests.of(content);
-                    Files.write(jarLocation.toPath(), content);
+                    this.digests = NestedJarDigests.of(content);
+                    this.jarFile = writeNestedJar(jarLocation, content);
                 }
-
-                this.jarFile = new JarFile(jarLocation, false);
             } catch (IOException ioe) {
                 throw new BundleException("Unable to save nested jar: " + entry.getName(), ioe);
             }
