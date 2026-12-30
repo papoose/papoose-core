@@ -22,7 +22,9 @@ import org.papoose.core.Papoose;
 import org.papoose.core.descriptions.NativeCodeDescription;
 import org.papoose.core.spi.ArchiveStore;
 import org.papoose.core.spi.Store;
+import org.papoose.core.util.Util;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -38,6 +40,9 @@ import java.util.TreeSet;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 /** Tests the reads of a signed archive whose files are changed in the storage directory. */
 public class ArchiveFileStoreChangedArchiveTest {
@@ -195,6 +200,40 @@ public class ArchiveFileStoreChangedArchiveTest {
         change("archive.jar");
 
         assertNull(archiveStore.loadLibrary("acme"));
+    }
+
+    @Test
+    public void unverifiedNativeLibraryIsRejected() throws Exception {
+        String library = "META-INF/libacme.so";
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (InputStream in = archiveStore.getInputStreamForCodeSource();
+                ZipInputStream source = new ZipInputStream(in);
+                ZipOutputStream out = new ZipOutputStream(bytes)) {
+            ZipEntry entry;
+            while ((entry = source.getNextEntry()) != null) {
+                out.putNextEntry(new ZipEntry(entry.getName()));
+                byte[] content = Util.readAll(source);
+                out.write(content);
+            }
+            out.putNextEntry(new ZipEntry(library));
+            out.write(1);
+        }
+        ByteArrayInputStream in = new ByteArrayInputStream(bytes.toByteArray());
+        Papoose framework = new Papoose(store, executor);
+        ArchiveStore changed = store.allocateArchiveStore(framework, 2, in);
+        NativeCodeDescription description =
+                new NativeCodeDescription(
+                        Collections.singleton(library), Collections.emptyMap(), 0);
+        SortedSet<NativeCodeDescription> descriptions = new TreeSet<>();
+        descriptions.add(description);
+
+        try {
+            changed.assignNativeCodeDescriptions(descriptions);
+            fail("The unverified library is accepted");
+        } catch (BundleException be) {
+            assertEquals(BundleException.NATIVECODE_ERROR, be.getType());
+        }
+        assertEquals(1, changed.getSignerChains().size());
     }
 
     /** Changes the content of a file below the storage directory in place. */

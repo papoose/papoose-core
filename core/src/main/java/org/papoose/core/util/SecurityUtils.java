@@ -270,9 +270,7 @@ public class SecurityUtils {
 
     /**
      * Returns the certificate chains of the signers of an archive file. This method does not check
-     * the trust of the chains. See {@link #getSignerChains(byte[])} for the rules. The resources
-     * are the entries of the central directory of the file. If the local headers in stream order do
-     * not give the same entries, the archive is unsigned.
+     * the trust of the chains. See {@link #getSignerChains(byte[])} for the rules.
      *
      * @param archive the archive file
      * @return the signer chains, signer certificate first. The list is empty if the archive is
@@ -290,7 +288,7 @@ public class SecurityUtils {
      *
      * @param archive the archive file
      * @param digests an instance without entries. If the archive is signed, it receives each entry
-     *     that is not a directory, and the name of the manifest. If the archive is unsigned, its
+     *     that the signers sign, and the name of the manifest. If the archive is unsigned, its
      *     content is not specified.
      * @return the signer chains, signer certificate first. The list is empty if the archive is
      *     unsigned.
@@ -301,8 +299,9 @@ public class SecurityUtils {
 
     /**
      * Returns the certificate chains of the signers of an archive that a byte array holds. This
-     * method does not check the trust of the chains. The resources are the local headers in stream
-     * order.
+     * method does not check the trust of the chains. The resources are the entries of the archive
+     * in stream order. An entry with a name that ends with {@code /} and without content is a
+     * directory and not a resource.
      *
      * <p>The archive is signed only if all of these conditions are true:
      *
@@ -314,6 +313,8 @@ public class SecurityUtils {
      *       resource directly in {@code META-INF/} with the extension {@code .SF}, {@code .RSA} or
      *       {@code .DSA}.
      *   <li>No two resources have the same name.
+     *   <li>The local headers and the central directory give the same resources. The content of the
+     *       manifest, of the signature resources and of each resource with a digest is the same.
      *   <li>The archive has one or more {@code .SF} resources, and each one has one {@code .RSA} or
      *       {@code .DSA} resource with the same base name.
      *   <li>Each {@code .RSA} or {@code .DSA} resource is a valid PKCS#7 signature of its {@code
@@ -322,7 +323,8 @@ public class SecurityUtils {
      *       and each one is the digest of the whole manifest. The name sections of the {@code .SF}
      *       resource are ignored.
      *   <li>Each resource outside {@code META-INF/} and each resource in a sub directory of {@code
-     *       META-INF/} has a digest in the manifest that agrees with its content.
+     *       META-INF/} has a digest in the manifest that agrees with its content. A resource
+     *       directly in {@code META-INF/} can have a name that ends with {@code /}.
      *   <li>Each other resource directly in {@code META-INF/} that has a digest in the manifest
      *       agrees with that digest.
      * </ul>
@@ -335,7 +337,25 @@ public class SecurityUtils {
      *     unsigned.
      */
     public static List<List<X509Certificate>> getSignerChains(byte[] archive) {
-        return SignedJarVerifier.getSignerChains(archive);
+        JarDigests digests = new JarDigests();
+
+        return getSignerChains(archive, digests);
+    }
+
+    /**
+     * Returns the certificate chains of the signers of an archive that a byte array holds, and
+     * records the digests of the verified entries. The rules of {@link #getSignerChains(byte[])}
+     * give the signers.
+     *
+     * @param archive the content of the archive
+     * @param digests an instance without entries. If the archive is signed, it receives each entry
+     *     that the signers sign, and the name of the manifest. If the archive is unsigned, its
+     *     content is not specified.
+     * @return the signer chains, signer certificate first. The list is empty if the archive is
+     *     unsigned.
+     */
+    public static List<List<X509Certificate>> getSignerChains(byte[] archive, JarDigests digests) {
+        return SignedJarVerifier.getSignerChains(archive, digests);
     }
 
     /**

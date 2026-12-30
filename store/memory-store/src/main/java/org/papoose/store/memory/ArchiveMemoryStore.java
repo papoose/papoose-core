@@ -14,6 +14,7 @@ import org.papoose.core.L18nResourceBundle;
 import org.papoose.core.Papoose;
 import org.papoose.core.UrlUtils;
 import org.papoose.core.descriptions.NativeCodeDescription;
+import org.papoose.core.util.JarDigests;
 import org.papoose.core.util.SecurityUtils;
 import org.papoose.core.util.Util;
 
@@ -22,6 +23,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -52,8 +55,10 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
     private final Map<ZipEntry, byte[]> jarContents = new HashMap<>();
     private final Manifest manifest;
     private final URL codeSource;
+    private final Object signerLock = new Object();
     private transient Certificate[] certificates;
     private transient List<List<X509Certificate>> signerChains;
+    private transient JarDigests archiveDigests;
 
     ArchiveMemoryStore(Papoose framework, long bundleId, int generaton, InputStream inputStream)
             throws BundleException {
@@ -76,14 +81,8 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
             while ((jarEntry = zipInputStream.getNextEntry()) != null) {
                 zipEntries.add(jarEntry);
 
-                if (!jarEntry.isDirectory()) {
-                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                    Util.copy(zipInputStream, outputStream);
-
-                    outputStream.close();
-
-                    jarContents.put(jarEntry, outputStream.toByteArray());
-                }
+                byte[] content = Util.readAll(zipInputStream);
+                jarContents.put(jarEntry, content);
             }
 
             this.codeSource =
@@ -113,6 +112,13 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>If the archive is signed, and the signer check did not verify a nested JAR, the result is
+     * {@code null}.
+     */
+    @Override
     public ResourceLocation registerClassPathElement(String path) throws BundleException {
         if (path2locations.containsKey(path)) {
             return path2locations.get(path);
@@ -124,8 +130,8 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
             resourceLocations.add(result);
             path2locations.put(path, result);
         } else {
-            ZipEntry entry = getZipEntry(path);
-            if (entry != null) {
+            ZipEntry entry = findEntry(path);
+            if (entry != null && !isUnverified(entry)) {
                 if (entry.isDirectory()) {
                     result = new BundleDirectoryResourceLocation(path, resourceLocations.size());
                 } else {
@@ -250,7 +256,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
     @SuppressWarnings({"EmptyCatchBlock"})
     public L18nResourceBundle getResourceBundle(String baseName, Locale locale) {
         String path = baseName + (locale != null ? "_" + locale : "") + ".properties";
-        ZipEntry entry = getZipEntry(path);
+        ZipEntry entry = findEntry(path);
         if (entry == null) {
             return null;
         }
@@ -268,12 +274,12 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
     }
 
     public InputStream getInputStreamForEntry(String path) throws IOException {
-        ZipEntry zipEntry = getZipEntry(path);
+        ZipEntry zipEntry = findEntry(path);
 
         if (zipEntry == null) {
             throw new IOException("Path does not exist: " + path);
         } else {
-            return getInputStream(getZipEntry(path));
+            return getInputStream(zipEntry);
         }
     }
 
@@ -305,12 +311,72 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
 
     @Override
     public List<List<X509Certificate>> getSignerChains() {
-        if (signerChains == null) {
-            List<List<X509Certificate>> chains = SecurityUtils.getSignerChains(archiveBytes);
-            signerChains = Collections.unmodifiableList(chains);
+        synchronized (signerLock) {
+            if (signerChains == null) {
+                JarDigests digests = new JarDigests();
+                PrivilegedAction<List<List<X509Certificate>>> action =
+                        () -> SecurityUtils.getSignerChains(archiveBytes, digests);
+                List<List<X509Certificate>> chains = AccessController.doPrivileged(action);
+                archiveDigests = chains.isEmpty() ? null : digests;
+                signerChains = Collections.unmodifiableList(chains);
+            }
+
+            return signerChains;
+        }
+    }
+
+    /**
+     * Returns the digests of the verified entries of the archive. The first call checks the signers
+     * of the archive.
+     *
+     * @return the digests, or {@code null} if the archive is unsigned
+     */
+    private JarDigests getArchiveDigests() {
+        synchronized (signerLock) {
+            List<List<X509Certificate>> chains = getSignerChains();
+
+            return chains.isEmpty() ? null : archiveDigests;
+        }
+    }
+
+    /**
+     * Finds an entry by its name. If no file has the name, the method finds a directory with the
+     * name. In a signed archive, it finds a directory only if the name ends with {@code /}, or if
+     * the directory contains a verified file.
+     *
+     * @param path the name of the entry
+     * @return the entry, or {@code null} if the archive does not have the entry
+     */
+    private ZipEntry findEntry(String path) {
+        ZipEntry entry = getZipEntry(path);
+        if (entry == null || path.endsWith("/") || !isUnverifiedDirectory(path + "/")) {
+            return entry;
         }
 
-        return signerChains;
+        return getArchiveDigests().containsFile(path) ? entry : null;
+    }
+
+    @Override
+    public boolean isUnverifiedDirectory(String name) {
+        if (getZipEntry(name) == null) {
+            return false;
+        }
+
+        JarDigests digests = getArchiveDigests();
+
+        return digests != null && !digests.containsEntryIn(name);
+    }
+
+    /** Tells if the archive is signed and the signer check did not verify a file of it. */
+    private boolean isUnverified(ZipEntry entry) {
+        JarDigests digests = getArchiveDigests();
+        String name = entry.getName();
+        boolean result = digests != null && !entry.isDirectory() && !digests.containsFile(name);
+        if (result) {
+            LOGGER.log(Level.WARNING, "File of a signed bundle is not verified: {0}", name);
+        }
+
+        return result;
     }
 
     public void close() {}
@@ -343,7 +409,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
             }
 
             String entryName = path + resourceName;
-            ZipEntry entry = getZipEntry(entryName);
+            ZipEntry entry = findEntry(entryName);
             if (entry != null) {
                 return new BundleDirectoryResourceHandle(
                         entry,
@@ -468,6 +534,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
 
     private class BundleJarResourceLocation extends AbstractUrlResourceLocation {
         private final ZipEntry jarEntry;
+        private final byte[] jar;
         private final int location;
 
         BundleJarResourceLocation(ZipEntry jarEntry, int location) throws BundleException {
@@ -480,11 +547,16 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
 
             this.jarEntry = jarEntry;
             this.location = location;
+
+            try {
+                this.jar = getContent(jarEntry);
+            } catch (IOException ioe) {
+                throw new BundleException("Unable to read nested jar: " + jarEntry.getName(), ioe);
+            }
         }
 
         public ResourceHandle getResourceHandle(String resourceName) {
-            ZipInputStream zipInputStream =
-                    new ZipInputStream(ArchiveMemoryStore.this.getInputStream(jarEntry));
+            ZipInputStream zipInputStream = new ZipInputStream(new ByteArrayInputStream(jar));
             ZipEntry entry;
             try {
                 while ((entry = zipInputStream.getNextEntry()) != null) {
@@ -509,8 +581,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         }
 
         public Manifest getManifest() throws IOException {
-            JarInputStream jarInputStream =
-                    new JarInputStream(ArchiveMemoryStore.this.getInputStream(jarEntry));
+            JarInputStream jarInputStream = new JarInputStream(new ByteArrayInputStream(jar));
 
             return jarInputStream.getManifest();
         }
@@ -541,8 +612,7 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
             }
 
             public InputStream getInputStream() throws IOException {
-                ZipInputStream zipInputStream =
-                        new ZipInputStream(ArchiveMemoryStore.this.getInputStream(jarEntry));
+                ZipInputStream zipInputStream = new ZipInputStream(new ByteArrayInputStream(jar));
                 ZipEntry zipEntry;
                 while ((zipEntry = zipInputStream.getNextEntry()) != null) {
                     if (entry.getName().equals(zipEntry.getName())) {
@@ -583,30 +653,59 @@ class ArchiveMemoryStore extends AbstractArchiveStore {
         }
     }
 
+    /**
+     * Finds an entry by its name. If no entry has the name, the method adds a final {@code /} and
+     * finds a directory.
+     */
     private ZipEntry getZipEntry(String path) {
+        ZipEntry directory = null;
         for (ZipEntry zipEntry : zipEntries) {
             String name = zipEntry.getName();
 
             if (name.equals(path)) {
                 return zipEntry;
             }
-
-            if (path.charAt(path.length() - 1) != '/') {
-                if (name.equals(path + "/")) {
-                    return zipEntry;
-                }
+            if (directory == null && name.equals(path + "/")) {
+                directory = zipEntry;
             }
         }
-        return null;
+
+        return directory;
     }
 
-    private InputStream getInputStream(ZipEntry entry) {
-        byte[] contents = jarContents.get(entry);
-        if (contents != null) {
-            return new ByteArrayInputStream(contents);
-        } else {
+    private InputStream getInputStream(ZipEntry entry) throws IOException {
+        byte[] content = getContent(entry);
+
+        return content == null ? null : new ByteArrayInputStream(content);
+    }
+
+    /**
+     * Returns the content of an entry of the archive.
+     *
+     * @param entry the entry
+     * @return the content, or {@code null} if the archive does not have the entry
+     * @throws IOException if the archive is signed, and the signer check did not verify the content
+     *     of the entry. An empty directory causes no exception. If a verified file has the same
+     *     name, the directory must contain a verified file.
+     */
+    private byte[] getContent(ZipEntry entry) throws IOException {
+        byte[] content = jarContents.get(entry);
+        if (content == null) {
             return null;
         }
+
+        String name = entry.getName();
+        JarDigests digests = getArchiveDigests();
+        if (digests == null) {
+            return content;
+        }
+
+        boolean directory = content.length == 0 && digests.canBeDirectory(name);
+        if (!directory && !digests.matches(name, content)) {
+            throw new IOException("Entry of a signed bundle is not verified: " + name);
+        }
+
+        return content;
     }
 
     private static Attributes loadAndProvideAttributes(InputStream inputStream)

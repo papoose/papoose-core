@@ -121,18 +121,19 @@ class ArchiveFileStore extends AbstractArchiveStore {
 
     /**
      * Sets the selected native code clause. Each path of each description must name a file entry of
-     * the archive. A leading {@code /} of a path is ignored.
+     * the archive. If the archive is signed, the signer check must verify this entry. A leading
+     * {@code /} of a path is ignored.
      *
      * @param nativeCodeDescriptions the selected clause, or an empty set
      * @throws BundleException with the type {@link BundleException#NATIVECODE_ERROR} if a path does
-     *     not name a file entry of the archive
+     *     not name a file entry of the archive, or if the signer check did not verify the entry
      */
     public void assignNativeCodeDescriptions(
             SortedSet<NativeCodeDescription> nativeCodeDescriptions) throws BundleException {
         for (NativeCodeDescription description : nativeCodeDescriptions) {
             for (String path : description.getPaths()) {
                 JarEntry entry = nativeCodeEntry(path);
-                if (entry == null || entry.isDirectory()) {
+                if (entry == null || entry.isDirectory() || isUnverified(entry)) {
                     throw new BundleException(
                             "Native code library " + path + " cannot be found.",
                             BundleException.NATIVECODE_ERROR);
@@ -148,9 +149,16 @@ class ArchiveFileStore extends AbstractArchiveStore {
     private JarEntry nativeCodeEntry(String path) {
         String name = path.startsWith("/") ? path.substring(1) : path;
 
-        return archive.getJarEntry(name);
+        return findEntry(name);
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>If the archive is signed, and the signer check did not verify a nested JAR, the result is
+     * {@code null}.
+     */
+    @Override
     public ResourceLocation registerClassPathElement(String path) throws BundleException {
         if (path2locations.containsKey(path)) {
             return path2locations.get(path);
@@ -162,11 +170,8 @@ class ArchiveFileStore extends AbstractArchiveStore {
             resourceLocations.add(result);
             path2locations.put(path, result);
         } else {
-            JarEntry entry = archive.getJarEntry(path);
-            if (entry == null) {
-                entry = archive.getJarEntry(path);
-            }
-            if (entry != null) {
+            JarEntry entry = findEntry(path);
+            if (entry != null && !isUnverified(entry)) {
                 if (entry.isDirectory()) {
                     result = new BundleDirectoryResourceLocation(path, resourceLocations.size());
                 } else {
@@ -389,7 +394,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
     @SuppressWarnings({"EmptyCatchBlock"})
     public L18nResourceBundle getResourceBundle(String baseName, Locale locale) {
         String path = baseName + (locale != null ? "_" + locale : "") + ".properties";
-        JarEntry entry = archive.getJarEntry(path);
+        JarEntry entry = findEntry(path);
         if (entry == null) {
             return null;
         }
@@ -407,7 +412,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
     }
 
     public InputStream getInputStreamForEntry(String path) throws IOException {
-        ZipEntry zipEntry = archive.getEntry(path);
+        ZipEntry zipEntry = findEntry(path);
 
         if (zipEntry == null) {
             throw new IOException("Path does not exist: " + path);
@@ -473,6 +478,46 @@ class ArchiveFileStore extends AbstractArchiveStore {
         }
     }
 
+    /**
+     * Finds an entry by its name. If no file has the name, the method finds a directory with the
+     * name. In a signed archive, it finds a directory only if the name ends with {@code /}, or if
+     * the directory contains a verified file.
+     *
+     * @param path the name of the entry
+     * @return the entry, or {@code null} if the archive does not have the entry
+     */
+    private JarEntry findEntry(String path) {
+        JarEntry entry = archive.getJarEntry(path);
+        if (entry == null || path.endsWith("/") || !isUnverifiedDirectory(path + "/")) {
+            return entry;
+        }
+
+        return getArchiveDigests().containsFile(path) ? entry : null;
+    }
+
+    @Override
+    public boolean isUnverifiedDirectory(String name) {
+        if (archive.getJarEntry(name) == null) {
+            return false;
+        }
+
+        JarDigests digests = getArchiveDigests();
+
+        return digests != null && !digests.containsEntryIn(name);
+    }
+
+    /** Tells if the archive is signed and the signer check did not verify a file of it. */
+    private boolean isUnverified(ZipEntry entry) {
+        JarDigests digests = getArchiveDigests();
+        String name = entry.getName();
+        boolean result = digests != null && !entry.isDirectory() && !digests.containsFile(name);
+        if (result) {
+            LOGGER.log(Level.WARNING, "File of a signed bundle is not verified: {0}", name);
+        }
+
+        return result;
+    }
+
     private InputStream openEntry(ZipEntry entry) throws IOException {
         JarDigests digests = getArchiveDigests();
 
@@ -487,24 +532,31 @@ class ArchiveFileStore extends AbstractArchiveStore {
      * @param entry the entry
      * @param digests the digests of the entries of the JAR file, or {@code null}
      * @return a stream of the entry content
-     * @throws IOException if the entry cannot be read, or if its content does not match its digest
+     * @throws IOException if the entry cannot be read, or if its content does not match its digest.
+     *     An entry without a digest does not match, unless it is an empty directory. If a verified
+     *     file has the same name, the directory must contain a verified file.
      */
     private static InputStream openEntry(JarFile jarFile, ZipEntry entry, JarDigests digests)
             throws IOException {
-        if (digests == null || entry.isDirectory()) {
-            return jarFile.getInputStream(entry);
+        InputStream stream = jarFile.getInputStream(entry);
+        if (digests == null || stream == null) {
+            return stream;
         }
 
         byte[] content;
-        try (InputStream in = jarFile.getInputStream(entry)) {
+        try (InputStream in = stream) {
             content = Util.readAll(in);
         }
 
         String name = entry.getName();
         // On Java 8, a lookup of a directory without the final slash gives an entry without it.
-        boolean directory = content.length == 0 && jarFile.getEntry(name + "/") != null;
+        boolean directory =
+                content.length == 0
+                        && (digests.canBeDirectory(name)
+                                || !digests.containsFile(name)
+                                        && jarFile.getEntry(name + "/") != null);
         if (!directory && !digests.matches(name, content)) {
-            throw new IOException("Entry of a signed bundle is changed or damaged: " + name);
+            throw new IOException("Entry of a signed bundle is not verified: " + name);
         }
 
         return new ByteArrayInputStream(content);
@@ -552,8 +604,14 @@ class ArchiveFileStore extends AbstractArchiveStore {
         }
     }
 
+    /**
+     * Returns the entry of the manifest. If the signer check recorded no name, the standard name
+     * has priority over a name that differs only in case. If two entries have the same name, the
+     * last one applies, as for the digests.
+     */
     private static JarEntry manifestEntry(JarFile jarFile, JarDigests digests) {
         String manifestName = digests.getManifestName();
+        JarEntry result = null;
 
         // On some Java versions, a lookup by name can give a directory entry with a final slash.
         Enumeration<JarEntry> entries = jarFile.entries();
@@ -564,12 +622,15 @@ class ArchiveFileStore extends AbstractArchiveStore {
                     manifestName == null
                             ? JarFile.MANIFEST_NAME.equalsIgnoreCase(name)
                             : manifestName.equals(name);
-            if (found) {
-                return entry;
+            if (found
+                    && (result == null
+                            || JarFile.MANIFEST_NAME.equals(name)
+                            || result.getName().equals(name))) {
+                result = entry;
             }
         }
 
-        return null;
+        return result;
     }
 
     @SuppressWarnings({"EmptyCatchBlock"})
@@ -643,7 +704,7 @@ class ArchiveFileStore extends AbstractArchiveStore {
             }
 
             String entryName = path + resourceName;
-            ZipEntry entry = archive.getEntry(entryName);
+            ZipEntry entry = findEntry(entryName);
             if (entry != null) {
                 return new BundleDirectoryResourceHandle(
                         entry,

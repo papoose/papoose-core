@@ -170,6 +170,18 @@ public interface ArchiveStore {
     FragmentDescription getFragmentDescription();
 
     /**
+     * Tells if the archive is signed and has a directory that contains no verified file.
+     *
+     * <p>The default implementation returns {@code false}.
+     *
+     * @param name the name of the directory, with a slash at the end
+     * @return {@code true} if the archive has such a directory
+     */
+    default boolean isUnverifiedDirectory(String name) {
+        return false;
+    }
+
+    /**
      * Registers a class path element of this archive and returns its resource location. A second
      * call with the same element returns the same resource location.
      *
