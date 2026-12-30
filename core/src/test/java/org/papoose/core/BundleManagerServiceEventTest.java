@@ -9,6 +9,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.osgi.framework.AllServiceListener;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.framework.ServiceEvent;
 import org.osgi.framework.ServiceListener;
 import org.osgi.framework.ServiceReference;
@@ -119,6 +120,57 @@ public class BundleManagerServiceEventTest {
     }
 
     @Test
+    public void listenerAddedAgainDuringTheDeliveryGetsTheEvent() throws Exception {
+        List<Integer> readdedTypes = new ArrayList<>();
+        ServiceListener readded = event -> readdedTypes.add(event.getType());
+        ServiceListener adder = event -> addAgain(readded, "(objectClass=" + RUNNABLE + ")");
+        context.addServiceListener(adder);
+        context.addServiceListener(readded, "(objectClass=none)");
+
+        context.registerService(RUNNABLE, (Runnable) () -> {}, null);
+
+        Assert.assertEquals(listOf(ServiceEvent.REGISTERED), readdedTypes);
+    }
+
+    @Test
+    public void listenerAddedAgainDuringTheModifiedDeliveryGetsTheEvent() throws Exception {
+        ServiceRegistration registration =
+                context.registerService(RUNNABLE, (Runnable) () -> {}, null);
+        List<Integer> readdedTypes = new ArrayList<>();
+        ServiceListener readded = event -> readdedTypes.add(event.getType());
+        ServiceListener adder = event -> addAgain(readded, "(objectClass=" + RUNNABLE + ")");
+        context.addServiceListener(adder);
+        context.addServiceListener(readded, "(objectClass=none)");
+
+        registration.setProperties(new Hashtable<String, Object>());
+
+        Assert.assertEquals(listOf(ServiceEvent.MODIFIED), readdedTypes);
+    }
+
+    @Test
+    public void eventReachesEachListenerWhenTheHashCodeOfOneListenerThrows() {
+        List<Integer> typesOfThrowing = new ArrayList<>();
+        ServiceListener throwing =
+                new ServiceListener() {
+                    @Override
+                    public void serviceChanged(ServiceEvent event) {
+                        typesOfThrowing.add(event.getType());
+                    }
+
+                    @Override
+                    public int hashCode() {
+                        throw new IllegalStateException();
+                    }
+                };
+        context.addServiceListener(throwing);
+
+        context.registerService(RUNNABLE, (Runnable) () -> {}, null);
+
+        Assert.assertEquals(listOf(ServiceEvent.REGISTERED), types);
+        Assert.assertEquals(listOf(ServiceEvent.REGISTERED), typesOfThrowing);
+    }
+
+    @Test
     public void eventReachesListenerWhenOneClassIsAssignable() {
         ServiceEvent event = eventOfServiceAssignableTo(Object.class.getName());
 
@@ -164,6 +216,20 @@ public class BundleManagerServiceEventTest {
                                 handler);
 
         return new ServiceEvent(ServiceEvent.REGISTERED, reference);
+    }
+
+    /**
+     * Adds a listener of the system bundle again, with a new filter.
+     *
+     * @param listener the listener
+     * @param filter the new filter
+     */
+    private void addAgain(ServiceListener listener, String filter) {
+        try {
+            context.addServiceListener(listener, filter);
+        } catch (InvalidSyntaxException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static List<Integer> listOf(int type) {

@@ -65,7 +65,7 @@ class SystemArchiveStore implements ArchiveStore {
         }
         exportDescriptions.addAll(
                 AttributeUtils.parseBundleExportList(
-                        "org.osgi.framework;version=1.5,org.osgi.service.url;version=1.5,org.osgi.util.tracker;version=1.5",
+                        "org.osgi.framework;version=1.5,org.osgi.framework.hooks.service;version=1.0,org.osgi.service.url;version=1.5,org.osgi.util.tracker;version=1.5",
                         getBundleSymbolicName(),
                         getBundleVersion()));
 

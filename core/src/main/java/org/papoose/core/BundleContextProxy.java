@@ -80,11 +80,11 @@ class BundleContextProxy implements BundleContext {
                 filterStr == null
                         ? DefaultFilter.TRUE
                         : new DefaultFilter(getFramework().getParser().parse(filterStr));
-        getBundle().addServiceListener(serviceListener, filter);
+        getBundle().addServiceListener(this, serviceListener, filterStr, filter);
     }
 
     public void addServiceListener(ServiceListener serviceListener) {
-        getBundle().addServiceListener(serviceListener);
+        getBundle().addServiceListener(this, serviceListener, null, DefaultFilter.TRUE);
     }
 
     public void removeServiceListener(ServiceListener serviceListener) {

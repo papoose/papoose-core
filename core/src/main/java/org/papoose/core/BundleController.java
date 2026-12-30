@@ -68,6 +68,7 @@ public class BundleController implements Bundle {
     private final Set<FrameworkListener> frameworkListeners = new CopyOnWriteArraySet<>();
     private final Set<ServiceListenerWithFilter> serviceListeners = new CopyOnWriteArraySet<>();
     private final Set<ServiceListenerWithFilter> allServiceListeners = new CopyOnWriteArraySet<>();
+
     private volatile BundleContextProxy bundleContext;
     private volatile Generation currentGeneration;
     private volatile BundleActivator bundleActivator;
@@ -986,37 +987,135 @@ public class BundleController implements Bundle {
         frameworkListeners.remove(frameworkListener);
     }
 
-    void addServiceListener(ServiceListener serviceListener) {
-        addServiceListener(serviceListener, DefaultFilter.TRUE);
+    /**
+     * Adds a service listener. Each call makes a new registration. If the bundle has the listener
+     * already, the method removes the old registration first and calls the {@code removed} method
+     * of the listener hooks for it. Then the method calls the {@code added} method of the listener
+     * hooks for the new registration. The caller must not hold the registry lock.
+     *
+     * @param context the bundle context that adds the listener
+     * @param serviceListener the listener
+     * @param filterString the filter string of the add, or {@code null} for no filter
+     * @param filter the parsed filter, or {@code DefaultFilter.TRUE} for no filter
+     */
+    void addServiceListener(
+            BundleContext context,
+            ServiceListener serviceListener,
+            String filterString,
+            Filter filter) {
+        Set<ServiceListenerWithFilter> listeners = listenersOf(serviceListener);
+        ServiceListenerInfo info = new ServiceListenerInfo(context, filterString);
+        ServiceListenerWithFilter registration =
+                new ServiceListenerWithFilter(serviceListener, filter, info);
+        List<ServiceListenerInfo> added = Collections.singletonList(info);
+
+        ServiceRegistry registry = framework.getServiceRegistry();
+        registry.changeServiceListeners(
+                () -> {
+                    List<ServiceListenerInfo> replaced =
+                            takeServiceListener(listeners, serviceListener, registration);
+                    listeners.add(registration);
+
+                    return replaced;
+                },
+                added);
     }
 
-    void addServiceListener(ServiceListener serviceListener, Filter filter) {
-        Set<ServiceListenerWithFilter> listeners =
-                serviceListener instanceof AllServiceListener
-                        ? allServiceListeners
-                        : serviceListeners;
-
-        if (!listeners.add(new ServiceListenerWithFilter(serviceListener, filter))) {
-            LOGGER.warning(
-                    "Listener collided with previously registered listener with filter " + filter);
-        }
-    }
-
+    /**
+     * Removes a service listener. If the bundle has the listener, the method calls the {@code
+     * removed} method of the listener hooks for its registration. The caller must not hold the
+     * registry lock.
+     *
+     * @param serviceListener the listener
+     */
     void removeServiceListener(ServiceListener serviceListener) {
-        if (serviceListener instanceof AllServiceListener) {
-            allServiceListeners.remove(new ServiceListenerWithFilter(serviceListener));
-        } else {
-            serviceListeners.remove(new ServiceListenerWithFilter(serviceListener));
-        }
+        Set<ServiceListenerWithFilter> listeners = listenersOf(serviceListener);
+        List<ServiceListenerInfo> added = Collections.emptyList();
 
-        serviceListeners.remove(new ServiceListenerWithFilter(serviceListener, DefaultFilter.TRUE));
+        ServiceRegistry registry = framework.getServiceRegistry();
+        registry.changeServiceListeners(
+                () -> takeServiceListener(listeners, serviceListener, null), added);
     }
 
+    /**
+     * Returns the registrations of the service listeners of this bundle.
+     *
+     * @return a new list of the registrations
+     */
+    List<ServiceListenerInfo> getServiceListenerInfos() {
+        List<ServiceListenerInfo> infos = new ArrayList<>();
+
+        for (ServiceListenerWithFilter listener : serviceListeners) {
+            infos.add(listener.getInfo());
+        }
+        for (ServiceListenerWithFilter listener : allServiceListeners) {
+            infos.add(listener.getInfo());
+        }
+
+        return infos;
+    }
+
+    private Set<ServiceListenerWithFilter> listenersOf(ServiceListener serviceListener) {
+        return serviceListener instanceof AllServiceListener
+                ? allServiceListeners
+                : serviceListeners;
+    }
+
+    /**
+     * Removes the registration of a listener from a set and marks it removed. The caller must hold
+     * the registry lock.
+     *
+     * @param listeners the set that holds the registration
+     * @param serviceListener the listener
+     * @param replacement the new registration of the listener, or {@code null} if the listener is
+     *     not added again
+     * @return a new list with the registration, or an empty list if the set has no registration of
+     *     the listener
+     */
+    private static List<ServiceListenerInfo> takeServiceListener(
+            Set<ServiceListenerWithFilter> listeners,
+            ServiceListener serviceListener,
+            ServiceListenerWithFilter replacement) {
+        for (ServiceListenerWithFilter listener : listeners) {
+            if (listener.wraps(serviceListener)) {
+                listeners.remove(listener);
+                listener.setReplacement(replacement);
+
+                ServiceListenerInfo info = listener.getInfo();
+                info.markRemoved();
+
+                return Collections.singletonList(info);
+            }
+        }
+
+        return Collections.emptyList();
+    }
+
+    /**
+     * Removes all listeners of this bundle. The method calls the {@code removed} method of the
+     * listener hooks one time for all the service listener registrations. The caller must not hold
+     * the registry lock.
+     */
     void clearListeners() {
         syncBundleListeners.clear();
         bundleListeners.clear();
         frameworkListeners.clear();
-        serviceListeners.clear();
-        allServiceListeners.clear();
+
+        List<ServiceListenerInfo> added = Collections.emptyList();
+
+        ServiceRegistry registry = framework.getServiceRegistry();
+        registry.changeServiceListeners(
+                () -> {
+                    List<ServiceListenerInfo> removed = getServiceListenerInfos();
+                    serviceListeners.clear();
+                    allServiceListeners.clear();
+
+                    for (ServiceListenerInfo info : removed) {
+                        info.markRemoved();
+                    }
+
+                    return removed;
+                },
+                added);
     }
 }

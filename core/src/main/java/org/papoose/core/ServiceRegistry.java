@@ -13,7 +13,9 @@ import org.osgi.framework.ServiceFactory;
 import org.osgi.framework.ServicePermission;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
+import org.osgi.framework.hooks.service.EventHook;
 import org.osgi.framework.hooks.service.FindHook;
+import org.osgi.framework.hooks.service.ListenerHook;
 import org.papoose.core.filter.Expr;
 import org.papoose.core.util.SecurityUtils;
 
@@ -411,6 +413,8 @@ class ServiceRegistry {
         }
 
         ServiceRegistrationImpl serviceRegistration;
+        HookEntry newListenerHook = null;
+        List<ListenerHook.ListenerInfo> existingListeners = new ArrayList<>();
 
         synchronized (lock) {
             long serviceId = ++lastServiceId;
@@ -447,6 +451,19 @@ class ServiceRegistry {
             for (String clazz : c) {
                 objectClassIndex.computeIfAbsent(clazz, k -> new HashMap<>()).put(serviceId, entry);
             }
+
+            // changeServiceListeners changes the service listeners and finds the listener hooks
+            // under this lock. Each listener is in this list or goes to the new hook through
+            // changeServiceListeners, but not both.
+            if (Arrays.asList(c).contains(ListenerHook.class.getName())) {
+                ServiceReference reference = serviceRegistration.getReference();
+                newListenerHook = new HookEntry(entry, reference, 0, serviceId);
+
+                BundleManager bundleManager = framework.getBundleManager();
+                for (BundleController bundle : bundleManager.getBundles()) {
+                    existingListeners.addAll(bundle.getServiceListenerInfos());
+                }
+            }
         }
 
         framework
@@ -455,7 +472,147 @@ class ServiceRegistry {
                         new ServiceEvent(
                                 ServiceEvent.REGISTERED, serviceRegistration.getReference()));
 
+        if (newListenerHook != null) {
+            callListenerHook(newListenerHook, existingListeners, true);
+        }
+
         return serviceRegistration;
+    }
+
+    /**
+     * Changes the service listener registrations of a bundle, and calls the listener hooks for the
+     * change. The method runs {@code change} and finds the listener hooks in one hold of the
+     * registry lock. The registration of a listener hook gets the registrations for its first
+     * {@code added} call under the same lock. Thus a listener hook gets each registration in one
+     * {@code added} call only. After the change, the method calls the {@code removed} method of the
+     * hooks for the registrations that {@code change} returns, then the {@code added} method for
+     * {@code added}. The hooks are called in the order of their registration. The caller must not
+     * hold the registry lock.
+     *
+     * @param change the change. It returns the registrations that it removes. It runs under the
+     *     registry lock, and must not call a listener, a hook or other code outside the framework.
+     * @param added the registrations that the change adds
+     */
+    void changeServiceListeners(
+            Supplier<List<ServiceListenerInfo>> change, List<ServiceListenerInfo> added) {
+        List<ServiceListenerInfo> removed;
+        List<HookEntry> hooks;
+
+        synchronized (lock) {
+            removed = change.get();
+            hooks = findHooks(ListenerHook.class.getName());
+        }
+
+        hooks.sort((h1, h2) -> Long.compare(h1.getServiceId(), h2.getServiceId()));
+
+        callListenerHooks(hooks, removed, false);
+        callListenerHooks(hooks, added, true);
+    }
+
+    /**
+     * Calls each registered event hook in the reverse {@code compareTo} order of their references.
+     * A hook can remove bundle contexts from {@code contexts}. A hook cannot add contexts. The
+     * system bundle gets the service object of each hook once, and keeps it until the hook is
+     * unregistered. If a hook throws an exception or an error, the framework logs it and calls the
+     * next hook. A {@link VirtualMachineError} or a {@link ThreadDeath} from a hook goes to the
+     * caller. Each hook runs with the access control context of the framework. The caller must not
+     * hold the registry lock.
+     *
+     * @param event the service event
+     * @param contexts the bundle contexts of the listeners that can get the event. The hooks change
+     *     this list.
+     */
+    void callEventHooks(ServiceEvent event, List<BundleContext> contexts) {
+        List<HookEntry> hooks = findHooks(EventHook.class.getName());
+
+        if (hooks.isEmpty()) {
+            return;
+        }
+
+        BundleManager bundleManager = framework.getBundleManager();
+        BundleController systemBundle = bundleManager.getBundle(0);
+        ShrinkableCollection<BundleContext> shrinkable = new ShrinkableCollection<>(contexts);
+
+        for (HookEntry hook : hooks) {
+            Object service = obtainHookService(systemBundle, hook);
+
+            try {
+                if (service != null) {
+                    SecurityUtils.doPrivilegedExceptionAction(
+                            () -> {
+                                ((EventHook) service).event(event, shrinkable);
+                                return null;
+                            },
+                            framework.getAcc());
+                }
+            } catch (VirtualMachineError | ThreadDeath e) {
+                throw e;
+            } catch (Throwable t) {
+                LOGGER.log(Level.WARNING, "Event hook failed", t);
+            }
+        }
+    }
+
+    /**
+     * Calls the given listener hooks in their order. Each hook gets an unmodifiable collection of
+     * the registrations. The method does nothing if {@code infos} is empty. The exception policy
+     * and the access control context are those of {@link #callEventHooks}. The caller must not hold
+     * the registry lock.
+     *
+     * @param hooks the listener hooks
+     * @param infos the registrations of the service listeners
+     * @param added {@code true} to call {@code added}, {@code false} to call {@code removed}
+     */
+    private void callListenerHooks(
+            List<HookEntry> hooks,
+            Collection<? extends ListenerHook.ListenerInfo> infos,
+            boolean added) {
+        if (infos.isEmpty()) {
+            return;
+        }
+
+        for (HookEntry hook : hooks) {
+            callListenerHook(hook, infos, added);
+        }
+    }
+
+    /**
+     * Calls one listener hook. The exception policy and the access control context are those of
+     * {@link #callEventHooks}. The caller must not hold the registry lock.
+     *
+     * @param hook the listener hook
+     * @param infos the registrations of the service listeners
+     * @param added {@code true} to call {@code added}, {@code false} to call {@code removed}
+     */
+    private void callListenerHook(
+            HookEntry hook, Collection<? extends ListenerHook.ListenerInfo> infos, boolean added) {
+        BundleManager bundleManager = framework.getBundleManager();
+        BundleController systemBundle = bundleManager.getBundle(0);
+        Object service = obtainHookService(systemBundle, hook);
+
+        if (service == null) {
+            return;
+        }
+
+        List<ListenerHook.ListenerInfo> copy = new ArrayList<>(infos);
+        Collection<ListenerHook.ListenerInfo> listeners = Collections.unmodifiableCollection(copy);
+
+        try {
+            SecurityUtils.doPrivilegedExceptionAction(
+                    () -> {
+                        if (added) {
+                            ((ListenerHook) service).added(listeners);
+                        } else {
+                            ((ListenerHook) service).removed(listeners);
+                        }
+                        return null;
+                    },
+                    framework.getAcc());
+        } catch (VirtualMachineError | ThreadDeath e) {
+            throw e;
+        } catch (Throwable t) {
+            LOGGER.log(Level.WARNING, "Listener hook failed", t);
+        }
     }
 
     public ServiceReference[] getServiceReferences(
@@ -574,7 +731,8 @@ class ServiceRegistry {
      * If a hook throws an exception or an error, the framework logs it and calls the next hook. A
      * {@link VirtualMachineError} or a {@link ThreadDeath} from a hook stops the find and goes to
      * the caller. A find that a hook does on the same thread does not call the hooks that this
-     * thread is calling. It calls the other hooks. The caller must not hold the registry lock.
+     * thread is calling. It calls the other hooks. Each hook runs with the access control context
+     * of the framework. The caller must not hold the registry lock.
      *
      * @param context the bundle context of the bundle that does the find
      * @param clazz the class name of the find, or {@code null}
@@ -612,7 +770,13 @@ class ServiceRegistry {
             calling.add(serviceId);
             try {
                 if (service != null) {
-                    ((FindHook) service).find(context, clazz, filter, allServices, references);
+                    SecurityUtils.doPrivilegedExceptionAction(
+                            () -> {
+                                ((FindHook) service)
+                                        .find(context, clazz, filter, allServices, references);
+                                return null;
+                            },
+                            framework.getAcc());
                 }
             } catch (VirtualMachineError | ThreadDeath e) {
                 throw e;

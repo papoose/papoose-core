@@ -63,6 +63,13 @@
         <Class name="~org\.papoose\.core\.filter\.(Equal|Greater|Lesser)\$1"/>
     </Match>
 
+    <!-- ListenerHook.ListenerInfo.getBundleContext returns the bundle context that added the
+         listener. A hook compares that object with other bundle contexts. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP"/>
+        <Class name="org.papoose.core.ServiceListenerInfo"/>
+    </Match>
+
     <!-- clone creates the copy with a copy constructor. -->
     <Match>
         <Bug pattern="CN_IDIOM_NO_SUPER_CALL"/>

@@ -92,6 +92,21 @@ public class SystemArchiveStoreTest {
         assertEquals(new Version(1, 2, 0), foo.getParameters().get("version"));
     }
 
+    @Test
+    public void exportsServiceHooksPackage() throws Exception {
+        Papoose framework = new Papoose(new MockStore(), executor, new Properties());
+        SystemArchiveStore store = new SystemArchiveStore(framework, new Version(1, 0, 0));
+
+        ExportDescription hooks = null;
+        for (ExportDescription description : store.getExportDescriptions()) {
+            if (description.getPackageNames().contains("org.osgi.framework.hooks.service")) {
+                hooks = description;
+            }
+        }
+        assertTrue(hooks != null);
+        assertEquals(new Version(1, 0, 0), hooks.getParameters().get("version"));
+    }
+
     private Set<String> exportedPackages(String serviceProperty) throws Exception {
         SystemArchiveStore store = store(serviceProperty);
 

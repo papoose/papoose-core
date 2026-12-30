@@ -17,6 +17,9 @@ import org.osgi.framework.ServiceEvent;
 import org.osgi.framework.ServicePermission;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.Version;
+import org.osgi.framework.hooks.service.EventHook;
+import org.osgi.framework.hooks.service.FindHook;
+import org.osgi.framework.hooks.service.ListenerHook;
 import org.papoose.core.descriptions.DynamicDescription;
 import org.papoose.core.descriptions.ExportDescription;
 import org.papoose.core.descriptions.ImportDescription;
@@ -46,6 +49,7 @@ import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -2182,14 +2186,40 @@ public class BundleManager {
      * match the properties of the service and of its registering bundle. The method gives the event
      * one time to each listener for all services of the bundle. The other service listeners of the
      * bundle get the event one time, and only if the service reference is assignable to the bundle
-     * for one or more class names of the service.
+     * for one or more class names of the service. Before the delivery, the method calls the event
+     * hooks with the bundle contexts of these listeners, also if there are no listeners. A listener
+     * gets the event only if the hooks keep its bundle context. The method does not call the event
+     * hooks for an event of a service that is registered as a service hook. The caller must not
+     * hold the registry lock.
      *
      * @param event the service event
      */
     public void fireServiceEvent(ServiceEvent event) {
         ServiceReference reference = event.getServiceReference();
+        Map<BundleController, Set<ServiceListenerWithFilter>> targets =
+                findServiceListeners(reference);
+
+        selectByEventHooks(event, targets);
+
+        for (Map.Entry<BundleController, Set<ServiceListenerWithFilter>> target :
+                targets.entrySet()) {
+            fireServiceEvent(event, target.getValue(), target.getKey());
+        }
+    }
+
+    /**
+     * Finds the service listeners that can get an event of a service, by bundle. The method uses
+     * the bundle, permission and assignability checks of {@link #fireServiceEvent(ServiceEvent)}.
+     *
+     * @param reference the reference of the service
+     * @return the listeners of each bundle, in the order of the bundles. The map and the sets are
+     *     new and modifiable.
+     */
+    private Map<BundleController, Set<ServiceListenerWithFilter>> findServiceListeners(
+            ServiceReference reference) {
         String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
         ServicePermission permission = new ServicePermission(reference, ServicePermission.GET);
+        Map<BundleController, Set<ServiceListenerWithFilter>> targets = new LinkedHashMap<>();
 
         for (BundleController bundle : installedBundles.values()) {
             if (bundle.getState() == Bundle.UNINSTALLED) {
@@ -2200,12 +2230,65 @@ public class BundleManager {
                 continue;
             }
 
-            fireServiceEvent(event, bundle.getAllServiceListeners(), bundle);
+            Set<ServiceListenerWithFilter> listeners =
+                    new LinkedHashSet<>(bundle.getAllServiceListeners());
 
             if (isAssignableToAny(reference, bundle, classes)) {
-                fireServiceEvent(event, bundle.getServiceListeners(), bundle);
+                listeners.addAll(bundle.getServiceListeners());
+            }
+
+            targets.put(bundle, listeners);
+        }
+
+        return targets;
+    }
+
+    /**
+     * Calls the event hooks for an event, and removes each listener whose bundle context the hooks
+     * remove. The method does nothing for an event of a service that is registered as a service
+     * hook. The caller must not hold the registry lock.
+     *
+     * @param event the service event that the hooks get
+     * @param targets the listeners that can get the event, by bundle. The method changes the sets.
+     */
+    private void selectByEventHooks(
+            ServiceEvent event, Map<BundleController, Set<ServiceListenerWithFilter>> targets) {
+        ServiceReference reference = event.getServiceReference();
+        String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
+
+        if (isServiceHook(classes)) {
+            return;
+        }
+
+        Set<BundleContext> distinct = new LinkedHashSet<>();
+        for (Set<ServiceListenerWithFilter> listeners : targets.values()) {
+            for (ServiceListenerWithFilter listener : listeners) {
+                ServiceListenerInfo info = listener.getInfo();
+                distinct.add(info.getBundleContext());
             }
         }
+        List<BundleContext> contexts = new ArrayList<>(distinct);
+
+        ServiceRegistry registry = framework.getServiceRegistry();
+        registry.callEventHooks(event, contexts);
+
+        Set<BundleContext> kept = Collections.newSetFromMap(new IdentityHashMap<>());
+        kept.addAll(contexts);
+        for (Set<ServiceListenerWithFilter> listeners : targets.values()) {
+            listeners.removeIf(listener -> !kept.contains(listener.getInfo().getBundleContext()));
+        }
+    }
+
+    private static boolean isServiceHook(String[] classes) {
+        for (String clazz : classes) {
+            if (EventHook.class.getName().equals(clazz)
+                    || FindHook.class.getName().equals(clazz)
+                    || ListenerHook.class.getName().equals(clazz)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static boolean isAssignableToAny(
@@ -2219,11 +2302,26 @@ public class BundleManager {
         return false;
     }
 
+    /**
+     * Delivers a service event to the given listeners. The method skips a listener that is removed
+     * before its call. If the bundle adds a listener again before its call, the method uses the new
+     * registration. If a listener throws, the method fires a framework {@code ERROR} event for the
+     * bundle.
+     *
+     * @param event the service event
+     * @param listeners the listeners that receive the event
+     * @param bundle the bundle of the listeners
+     */
     private void fireServiceEvent(
             ServiceEvent event, Set<ServiceListenerWithFilter> listeners, BundleController bundle) {
         for (final ServiceListenerWithFilter listener : listeners) {
+            ServiceListenerWithFilter current = listener.current();
+            if (current == null) {
+                continue;
+            }
+
             try {
-                SecurityUtils.serviceEvent(listener, event, framework.getAcc());
+                SecurityUtils.serviceEvent(current, event, framework.getAcc());
             } catch (Throwable throwable) {
                 fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
             }
@@ -2232,36 +2330,33 @@ public class BundleManager {
 
     /**
      * Delivers the modification of a service to the service listeners of the installed bundles. The
-     * method uses the same bundle and permission checks as {@link #fireServiceEvent(ServiceEvent)}.
+     * method uses the same bundle, permission and event hook steps as {@link
+     * #fireServiceEvent(ServiceEvent)}. The event hooks get one {@link ServiceEvent#MODIFIED}
+     * event. After the hooks, the filter of each listener selects {@code MODIFIED}, {@link
+     * ServiceEvent#MODIFIED_ENDMATCH} or no event. The caller must not hold the registry lock.
      *
      * @param reference the reference of the modified service
      * @param old the service properties before the modification
      */
     public void fireModifiedServiceEvent(
             ServiceReference reference, Dictionary<String, Object> old) {
-        String[] classes = (String[]) reference.getProperty(Constants.OBJECTCLASS);
-        ServicePermission permission = new ServicePermission(reference, ServicePermission.GET);
+        Map<BundleController, Set<ServiceListenerWithFilter>> targets =
+                findServiceListeners(reference);
+        ServiceEvent event = new ServiceEvent(ServiceEvent.MODIFIED, reference);
 
-        for (BundleController bundle : installedBundles.values()) {
-            if (bundle.getState() == Bundle.UNINSTALLED) {
-                continue;
-            }
+        selectByEventHooks(event, targets);
 
-            if (!bundle.hasPermission(permission)) {
-                continue;
-            }
-
-            fireModifiedServiceEvent(reference, old, bundle.getAllServiceListeners(), bundle);
-
-            if (isAssignableToAny(reference, bundle, classes)) {
-                fireModifiedServiceEvent(reference, old, bundle.getServiceListeners(), bundle);
-            }
+        for (Map.Entry<BundleController, Set<ServiceListenerWithFilter>> target :
+                targets.entrySet()) {
+            fireModifiedServiceEvent(reference, old, target.getValue(), target.getKey());
         }
     }
 
     /**
-     * Delivers the modification of a service to the given listeners. If a listener throws, the
-     * method fires a framework {@code ERROR} event for the bundle.
+     * Delivers the modification of a service to the given listeners. The method skips a listener
+     * that is removed before its call. If the bundle adds a listener again before its call, the
+     * method uses the new registration. If a listener throws, the method fires a framework {@code
+     * ERROR} event for the bundle.
      *
      * @param reference the reference of the modified service
      * @param old the service properties before the modification
@@ -2274,8 +2369,13 @@ public class BundleManager {
             Set<ServiceListenerWithFilter> listeners,
             Bundle bundle) {
         for (final ServiceListenerWithFilter listener : listeners) {
+            ServiceListenerWithFilter current = listener.current();
+            if (current == null) {
+                continue;
+            }
+
             try {
-                SecurityUtils.modifiedServiceEvent(listener, reference, old, framework.getAcc());
+                SecurityUtils.modifiedServiceEvent(current, reference, old, framework.getAcc());
             } catch (Throwable throwable) {
                 fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.ERROR, bundle, throwable));
             }
