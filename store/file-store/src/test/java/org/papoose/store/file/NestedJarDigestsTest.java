@@ -124,6 +124,24 @@ public class NestedJarDigestsTest {
     }
 
     @Test
+    public void entryWithDirectoryNameAndContentIsRecorded() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream out = new ZipOutputStream(bytes)) {
+            put(out, "a.txt/", CONTENT, ZipEntry.STORED);
+            put(out, "b.txt", CONTENT, ZipEntry.STORED);
+            put(out, "c/", new byte[0], ZipEntry.STORED);
+        }
+
+        JarDigests digests = NestedJarDigests.of(bytes.toByteArray());
+
+        assertTrue(digests.matches("a.txt/", CONTENT));
+        assertTrue(digests.containsFile("a.txt/"));
+        assertFalse(digests.containsFile("a.txt"));
+        assertTrue(digests.containsFile("b.txt/"));
+        assertFalse(digests.containsFile("c/"));
+    }
+
+    @Test
     public void lastOfTwoEntriesWithOneNameIsRecorded() throws Exception {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream out = new ZipOutputStream(bytes)) {

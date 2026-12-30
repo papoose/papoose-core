@@ -18,7 +18,7 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,7 +28,9 @@ import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
@@ -43,60 +45,39 @@ final class SignedJarVerifier {
     private SignedJarVerifier() {}
 
     /**
-     * Returns the signer chains of an archive file. The entries are the entries of the central
-     * directory. The local headers in stream order must give the same entries.
+     * Returns the signer chains of an archive file.
      *
      * @param archive the archive file
-     * @param digests receives each entry, with the content that this method verifies. If the
-     *     archive is unsigned, the entries in {@code digests} are incomplete.
+     * @param digests receives each entry that this method verifies, and the name of the manifest.
+     *     If the archive is unsigned, the content of {@code digests} is not specified.
      * @return the signer chains, or an empty list if the archive is unsigned
      */
     static List<List<X509Certificate>> getSignerChains(File archive, JarDigests digests) {
-        try {
-            List<String> streamNames;
-            try (InputStream in = new FileInputStream(archive)) {
-                streamNames = new ArrayList<>(readStream(in, false).keySet());
-            }
+        try (InputStream in = new FileInputStream(archive)) {
+            JarDigests streamDigests = new JarDigests();
+            List<String> streamNames = readStream(in, streamDigests);
 
             try (ZipFile zip = new ZipFile(archive)) {
-                Map<String, ZipEntry> entries = new LinkedHashMap<>();
+                Map<String, EntryContent> entries = new HashMap<>();
+                List<EntryContent> directories = new ArrayList<>();
                 Enumeration<? extends ZipEntry> enumeration = zip.entries();
                 while (enumeration.hasMoreElements()) {
                     ZipEntry entry = enumeration.nextElement();
-                    if (!entry.isDirectory() && entries.put(entry.getName(), entry) != null) {
-                        return unsigned("Duplicate entry " + entry.getName());
-                    }
+                    addEntry(
+                            entries,
+                            directories,
+                            streamDigests,
+                            entry.getName(),
+                            () -> readEntry(zip, entry));
                 }
 
-                Set<String> streamSet = new HashSet<>(streamNames);
-                if (!streamSet.equals(entries.keySet())) {
-                    return unsigned("Local headers and central directory differ");
-                }
-
-                List<String> names = new ArrayList<>(entries.keySet());
-
-                Set<String> unread = new HashSet<>(names);
-                EntryReader reader =
-                        name -> {
-                            byte[] content = readEntry(zip, entries.get(name));
-                            digests.add(name, content);
-                            unread.remove(name);
-
-                            return content;
-                        };
-
-                List<List<X509Certificate>> chains = verify(streamNames, names, reader);
-
-                if (!chains.isEmpty()) {
-                    digests.setManifestName(streamNames.get(0));
-                    for (String name : new ArrayList<>(unread)) {
-                        reader.read(name);
-                    }
-                }
-
-                return chains;
+                return verify(streamNames, streamDigests, entries, directories, digests);
             }
-        } catch (IOException | GeneralSecurityException e) {
+        } catch (SecurityException e) {
+            // A denied permission does not show that the archive is unsigned.
+            throw e;
+        } catch (IOException | GeneralSecurityException | RuntimeException e) {
+            // The JDK throws a RuntimeException for some names and keys that are not valid.
             LOGGER.log(Level.FINE, "Archive is treated as unsigned", e);
 
             return Collections.emptyList();
@@ -104,68 +85,136 @@ final class SignedJarVerifier {
     }
 
     /**
-     * Returns the signer chains of an archive that a byte array holds. The entries are the local
-     * headers in stream order.
+     * Returns the signer chains of an archive that a byte array holds.
      *
      * @param archive the content of the archive
+     * @param digests receives each entry that this method verifies, and the name of the manifest.
+     *     If the archive is unsigned, the content of {@code digests} is not specified.
      * @return the signer chains, or an empty list if the archive is unsigned
      */
-    static List<List<X509Certificate>> getSignerChains(byte[] archive) {
-        try {
-            Map<String, byte[]> entries = readStream(new ByteArrayInputStream(archive), true);
-            List<String> names = new ArrayList<>(entries.keySet());
+    static List<List<X509Certificate>> getSignerChains(byte[] archive, JarDigests digests) {
+        try (InputStream in = new ByteArrayInputStream(archive)) {
+            JarDigests streamDigests = new JarDigests();
+            List<String> streamNames = readStream(in, streamDigests);
 
-            return verify(names, names, entries::get);
-        } catch (IOException | GeneralSecurityException e) {
+            Map<String, EntryContent> entries = new HashMap<>();
+            List<EntryContent> directories = new ArrayList<>();
+            CentralDirectory directory = CentralDirectory.read(archive);
+            for (CentralDirectory.Entry entry : directory.getEntries()) {
+                addEntry(entries, directories, streamDigests, entry.getName(), entry::readContent);
+            }
+
+            return verify(streamNames, streamDigests, entries, directories, digests);
+        } catch (SecurityException e) {
+            // A denied permission does not show that the archive is unsigned.
+            throw e;
+        } catch (IOException | GeneralSecurityException | RuntimeException e) {
+            // The JDK throws a RuntimeException for some names and keys that are not valid.
             LOGGER.log(Level.FINE, "Archive is treated as unsigned", e);
 
             return Collections.emptyList();
         }
     }
 
+    /** Adds an entry of the central directory. */
+    private static void addEntry(
+            Map<String, EntryContent> entries,
+            List<EntryContent> directories,
+            JarDigests streamDigests,
+            String name,
+            EntryContent content)
+            throws ZipException {
+        if (name.endsWith("/") && streamDigests.matches(name, new byte[0])) {
+            directories.add(content);
+        } else if (entries.put(name, content) != null) {
+            throw new ZipException("Duplicate entry " + name);
+        }
+    }
+
     /**
-     * Reads the entries of an archive in stream order. Directories are not in the result.
+     * Returns the signer chains of an archive. The local headers in stream order and the central
+     * directory must give the same entries. They must give the same content for each entry that the
+     * method verifies.
+     *
+     * <p>{@code directories} holds the entries of the central directory that are empty directories
+     * in the local headers.
+     */
+    private static List<List<X509Certificate>> verify(
+            List<String> streamNames,
+            JarDigests streamDigests,
+            Map<String, EntryContent> entries,
+            List<EntryContent> directories,
+            JarDigests digests)
+            throws IOException, GeneralSecurityException {
+        if (!entries.keySet().equals(new HashSet<>(streamNames))) {
+            return unsigned("Local headers and central directory differ");
+        }
+
+        EntryReader reader =
+                name -> {
+                    byte[] content = entries.get(name).read();
+                    if (!streamDigests.matches(name, content)) {
+                        throw new ZipException("Local header and directory differ for " + name);
+                    }
+
+                    return content;
+                };
+
+        List<List<X509Certificate>> chains = verify(streamNames, reader, digests);
+        if (chains.isEmpty()) {
+            return chains;
+        }
+
+        for (EntryContent directory : directories) {
+            if (directory.read().length > 0) {
+                return unsigned("Directory has content");
+            }
+        }
+
+        return chains;
+    }
+
+    /**
+     * Reads the entries of an archive in stream order. Empty directories are not in the result.
      *
      * @param in the stream of the archive
-     * @param content {@code true} to keep the content of each entry, {@code false} to keep only the
-     *     names
-     * @return the entry names in stream order, each with its content or {@code null}
+     * @param digests receives each entry
+     * @return the entry names in stream order
      * @throws IOException if the archive cannot be read or has a duplicate entry
      */
-    private static Map<String, byte[]> readStream(InputStream in, boolean content)
-            throws IOException {
-        Map<String, byte[]> result = new LinkedHashMap<>();
+    private static List<String> readStream(InputStream in, JarDigests digests) throws IOException {
+        Set<String> names = new LinkedHashSet<>();
 
         try (ZipInputStream zip = new ZipInputStream(in)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
-                if (entry.isDirectory()) {
-                    continue;
+                String name = entry.getName();
+                if (names.contains(name)) {
+                    throw new ZipException("Duplicate entry " + name);
                 }
 
-                String name = entry.getName();
-                if (result.containsKey(name)) {
-                    throw new IOException("Duplicate entry " + name);
+                long length = digests.add(name, zip);
+                if (length > 0 || !entry.isDirectory()) {
+                    names.add(name);
                 }
-                result.put(name, content ? Util.readAll(zip) : null);
             }
         }
 
-        return result;
+        return new ArrayList<>(names);
     }
 
     /**
      * Verifies the signatures of an archive. The first entry in stream order is the manifest.
      *
-     * @param streamOrder the entry names in stream order
-     * @param names the entry names that the store serves
+     * @param names the entry names in stream order
      * @param reader reads the content of an entry of {@code names}
+     * @param verified receives each entry that this method verifies, and the name of the manifest
      * @return the signer chains, or an empty list if the archive is unsigned
      */
     private static List<List<X509Certificate>> verify(
-            List<String> streamOrder, List<String> names, EntryReader reader)
+            List<String> names, EntryReader reader, JarDigests verified)
             throws IOException, GeneralSecurityException {
-        if (!signatureResourcesFirst(streamOrder)) {
+        if (!signatureResourcesFirst(names)) {
             return unsigned("Signature resources are not at the start of the archive");
         }
 
@@ -188,8 +237,10 @@ final class SignedJarVerifier {
             return Collections.emptyList();
         }
 
-        String manifestName = streamOrder.get(0);
+        String manifestName = names.get(0);
         byte[] manifestBytes = reader.read(manifestName);
+        verified.setManifestName(manifestName);
+        verified.add(manifestName, manifestBytes);
 
         List<List<X509Certificate>> chains = new ArrayList<>();
         for (Map.Entry<String, String> signatureFile : signatureFiles.entrySet()) {
@@ -212,6 +263,8 @@ final class SignedJarVerifier {
                 return unsigned("Key algorithm does not agree with " + blockName);
             }
 
+            verified.add(signatureFile.getValue(), signatureFileBytes);
+            verified.add(blockName, blockBytes);
             chains.add(chain);
         }
 
@@ -235,6 +288,7 @@ final class SignedJarVerifier {
             if (!digestsMatch(digests, content)) {
                 return unsigned("Digest does not match for " + name);
             }
+            verified.add(name, content);
         }
 
         return chains;
@@ -346,9 +400,12 @@ final class SignedJarVerifier {
         }
     }
 
+    /** Tells if a resource is directly in META-INF. A slash at the end of the name is ignored. */
     private static boolean isDirectlyInMetaInf(String upperCaseName) {
+        int slash = upperCaseName.indexOf('/', META_INF.length());
+
         return upperCaseName.startsWith(META_INF)
-                && upperCaseName.indexOf('/', META_INF.length()) < 0;
+                && (slash < 0 || slash == upperCaseName.length() - 1);
     }
 
     private static boolean isSignatureResource(String upperCaseName) {
@@ -365,13 +422,32 @@ final class SignedJarVerifier {
     }
 
     private static byte[] readEntry(ZipFile zip, ZipEntry entry) throws IOException {
+        byte[] content;
+        // On Java 8, the stream is null if the name of the entry is not valid.
         try (InputStream in = zip.getInputStream(entry)) {
-            return Util.readAll(in);
+            if (in == null) {
+                throw new ZipException("Entry has no content " + entry.getName());
+            }
+            content = Util.readAll(in);
         }
+
+        // ZipFile does not compare the content with the checksum.
+        CRC32 checksum = new CRC32();
+        checksum.update(content, 0, content.length);
+        if (checksum.getValue() != entry.getCrc()) {
+            throw new ZipException("Checksum is wrong for " + entry.getName());
+        }
+
+        return content;
     }
 
     /** Reads the content of an entry of the archive. */
     private interface EntryReader {
         byte[] read(String name) throws IOException;
+    }
+
+    /** Reads the content of one entry. */
+    private interface EntryContent {
+        byte[] read() throws IOException;
     }
 }

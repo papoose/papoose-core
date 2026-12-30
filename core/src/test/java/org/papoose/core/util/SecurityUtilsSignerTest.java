@@ -5,8 +5,10 @@ package org.papoose.core.util;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -24,6 +26,7 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.security.interfaces.DSAPublicKey;
 import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -174,6 +177,158 @@ public class SecurityUtilsSignerTest {
 
         assertNotNull(certificates(signed));
         assertNull(certificates(hidden));
+        assertNull(SecurityUtils.getCertificates(hidden, TRUST_ALL));
+    }
+
+    @Test
+    public void unsignedDirectoryWithContentGivesNoCertificates() throws Exception {
+        byte[] signed = SignedJars.resource("signed-rsa.jar");
+        byte[] extra = SignedJars.add(signed, "evil/Payload.class/", bytes("payload"));
+
+        assertNull(certificates(extra));
+        assertNull(SecurityUtils.getCertificates(extra, TRUST_ALL));
+    }
+
+    @Test
+    public void wrongChecksumInCentralDirectoryGivesNoCertificates() throws Exception {
+        byte[] damaged = SignedJars.resource("signed-rsa.jar");
+        String text = new String(damaged, StandardCharsets.ISO_8859_1);
+        int centralHeader = text.lastIndexOf(DATA) - 46;
+        damaged[centralHeader + 16] ^= 1;
+
+        assertNull(certificates(damaged));
+        assertNull(SecurityUtils.getCertificates(damaged, TRUST_ALL));
+    }
+
+    @Test
+    public void invalidDirectoryNameInCentralDirectoryGivesNoCertificates() throws Exception {
+        byte[] signed = SignedJars.resource("signed-rsa.jar");
+        byte[] damaged = SignedJars.add(signed, "empty/", new byte[0]);
+        String text = new String(damaged, StandardCharsets.ISO_8859_1);
+        damaged[text.lastIndexOf("empty/")] = 0;
+
+        assertNull(certificates(damaged));
+        assertNull(SecurityUtils.getCertificates(damaged, TRUST_ALL));
+    }
+
+    @Test
+    public void directoryWithContentInCentralDirectoryGivesNoCertificates() throws Exception {
+        byte[] signed = SignedJars.resource("signed-rsa.jar");
+        byte[] directory = SignedJars.add(signed, "evil/", new byte[0]);
+        byte[] second = SignedJars.add(directory, "evix/", new byte[0]);
+        byte[] jar = SignedJars.add(second, "META-INF/extra.txt", bytes("extra"));
+        String text = new String(jar, StandardCharsets.ISO_8859_1);
+        int from = text.lastIndexOf("META-INF/extra.txt") - 46;
+        int to = text.lastIndexOf("evil/") - 46;
+        byte[] changed = jar.clone();
+        System.arraycopy(jar, from + 16, changed, to + 16, 12);
+        System.arraycopy(jar, from + 42, changed, to + 42, 4);
+
+        assertNotNull(certificates(jar));
+        assertNull(certificates(changed));
+        assertNull(SecurityUtils.getCertificates(changed, TRUST_ALL));
+        String changedText = new String(changed, StandardCharsets.ISO_8859_1);
+        byte[] repeated =
+                changedText.replace("evix/", "evil/").getBytes(StandardCharsets.ISO_8859_1);
+        assertNull(certificates(repeated));
+        assertNull(SecurityUtils.getCertificates(repeated, TRUST_ALL));
+    }
+
+    @Test
+    public void emptySerialNumberInSignatureBlockGivesNoCertificates() throws Exception {
+        byte[] signed = SignedJars.resource("signed-rsa.jar");
+        X509Certificate signer = (X509Certificate) certificates(signed)[0];
+        byte[] serial = signer.getSerialNumber().toByteArray();
+        byte[] block = SignedJars.entry(signed, "META-INF/ONE.RSA");
+        String blockText = new String(block, StandardCharsets.ISO_8859_1);
+        int position = blockText.lastIndexOf(new String(serial, StandardCharsets.ISO_8859_1));
+
+        byte[] emptied = removeContent(block, position, serial.length);
+        byte[] changed = SignedJars.replace(signed, "META-INF/ONE.RSA", emptied);
+
+        assertNull(certificates(changed));
+        assertNull(SecurityUtils.getCertificates(changed, TRUST_ALL));
+    }
+
+    @Test
+    public void zeroModulusInSignerKeyGivesNoCertificates() throws Exception {
+        byte[] signed = SignedJars.resource("signed-dsa.jar");
+        X509Certificate signer = (X509Certificate) certificates(signed)[0];
+        byte[] modulus = ((DSAPublicKey) signer.getPublicKey()).getParams().getP().toByteArray();
+        byte[] block = SignedJars.entry(signed, "META-INF/TWO.DSA");
+        String blockText = new String(block, StandardCharsets.ISO_8859_1);
+        int position = blockText.indexOf(new String(modulus, StandardCharsets.ISO_8859_1));
+
+        // The modulus starts with a zero byte, and its header has a length of three bytes.
+        int header = position - 4;
+        byte[] oneByte = removeContent(block, position + 1, modulus.length - 1);
+        byte[] zero = removeContent(oneByte, header, 2);
+        zero[header] = 2;
+        byte[] changed = SignedJars.replace(signed, "META-INF/TWO.DSA", zero);
+
+        assertNull(certificates(changed));
+        assertNull(SecurityUtils.getCertificates(changed, TRUST_ALL));
+    }
+
+    @Test
+    public void invalidLocalHeaderNameGivesNoCertificates() throws Exception {
+        byte[] damaged = SignedJars.resource("signed-rsa.jar");
+        String text = new String(damaged, StandardCharsets.ISO_8859_1);
+        damaged[text.indexOf(DATA)] = (byte) 0xFF;
+        File file = SignedJars.write(folder.getRoot(), damaged);
+
+        List<List<X509Certificate>> fromFile = SecurityUtils.getSignerChains(file);
+        List<List<X509Certificate>> fromBytes = SecurityUtils.getSignerChains(damaged);
+
+        assertTrue(fromFile.isEmpty());
+        assertTrue(fromBytes.isEmpty());
+    }
+
+    @Test(expected = SecurityException.class)
+    public void deniedReadOfArchiveIsNotUnsigned() {
+        File denied =
+                new File("denied.jar") {
+                    private static final long serialVersionUID = 1L;
+
+                    @Override
+                    public String getPath() {
+                        throw new SecurityException("The read is denied");
+                    }
+                };
+
+        SecurityUtils.getSignerChains(denied);
+    }
+
+    @Test
+    public void repeatedEmptyDirectoryKeepsCertificates() throws Exception {
+        byte[] signed = SignedJars.resource("signed-rsa.jar");
+        byte[] first = SignedJars.add(signed, "empty/one/", new byte[0]);
+        byte[] second = SignedJars.add(first, "empty/two/", new byte[0]);
+        String text = new String(second, StandardCharsets.ISO_8859_1);
+        byte[] repeated =
+                text.replace("empty/two/", "empty/one/").getBytes(StandardCharsets.ISO_8859_1);
+
+        assertNotNull(certificates(repeated));
+        assertNotNull(SecurityUtils.getCertificates(repeated, TRUST_ALL));
+    }
+
+    @Test
+    public void onlyVerifiedEntriesAreRecorded() throws Exception {
+        byte[] signed = SignedJars.resource("signed-rsa.jar");
+        byte[] extra = SignedJars.add(signed, "META-INF/extra.txt", bytes("extra"));
+        File file = SignedJars.write(folder.getRoot(), extra);
+        JarDigests digests = new JarDigests();
+
+        List<List<X509Certificate>> chains = SecurityUtils.getSignerChains(file, digests);
+
+        assertEquals(1, chains.size());
+        for (String name :
+                new String[] {
+                    "META-INF/MANIFEST.MF", "META-INF/ONE.SF", "META-INF/ONE.RSA", DATA
+                }) {
+            assertTrue(name, digests.matches(name, SignedJars.entry(signed, name)));
+        }
+        assertFalse(digests.matches("META-INF/extra.txt", bytes("extra")));
     }
 
     @Test
@@ -270,6 +425,36 @@ public class SecurityUtilsSignerTest {
         assertEquals(1, chains.get(0).size());
         assertNull(certificates(forged, trustRoot));
         assertNull(SecurityUtils.getCertificates(forged, trustRoot));
+    }
+
+    /** Removes the content of a DER element, and corrects the lengths of the elements around it. */
+    private static byte[] removeContent(byte[] der, int content, int count) {
+        byte[] result = new byte[der.length - count];
+        System.arraycopy(der, 0, result, 0, content);
+        System.arraycopy(der, content + count, result, content, result.length - content);
+
+        for (int element = 0; element < content; ) {
+            int lengthBytes = der[element + 1] < 0 ? der[element + 1] & 0x7F : 0;
+            int start = element + 2 + lengthBytes;
+            int length = lengthBytes == 0 ? der[element + 1] : 0;
+            for (int i = element + 2; i < start; i++) {
+                length = length << 8 | der[i] & 0xFF;
+            }
+
+            if (start + length <= content) {
+                element = start + length;
+            } else {
+                int newLength = length - count;
+                result[start - 1] = (byte) newLength;
+                if (lengthBytes > 1) {
+                    result[start - 2] = (byte) (newLength >> 8);
+                }
+                boolean constructed = (der[element] & 0x20) != 0;
+                element = constructed ? start : content;
+            }
+        }
+
+        return result;
     }
 
     private Certificate[] certificates(byte[] jar) throws IOException {

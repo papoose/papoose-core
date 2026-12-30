@@ -727,14 +727,24 @@ public class BundleController implements Bundle {
                 file = name.substring(name.lastIndexOf('/') + 1, name.length());
             }
 
-            Enumeration<URL> entries =
-                    getCurrentGeneration().getArchiveStore().findEntries(path, file, true, false);
-
-            if (entries != null && entries.hasMoreElements()) {
-                return entries.nextElement();
-            } else {
+            ArchiveStore archiveStore = getCurrentGeneration().getArchiveStore();
+            Enumeration<URL> entries = archiveStore.findEntries(path, file, true, false);
+            if (entries == null) {
                 return null;
             }
+
+            // In a signed bundle, only a name with a final slash gives such a directory.
+            while (entries.hasMoreElements()) {
+                URL entry = entries.nextElement();
+                String entryName = entry.getPath().substring(1);
+                if (name.endsWith("/")
+                        || !entryName.endsWith("/")
+                        || !archiveStore.isUnverifiedDirectory(entryName)) {
+                    return entry;
+                }
+            }
+
+            return null;
         } catch (SecurityException se) {
             LOGGER.log(Level.WARNING, "Insufficient permission", se);
             return null;

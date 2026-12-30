@@ -5,6 +5,7 @@ package org.papoose.framework.launch;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -41,6 +42,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,6 +62,7 @@ import javax.security.auth.x500.X500Principal;
 /** Tests the signers that the framework gives for signed bundles. */
 public class SignedBundleTest {
     private static final String MANIFEST = "META-INF/MANIFEST.MF";
+    private static final String[] STORE_TYPES = {"FILE", "MEMORY"};
     private static final String[] SECOND_MANIFESTS = {
         "meta-inf/manifest.mf",
         "META-INF/Manifest.mf",
@@ -326,6 +330,365 @@ public class SignedBundleTest {
         }
     }
 
+    @Test(timeout = 60000)
+    public void unsignedClassWithDirectoryNameHasNoSigner() throws Exception {
+        byte[] signed = bytes(fixture("signed-classes.jar"));
+        String name = classPath(RootType.class) + "/";
+        byte[] jar = insert(signed, Integer.MAX_VALUE, name, classBytes(RootType.class));
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:directory", stream(jar));
+
+            Certificate[] certificates = certificates(bundle, RootType.class.getName());
+
+            assertTrue(storeType, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).isEmpty());
+            assertNull(storeType, certificates);
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void emptyDirectoryKeepsBundleSigned() throws Exception {
+        for (String name : new String[] {"META-INF/", "META-INF/sub/", "com/acme/empty/"}) {
+            byte[] signed = bytes(fixture("signed-classes.jar"));
+            byte[] jar = insert(signed, Integer.MAX_VALUE, name, new byte[0]);
+
+            assertVerifiedManifestIsUsed(name, jar);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void bundleWhoseDirectoryGivesOtherManifestIsUnsigned() throws Exception {
+        Map<String, byte[]> entries = entries(bytes(fixture("signed-classes.jar")));
+        byte[] verified = entries.put(MANIFEST, forgedManifest());
+        String other = "META-INF/X";
+        byte[] jar = insert(zip(entries), 3, other, verified);
+        byte[] exchanged = exchangeInDirectory(jar, MANIFEST, other);
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+
+            Map<?, ?> signers = signers(context, exchanged, Bundle.SIGNERS_ALL);
+
+            assertTrue(storeType, signers.isEmpty());
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void bundleWhoseDirectoryGivesOtherNameIsUnsigned() throws Exception {
+        byte[] signed = bytes(fixture("signed-classes.jar"));
+        String name = "META-INF/data.txt";
+        byte[] jar = insert(signed, Integer.MAX_VALUE, name, new byte[] {1});
+        String text = new String(jar, StandardCharsets.ISO_8859_1);
+        int central = text.lastIndexOf(name);
+        String renamed = text.substring(0, central) + "META-INF/DATA.txt";
+        byte[] changed =
+                (renamed + text.substring(central + name.length()))
+                        .getBytes(StandardCharsets.ISO_8859_1);
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+
+            Map<?, ?> signers = signers(context, changed, Bundle.SIGNERS_ALL);
+
+            assertTrue(storeType, signers.isEmpty());
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void unverifiedEntryOfSignedBundleIsNotReadable() throws Exception {
+        String verifiedName = "meta-inf/manifest.mf";
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        for (Map.Entry<String, byte[]> entry :
+                entries(bytes(fixture("signed-classes.jar"))).entrySet()) {
+            String name = entry.getKey();
+            entries.put(MANIFEST.equals(name) ? verifiedName : name, entry.getValue());
+        }
+        entries.put(MANIFEST, forgedManifest());
+        entries.put("META-INF/data.txt/", new byte[] {1});
+        byte[] jar = zip(entries);
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:unverified", stream(jar));
+
+            byte[] verified;
+            try (InputStream in = bundle.getEntry(verifiedName).openStream()) {
+                verified = bytes(in);
+            }
+
+            assertEquals(storeType, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+            assertArrayEquals(storeType, entries.get(verifiedName), verified);
+            assertNotReadable(storeType, bundle.getEntry(MANIFEST));
+            assertNotReadable(storeType, bundle.getResource(MANIFEST));
+            assertNull(storeType, bundle.getEntry("META-INF/data.txt"));
+            assertNull(storeType, bundle.getResource("META-INF/data.txt"));
+            assertNotReadable(storeType, bundle.getEntry("META-INF/data.txt/"));
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void verifiedEntryIsReadableIfDirectoryHasItsName() throws Exception {
+        Map<String, byte[]> entries = entries(bytes(fixture("signed-classes.jar")));
+        byte[] verified = entries.get("META-INF/ONE.SF");
+        for (int position : new int[] {1, Integer.MAX_VALUE}) {
+            byte[] jar = insert(zip(entries), position, "META-INF/ONE.SF/", new byte[0]);
+
+            for (String storeType : STORE_TYPES) {
+                BundleContext context = start(storeType, new HashMap<>());
+                Bundle bundle = context.installBundle("test:shadow", stream(jar));
+
+                byte[] content;
+                try (InputStream in = bundle.getResource("META-INF/ONE.SF").openStream()) {
+                    content = bytes(in);
+                }
+
+                assertArrayEquals(storeType, verified, content);
+
+                stop();
+            }
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void directoryDoesNotHideVerifiedClass() throws Exception {
+        String name = classPath(ROOT_CLASS);
+        byte[] signed = bytes(fixture("signed-classes.jar"));
+        byte[] jar = insert(signed, 3, name + "/", new byte[0]);
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:hidden", stream(jar));
+
+            assertEquals(storeType, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+            assertEquals(storeType, 1, certificates(bundle, ROOT_CLASS).length);
+            byte[] content;
+            try (InputStream in = bundle.getEntry(name).openStream()) {
+                content = bytes(in);
+            }
+            assertArrayEquals(storeType, entries(signed).get(name), content);
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void emptyDirectoryDoesNotReplaceContentOfNestedJar() throws Exception {
+        String name = "com/acme/policy.txt";
+        byte[] policy = "deny".getBytes(StandardCharsets.UTF_8);
+        String className = NestedType.class.getName();
+        Map<String, byte[]> nestedEntries = new LinkedHashMap<>();
+        nestedEntries.put(name, policy);
+        nestedEntries.put(classPath(className), classBytes(NestedType.class));
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("nested.jar", zip(nestedEntries));
+        byte[] signed = sign(bytes(jar(nestedManifest(), entries)));
+        byte[] first = insert(signed, Integer.MAX_VALUE, name + "/", new byte[0]);
+        byte[] jar = insert(first, Integer.MAX_VALUE, classPath(className) + "/", new byte[0]);
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:replaced", stream(jar));
+
+            byte[] content;
+            try (InputStream in = bundle.getResource(name).openStream()) {
+                content = bytes(in);
+            }
+
+            assertArrayEquals(storeType, policy, content);
+            assertEquals(storeType, 1, certificates(bundle, className).length);
+            assertEquals(storeType, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void emptyDirectoryDoesNotReplaceRemovedFile() throws Exception {
+        String library = "lib/libacme.so";
+        String classFile = classPath(ROOT_CLASS);
+        Map<String, byte[]> entries = entries(bytes(fixture("signed-classes.jar")));
+        entries.remove(library);
+        entries.remove(classFile);
+        entries.put(library + "/", new byte[0]);
+        entries.put(classFile + "/", new byte[0]);
+        byte[] jar = zip(entries);
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:removed", stream(jar));
+
+            assertEquals(storeType, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+            assertNull(storeType, bundle.getResource(library));
+            assertNull(storeType, bundle.getEntry(library));
+            assertNull(storeType, bundle.getEntry("lib//libacme.so"));
+            assertNull(storeType, bundle.getEntry("lib/libacme.s*"));
+            assertNull(storeType, bundle.getResource(classFile));
+            assertNotLoaded(bundle, ROOT_CLASS);
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void directoriesOfSignedBundleAreAvailable() throws Exception {
+        byte[] signed = bytes(fixture("signed-classes.jar"));
+        byte[] jar = insert(signed, Integer.MAX_VALUE, "empty/", new byte[0]);
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:directories", stream(jar));
+
+            assertEquals(storeType, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+            assertNotNull(storeType, bundle.findEntries("/", "empty", false));
+            assertNull(storeType, bundle.getEntry("empty"));
+            assertNull(storeType, bundle.getEntry("/empty"));
+            for (String name : new String[] {"empty/", "com/acme/root/", "com/acme/root"}) {
+                for (URL url : new URL[] {bundle.getResource(name), bundle.getEntry(name)}) {
+                    try (InputStream in = url.openStream()) {
+                        assertEquals(storeType + " " + name, -1, in.read());
+                    }
+                }
+            }
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void directoryWithNameOfSignedFileIsReadable() throws Exception {
+        byte[] content = {1};
+        Map<String, byte[]> nestedEntries = new LinkedHashMap<>();
+        nestedEntries.put("notice", content);
+        nestedEntries.put("notice/", new byte[0]);
+        nestedEntries.put("notice/b.txt", content);
+        nestedEntries.put("empty", content);
+        nestedEntries.put("empty/", new byte[0]);
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("license", content);
+        entries.put("license/", new byte[0]);
+        entries.put("license/a.txt", content);
+        entries.put("nested.jar", zip(nestedEntries));
+        byte[] signed = sign(bytes(jar(nestedManifest(), entries)));
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:names", stream(signed));
+
+            assertEquals(storeType, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+            for (String name : new String[] {"license", "notice", "empty"}) {
+                try (InputStream in = bundle.getResource(name).openStream()) {
+                    assertArrayEquals(storeType + " " + name, content, bytes(in));
+                }
+                try (InputStream in = bundle.getResource(name + "/").openStream()) {
+                    assertEquals(storeType + " " + name, -1, in.read());
+                }
+            }
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void bundleWithInvalidLocalHeaderNameIsReadable() throws Exception {
+        byte[] jar = bytes(fixture("signed-classes.jar"));
+        jar[new String(jar, StandardCharsets.ISO_8859_1).indexOf("lib/libacme.so")] = (byte) 0xFF;
+        BundleContext context = start("FILE", new HashMap<>());
+        Bundle bundle = context.installBundle("test:invalid", stream(jar));
+
+        assertNotNull(bundle.getEntry("com/acme/root"));
+        assertNotNull(bundle.getResource("com/acme/root"));
+        assertNull(certificates(bundle, ROOT_CLASS));
+    }
+
+    @Test(timeout = 60000)
+    public void emptiedClassWithNameOfDirectoryIsNotReadable() throws Exception {
+        String name = classPath(ROOT_CLASS);
+        byte[] signed = bytes(fixture("signed-classes.jar"));
+        byte[] jar = insert(signed, Integer.MAX_VALUE, name + "/", new byte[0]);
+        int data = new String(jar, StandardCharsets.ISO_8859_1).indexOf(name) + name.length();
+        byte[] emptyDeflateStream = {3, 0};
+        BundleContext context = start("FILE", new HashMap<>());
+        Bundle bundle = context.installBundle("test:emptied", stream(jar));
+        assertEquals(1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+
+        List<Path> archives = storedJars();
+        for (Path archive : archives) {
+            byte[] content = Files.readAllBytes(archive);
+            if (Arrays.equals(jar, content)) {
+                System.arraycopy(emptyDeflateStream, 0, content, data, 2);
+                Files.write(archive, content, StandardOpenOption.WRITE);
+            }
+        }
+
+        assertNotReadable("FILE", bundle.getResource(name));
+    }
+
+    @Test(timeout = 60000)
+    public void classOfUnverifiedNestedJarIsNotLoaded() throws Exception {
+        String name = "META-INF/nested.jar";
+        Map<String, byte[]> nestedEntries = new LinkedHashMap<>();
+        nestedEntries.put(classPath(NestedType.class), classBytes(NestedType.class));
+        Manifest manifest = manifest("org.papoose.test.unverified");
+        manifest.getMainAttributes().putValue("Bundle-ClassPath", ".," + name);
+        byte[] signed = sign(bytes(jar(manifest, new LinkedHashMap<>())));
+        byte[] jar = insert(signed, Integer.MAX_VALUE, name, zip(nestedEntries));
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+
+            Bundle bundle = context.installBundle("test:unverified", stream(jar));
+
+            assertEquals(storeType, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+            assertNull(storeType, bundle.getResource(classPath(NestedType.class)));
+            assertNotReadable(storeType, bundle.getEntry(name));
+            assertNotLoaded(bundle, NestedType.class.getName());
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void nestedJarWithTwoManifestsWorksInSignedBundle() throws Exception {
+        String otherName = "META-INF/MANIFEST.MX";
+        Map<String, byte[]> nestedEntries = new LinkedHashMap<>();
+        nestedEntries.put(MANIFEST, titleManifest("first"));
+        nestedEntries.put(otherName, titleManifest("last"));
+        nestedEntries.put(classPath(NestedType.class), classBytes(NestedType.class));
+        String text = new String(zip(nestedEntries), StandardCharsets.ISO_8859_1);
+        byte[] nested = text.replace(otherName, MANIFEST).getBytes(StandardCharsets.ISO_8859_1);
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("nested.jar", nested);
+        byte[] unsigned = bytes(jar(nestedManifest(), entries));
+        byte[] signed = sign(unsigned);
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+            Bundle bundle = context.installBundle("test:nested", stream(unsigned));
+            Class<?> unsignedType = bundle.loadClass(NestedType.class.getName());
+            bundle.uninstall();
+            bundle = context.installBundle("test:nested", stream(signed));
+
+            Class<?> signedType = bundle.loadClass(NestedType.class.getName());
+
+            assertEquals(storeType, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+            assertEquals(
+                    storeType,
+                    unsignedType.getPackage().getImplementationTitle(),
+                    signedType.getPackage().getImplementationTitle());
+
+            stop();
+        }
+    }
+
     /** A class at the root of a test bundle. */
     public static class RootType {}
 
@@ -348,6 +711,101 @@ public class SignedBundleTest {
 
             stop();
         }
+    }
+
+    private static void assertNotReadable(String message, URL url) {
+        try (InputStream in = url.openStream()) {
+            fail(message + " gives " + bytes(in).length + " bytes of " + url);
+        } catch (IOException ioe) {
+            // The store rejects content that the signer check did not verify.
+        }
+    }
+
+    private static byte[] titleManifest(String title) throws IOException {
+        Manifest manifest = manifest("org.papoose.test.title");
+        manifest.getMainAttributes().putValue("Implementation-Title", title);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        manifest.write(bytes);
+
+        return bytes.toByteArray();
+    }
+
+    /** Signs a jar with a new key. */
+    private byte[] sign(byte[] jar) throws Exception {
+        Path directory = storage.newFolder().toPath();
+        Path file = directory.resolve("bundle.jar");
+        String keyStore = directory.resolve("keys.jks").toString();
+        Files.write(file, jar);
+
+        run(
+                "keytool",
+                "-genkeypair",
+                "-keystore",
+                keyStore,
+                "-storepass",
+                "changeit",
+                "-keypass",
+                "changeit",
+                "-alias",
+                "test",
+                "-keyalg",
+                "RSA",
+                "-dname",
+                SIGNER_ONE.getName());
+        run("jarsigner", "-keystore", keyStore, "-storepass", "changeit", file.toString(), "test");
+
+        return Files.readAllBytes(file);
+    }
+
+    /** Runs a tool of the JDK. */
+    private void run(String tool, String... arguments) throws Exception {
+        // On Java 8, java.home is the jre directory of the JDK.
+        File home = new File(System.getProperty("java.home"));
+        File directory = "jre".equals(home.getName()) ? home.getParentFile() : home;
+        List<String> command = new ArrayList<>();
+        command.add(new File(directory, "bin/" + tool).getPath());
+        command.addAll(Arrays.asList(arguments));
+        File output = storage.newFile();
+        ProcessBuilder builder = new ProcessBuilder(command);
+        builder.redirectErrorStream(true);
+        builder.redirectOutput(output);
+
+        int status = builder.start().waitFor();
+
+        String log = new String(Files.readAllBytes(output.toPath()), StandardCharsets.UTF_8);
+        assertEquals(log, 0, status);
+    }
+
+    /**
+     * Exchanges the checksums, the sizes and the offsets of two entries in the central directory.
+     */
+    private static byte[] exchangeInDirectory(byte[] jar, String first, String second) {
+        ByteBuffer in = ByteBuffer.wrap(jar).order(ByteOrder.LITTLE_ENDIAN);
+        byte[] result = jar.clone();
+        int firstHeader = directoryHeader(in, first);
+        int secondHeader = directoryHeader(in, second);
+
+        System.arraycopy(jar, firstHeader + 16, result, secondHeader + 16, 12);
+        System.arraycopy(jar, secondHeader + 16, result, firstHeader + 16, 12);
+        System.arraycopy(jar, firstHeader + 42, result, secondHeader + 42, 4);
+        System.arraycopy(jar, secondHeader + 42, result, firstHeader + 42, 4);
+
+        return result;
+    }
+
+    private static int directoryHeader(ByteBuffer jar, String name) {
+        int end = jar.capacity() - 22;
+        int header = jar.getInt(end + 16);
+        while (header < end) {
+            int nameLength = jar.getShort(header + 28);
+            String found = new String(jar.array(), header + 46, nameLength, StandardCharsets.UTF_8);
+            if (name.equals(found)) {
+                return header;
+            }
+            header += 46 + nameLength + jar.getShort(header + 30) + jar.getShort(header + 32);
+        }
+
+        throw new IllegalArgumentException("Missing entry " + name);
     }
 
     private static byte[] forgedManifest() throws IOException {
@@ -412,24 +870,24 @@ public class SignedBundleTest {
                     type.getProtectionDomain().getCodeSource().getCertificates();
             fail("Loaded " + instance + " class with " + certificates.length + " certificates");
         } catch (ClassNotFoundException cnfe) {
-            // The file store rejects the changed class.
+            // The bundle does not give the class.
         }
     }
 
     /** Changes the classes of each JAR file below the storage directory in place. */
     private void changeStoredArchives() throws IOException {
-        List<Path> files;
-        try (Stream<Path> paths = Files.walk(storage.getRoot().toPath())) {
-            files =
-                    paths.filter(path -> path.toString().endsWith(".jar"))
-                            .collect(Collectors.toList());
-        }
-
-        for (Path file : files) {
+        for (Path file : storedJars()) {
             String content = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
             byte[] changed =
                     content.replace("original", "modified").getBytes(StandardCharsets.ISO_8859_1);
             Files.write(file, changed, StandardOpenOption.WRITE);
+        }
+    }
+
+    private List<Path> storedJars() throws IOException {
+        try (Stream<Path> paths = Files.walk(storage.getRoot().toPath())) {
+            return paths.filter(path -> path.toString().endsWith(".jar"))
+                    .collect(Collectors.toList());
         }
     }
 
@@ -517,7 +975,13 @@ public class SignedBundleTest {
     }
 
     private static String classPath(Class<?> type) {
-        return type.getName().replace('.', '/') + ".class";
+        String className = type.getName();
+
+        return classPath(className);
+    }
+
+    private static String classPath(String className) {
+        return className.replace('.', '/') + ".class";
     }
 
     private static byte[] classBytes(Class<?> type) throws IOException {

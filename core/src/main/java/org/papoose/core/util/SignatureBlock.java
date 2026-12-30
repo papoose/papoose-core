@@ -219,7 +219,11 @@ final class SignatureBlock {
         } catch (IllegalArgumentException e) {
             throw new SignatureException("Malformed issuer name", e);
         }
-        BigInteger serial = new BigInteger(serialElement.content());
+        byte[] serialContent = serialElement.content();
+        if (serialContent.length == 0) {
+            throw new SignatureException("Malformed serial number");
+        }
+        BigInteger serial = new BigInteger(serialContent);
 
         for (X509Certificate certificate : certificates) {
             if (issuer.equals(certificate.getIssuerX500Principal())
