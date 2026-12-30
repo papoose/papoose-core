@@ -11,6 +11,7 @@ import org.papoose.core.util.ToStringCreator;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -20,6 +21,8 @@ public class Solution {
     private final List<FragmentGeneration> fragments;
     private final Set<Wire> wires;
     private final List<RequiredBundleWrapper> requiredBundles;
+    private final Set<BundleGeneration> requiredGenerations;
+    private final Set<BundleGeneration> reExportedGenerations;
 
     /**
      * Creates a solution. The solution keeps unmodifiable copies of the fragment list, the wire set
@@ -36,6 +39,50 @@ public class Solution {
             List<FragmentGeneration> fragments,
             Set<Wire> wires,
             List<RequiredBundleWrapper> requiredBundles) {
+        this(
+                bundle,
+                fragments,
+                wires,
+                requiredBundles,
+                generations(requiredBundles, false),
+                generations(requiredBundles, true));
+    }
+
+    private static Set<BundleGeneration> generations(
+            List<RequiredBundleWrapper> requiredBundles, boolean reExportsOnly) {
+        if (requiredBundles == null) {
+            throw new IllegalArgumentException("Required bundles cannot be null");
+        }
+
+        Set<BundleGeneration> result = new LinkedHashSet<>();
+        for (RequiredBundleWrapper wrapper : requiredBundles) {
+            if (!reExportsOnly || wrapper.isReExport()) {
+                Wire wire = wrapper.getWire();
+                result.add(wire.getBundleGeneration());
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Creates a solution with the required generations in search order. A required generation can
+     * have no package wires of its own.
+     *
+     * @param bundle the bundle generation that this solution resolves
+     * @param fragments the fragments to attach to the bundle
+     * @param wires the wires for the package imports of the bundle
+     * @param requiredBundles the wires to the packages of the required bundles
+     * @param requiredGenerations the generations that the bundle requires
+     * @param reExportedGenerations the generations that the bundle re-exports, in re-export order
+     * @throws IllegalArgumentException if an argument is {@code null}
+     */
+    public Solution(
+            BundleGeneration bundle,
+            List<FragmentGeneration> fragments,
+            Set<Wire> wires,
+            List<RequiredBundleWrapper> requiredBundles,
+            Set<BundleGeneration> requiredGenerations,
+            Set<BundleGeneration> reExportedGenerations) {
         if (bundle == null) {
             throw new IllegalArgumentException("Bundle cannot be null");
         }
@@ -48,11 +95,18 @@ public class Solution {
         if (requiredBundles == null) {
             throw new IllegalArgumentException("Required bundles cannot be null");
         }
+        if (requiredGenerations == null || reExportedGenerations == null) {
+            throw new IllegalArgumentException("Required generations cannot be null");
+        }
 
         this.bundle = bundle;
         this.fragments = Collections.unmodifiableList(new ArrayList<>(fragments));
         this.wires = Collections.unmodifiableSet(new HashSet<>(wires));
         this.requiredBundles = Collections.unmodifiableList(new ArrayList<>(requiredBundles));
+        this.requiredGenerations =
+                Collections.unmodifiableSet(new LinkedHashSet<>(requiredGenerations));
+        this.reExportedGenerations =
+                Collections.unmodifiableSet(new LinkedHashSet<>(reExportedGenerations));
     }
 
     /**
@@ -89,6 +143,24 @@ public class Solution {
      */
     public List<RequiredBundleWrapper> getRequiredBundles() {
         return requiredBundles;
+    }
+
+    /**
+     * Returns the required generations, including the generations that export no packages.
+     *
+     * @return an unmodifiable set in search order
+     */
+    public Set<BundleGeneration> getRequiredGenerations() {
+        return requiredGenerations;
+    }
+
+    /**
+     * Returns the generations that this bundle re-exports.
+     *
+     * @return an unmodifiable set in re-export order
+     */
+    public Set<BundleGeneration> getReExportedGenerations() {
+        return reExportedGenerations;
     }
 
     @Override

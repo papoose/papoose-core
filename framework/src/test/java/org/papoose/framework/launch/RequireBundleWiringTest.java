@@ -8,13 +8,16 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.papoose.framework.launch.TestBundles.jar;
 import static org.papoose.framework.launch.TestBundles.jarWithEntries;
 import static org.papoose.framework.launch.TestBundles.jarWithEntry;
 import static org.papoose.framework.launch.TestBundles.manifest;
+import static org.papoose.framework.launch.TestBundles.packageAdmin;
 import static org.papoose.framework.launch.TestBundles.read;
+import static org.papoose.framework.launch.TestBundles.refreshAndWait;
 
 import com.acme.fixture.Marker;
 import com.acme.fixture.fragment.FragmentMarker;
@@ -99,6 +102,101 @@ public class RequireBundleWiringTest {
         assertSame(
                 second.loadClass(FragmentMarker.class.getName()),
                 requirer.loadClass(FragmentMarker.class.getName()));
+    }
+
+    /** A private requirement does not re-export the packages that it makes available. */
+    @Test(timeout = 60000)
+    public void requiringBundleGetsReExportOfBundleResolvedWithIt() throws Exception {
+        Bundle exporter = installExporter("exporter", Marker.class);
+        install("bridge", "exporter;visibility:=reexport", null, NO_ENTRIES);
+        Bundle requirer = install("requirer", "bridge", null, NO_ENTRIES);
+
+        requirer.start();
+
+        String name = Marker.class.getName();
+        assertSame(exporter.loadClass(name), requirer.loadClass(name));
+
+        Bundle client = install("client", "requirer", null, NO_ENTRIES);
+        client.start();
+        assertThrows(ClassNotFoundException.class, () -> client.loadClass(name));
+    }
+
+    /**
+     * Only the re-exported packages of a resolved bundle are visible through a second re-export.
+     */
+    @Test(timeout = 60000)
+    public void requiringBundleGetsOnlyReExportsOfResolvedBundle() throws Exception {
+        Bundle exporter = installExporter("exporter", Marker.class);
+        installExporter("hidden", FragmentMarker.class);
+        Bundle bridge = install("bridge", "exporter;visibility:=reexport,hidden", null, NO_ENTRIES);
+        bridge.start();
+        install("second", "exporter,bridge;visibility:=reexport", null, NO_ENTRIES);
+        Bundle requirer = installRequirer("second");
+
+        requirer.start();
+
+        String name = Marker.class.getName();
+        assertSame(exporter.loadClass(name), requirer.loadClass(name));
+        String hidden = FragmentMarker.class.getName();
+        assertThrows(ClassNotFoundException.class, () -> requirer.loadClass(hidden));
+    }
+
+    /** A bundle that resolves during a dynamic import can use the re-exports of the importer. */
+    @Test(timeout = 60000)
+    public void dynamicImportKeepsTheReExportsOfTheImporter() throws Exception {
+        Bundle exporter = installExporter("exporter", Marker.class);
+        Bundle importer = installDynamicImporter("exporter;visibility:=reexport");
+        importer.start();
+        String packageName = FragmentMarker.class.getPackage().getName();
+        Bundle requirer =
+                install("requirer", "importer", packageName, NO_ENTRIES, FragmentMarker.class);
+
+        String importedName = FragmentMarker.class.getName();
+        Class<?> imported = importer.loadClass(importedName);
+        assertEquals(Bundle.RESOLVED, requirer.getState());
+        assertSame(requirer.loadClass(importedName), imported);
+
+        String name = Marker.class.getName();
+        assertSame(exporter.loadClass(name), requirer.loadClass(name));
+    }
+
+    /** A refresh of a bundle that stops a re-export removes the package from its clients. */
+    @Test(timeout = 60000)
+    public void refreshRemovesReExportFromRequirer() throws Exception {
+        installCycleMember("exporter", null, "test.resources");
+        Bundle bridge = install("bridge", "exporter;visibility:=reexport", null, NO_ENTRIES);
+        bridge.start();
+        Bundle requirer = installRequirer("bridge");
+        requirer.start();
+
+        String resource = "test/resources/resource.txt";
+        assertNotNull(requirer.getResource(resource));
+
+        Manifest replacement = manifest("bridge", "1.1.0");
+        Attributes attributes = replacement.getMainAttributes();
+        attributes.putValue("Require-Bundle", "exporter");
+        InputStream bundleJar = jar(replacement);
+        bridge.update(bundleJar);
+        PackageAdmin admin = packageAdmin(context);
+        assertTrue(refreshAndWait(context, admin, new Bundle[] {bridge}));
+
+        assertNotNull(bridge.getResource(resource));
+        assertNull(requirer.getResource(resource));
+    }
+
+    /** A search through a cycle of re-exports visits each bundle once in depth-first order. */
+    @Test(timeout = 60000)
+    public void reExportCycleKeepsRequireBundleOrder() throws Exception {
+        install("a", "b;visibility:=reexport", null, NO_ENTRIES);
+        installCycleMember("b", "a;visibility:=reexport,c;visibility:=reexport", "test.resources");
+        installCycleMember("c", null, "test.resources");
+        installCycleMember("d", null, "test.resources");
+        Bundle requirer = installRequirer("a,d");
+
+        requirer.start();
+
+        List<String> contents = readAll(requirer, "test/resources/resource.txt");
+        assertEquals(Arrays.asList("c", "b", "d"), contents);
     }
 
     @Test(timeout = 60000)

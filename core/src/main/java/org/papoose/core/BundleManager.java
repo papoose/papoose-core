@@ -701,12 +701,12 @@ public class BundleManager {
             exportedPackages.addAll(desc.getPackageNames());
         }
 
+        bundleGeneration.getRequiredBundles().addAll(solution.getRequiredGenerations());
         List<Wire> requiredBundles = new ArrayList<>();
         for (Solution.RequiredBundleWrapper wrapper : solution.getRequiredBundles()) {
             Wire wire = wrapper.getWire();
 
             requiredBundles.add(wire);
-            bundleGeneration.getRequiredBundles().add(wire.getBundleGeneration());
 
             if (wrapper.isReExport()) {
                 exportedPackages.add(wire.getPackageName());
@@ -772,6 +772,7 @@ public class BundleManager {
                                         archiveStores));
 
         classLoader.setFragmentLocations(fragmentLocations);
+        classLoader.setReExportedGenerations(solution.getReExportedGenerations());
         bundleGeneration.setClassLoader(classLoader);
 
         bundleGeneration.setState(Bundle.RESOLVED);
