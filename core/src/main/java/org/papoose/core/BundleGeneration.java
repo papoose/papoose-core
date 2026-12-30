@@ -30,6 +30,9 @@ public class BundleGeneration extends Generation {
     /** The write lock of this generation guards this field. */
     private boolean activating;
 
+    /** The write lock of this generation guards this field. */
+    private boolean resolvingForStart;
+
     /**
      * Creates a bundle generation.
      *
@@ -135,6 +138,26 @@ public class BundleGeneration extends Generation {
      */
     void setActivating(boolean activating) {
         this.activating = activating;
+    }
+
+    /**
+     * Tells if a start of this generation resolves the bundle at this time. The caller holds the
+     * write lock of this generation.
+     *
+     * @return {@code true} if the resolution is in progress
+     */
+    boolean isResolvingForStart() {
+        return resolvingForStart;
+    }
+
+    /**
+     * Records if a start of this generation resolves the bundle at this time. The caller holds the
+     * write lock of this generation.
+     *
+     * @param resolvingForStart {@code true} if the resolution is in progress
+     */
+    void setResolvingForStart(boolean resolvingForStart) {
+        this.resolvingForStart = resolvingForStart;
     }
 
     @Override

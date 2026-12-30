@@ -45,6 +45,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.Executor;
+import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.jar.Attributes;
 import java.util.logging.Level;
@@ -196,8 +197,9 @@ public class BundleController implements Bundle {
     public void stop(int options) throws BundleException {
         SecurityUtils.checkAdminPermission(this, AdminPermission.EXECUTE);
 
+        Lock changeLock;
         try {
-            lock.writeLock().lockInterruptibly();
+            changeLock = lockForChange();
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Request for stop interrupted", ie);
@@ -206,6 +208,12 @@ public class BundleController implements Bundle {
         try {
             if (currentGeneration.getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
+
+            if (holdsOnlyReadLock() && isResolvedForStart()) {
+                throw new BundleException(
+                        "Unable to stop a bundle before its activation",
+                        BundleException.STATECHANGE_ERROR);
             }
 
             if (!(currentGeneration instanceof BundleGeneration)) {
@@ -217,7 +225,7 @@ public class BundleController implements Bundle {
 
             framework.requestStop(bundleGeneration, options);
         } finally {
-            lock.writeLock().unlock();
+            changeLock.unlock();
         }
     }
 
@@ -235,8 +243,9 @@ public class BundleController implements Bundle {
     public void update(InputStream inputStream) throws BundleException {
         SecurityUtils.checkAdminPermission(this, AdminPermission.LIFECYCLE);
 
+        Lock changeLock;
         try {
-            lock.writeLock().lockInterruptibly();
+            changeLock = lockForChange();
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Request for update interrupted", ie);
@@ -251,7 +260,7 @@ public class BundleController implements Bundle {
 
             bundleManager.update(this, inputStream);
         } finally {
-            lock.writeLock().unlock();
+            changeLock.unlock();
         }
     }
 
@@ -259,8 +268,9 @@ public class BundleController implements Bundle {
     public void uninstall() throws BundleException {
         SecurityUtils.checkAdminPermission(this, AdminPermission.LIFECYCLE);
 
+        Lock changeLock;
         try {
-            lock.writeLock().lockInterruptibly();
+            changeLock = lockForChange();
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new BundleException("Request for update interrupted", ie);
@@ -269,6 +279,12 @@ public class BundleController implements Bundle {
         try {
             if (currentGeneration.getState() == UNINSTALLED) {
                 throw new IllegalStateException("This bundle is uninstalled");
+            }
+
+            if (holdsOnlyReadLock() && (!isLockedGeneration() || isResolvedForStart())) {
+                throw new BundleException(
+                        "Unable to uninstall a bundle while the thread uses it",
+                        BundleException.STATECHANGE_ERROR);
             }
 
             Papoose framework = getFramework();
@@ -280,8 +296,51 @@ public class BundleController implements Bundle {
 
             bundleManager.uninstall(this);
         } finally {
-            lock.writeLock().unlock();
+            changeLock.unlock();
         }
+    }
+
+    /**
+     * Takes the lock that a change of this bundle needs. This is the write lock, if the thread does
+     * not hold only the read lock. A thread that holds only the read lock can never get the write
+     * lock. Such a thread gets the read lock again. No other thread can hold the write lock at the
+     * same time, but other threads can hold the read lock.
+     *
+     * @return the lock, which the caller must unlock
+     * @throws InterruptedException if an interrupt stops the wait
+     */
+    private Lock lockForChange() throws InterruptedException {
+        Lock result = holdsOnlyReadLock() ? lock.readLock() : lock.writeLock();
+        result.lockInterruptibly();
+
+        return result;
+    }
+
+    /**
+     * Tells if the calling thread holds the read lock of this bundle, but not the write lock. For
+     * example, this is true for the thread that runs {@link #start(int)} or {@link
+     * #loadClass(String)}.
+     *
+     * @return {@code true} if the calling thread holds only the read lock
+     */
+    boolean holdsOnlyReadLock() {
+        return lock.getReadHoldCount() > 0 && !lock.isWriteLockedByCurrentThread();
+    }
+
+    /**
+     * Tells if the calling thread holds the write lock of the current generation. This is true for
+     * the thread that starts or stops this bundle.
+     */
+    private boolean isLockedGeneration() {
+        Generation generation = currentGeneration;
+
+        return generation instanceof BundleGeneration
+                && ((BundleGeneration) generation).isWriteLockedByCurrentThread();
+    }
+
+    /** Tells if the calling thread resolves this bundle for a start. */
+    private boolean isResolvedForStart() {
+        return isLockedGeneration() && ((BundleGeneration) currentGeneration).isResolvingForStart();
     }
 
     /** {@inheritDoc} */

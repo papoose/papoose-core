@@ -937,8 +937,8 @@ public class BundleManager {
      * @param options the options of {@link Bundle#start(int)}
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
      *     seconds, if an interrupt stops that wait, if the generation is {@code STOPPING}, if its
-     *     activation is in progress, if the resolution of the bundle fails, if the thread is
-     *     interrupted before the activation, or if the activation fails
+     *     activation is in progress, if the bundle is uninstalled, if the resolution of the bundle
+     *     fails, if the thread is interrupted before the activation, or if the activation fails
      */
     public void beginStart(BundleGeneration bundleGeneration, int options) throws BundleException {
         try {
@@ -965,6 +965,8 @@ public class BundleManager {
                         BundleException.STATECHANGE_ERROR);
             }
 
+            requireNotUninstalled(bundleGeneration);
+
             if (bundleGeneration.getState() == Bundle.ACTIVE) {
                 return;
             }
@@ -974,6 +976,7 @@ public class BundleManager {
 
             if (bundleGeneration.getState() == Bundle.INSTALLED) {
                 boolean resolved;
+                bundleGeneration.setResolvingForStart(true);
                 try {
                     resolved = resolveInstalled(bundleController);
                 } catch (BundleException be) {
@@ -981,6 +984,8 @@ public class BundleManager {
                         throw be;
                     }
                     throw new BundleException("Unable to resolve bundle", be);
+                } finally {
+                    bundleGeneration.setResolvingForStart(false);
                 }
                 if (!resolved) {
                     throw new BundleException("Unable to resolve bundle");
@@ -1027,12 +1032,14 @@ public class BundleManager {
      * <p>If the activator fails, the method removes the activator from the bundle controller. A
      * later stop of the bundle does not call the {@code stop} method of that activator. Then the
      * method sets the state to {@code STOPPING} and then to {@code RESOLVED}. It fires a {@code
-     * STOPPING} and a {@code STOPPED} bundle event.
+     * STOPPING} and a {@code STOPPED} bundle event. If the bundle is uninstalled during the
+     * activation, the method throws an exception. The bundle stays {@code UNINSTALLED}, and the
+     * method fires no more events.
      *
      * @param bundleGeneration the bundle generation to activate
      * @throws BundleException if the wait for the write lock of the generation takes more than 10
-     *     seconds, if an interrupt stops that wait, if the bundle is uninstalled during the {@code
-     *     STARTING} event, or if the method cannot load, create or start the bundle activator
+     *     seconds, if an interrupt stops that wait, if the bundle is uninstalled during the
+     *     activation, or if the method cannot load, create or start the bundle activator
      */
     public void performActivation(BundleGeneration bundleGeneration) throws BundleException {
         try {
@@ -1071,9 +1078,7 @@ public class BundleManager {
             bundleGeneration.setActivating(false);
         }
 
-        if (bundleGeneration.getState() == Bundle.UNINSTALLED) {
-            throw new BundleException("Bundle was uninstalled during its activation");
-        }
+        requireNotUninstalled(bundleGeneration);
 
         bundleGeneration.getClassLoader().setLazyActivation(false);
 
@@ -1089,6 +1094,8 @@ public class BundleManager {
                     bundleGeneration.setActivating(false);
                 }
             }
+
+            requireNotUninstalled(bundleGeneration);
 
             bundleGeneration.setState(Bundle.ACTIVE);
 
@@ -1114,15 +1121,26 @@ public class BundleManager {
 
         bundleController.setBundleActivator(null);
 
-        bundleGeneration.setState(Bundle.STOPPING);
+        if (bundleGeneration.getState() != Bundle.UNINSTALLED) {
+            bundleGeneration.setState(Bundle.STOPPING);
 
-        fireBundleEvent(new BundleEvent(BundleEvent.STOPPING, bundleController));
+            fireBundleEvent(new BundleEvent(BundleEvent.STOPPING, bundleController));
+        }
 
-        bundleGeneration.setState(Bundle.RESOLVED);
+        if (bundleGeneration.getState() != Bundle.UNINSTALLED) {
+            bundleGeneration.setState(Bundle.RESOLVED);
 
-        fireBundleEvent(new BundleEvent(BundleEvent.STOPPED, bundleController));
+            fireBundleEvent(new BundleEvent(BundleEvent.STOPPED, bundleController));
+        }
 
         throw new BundleException(error + " for " + bundleActivatorClassName, throwable);
+    }
+
+    private static void requireNotUninstalled(BundleGeneration generation) throws BundleException {
+        if (generation.getState() == Bundle.UNINSTALLED) {
+            throw new BundleException(
+                    "Unable to start an uninstalled bundle", BundleException.STATECHANGE_ERROR);
+        }
     }
 
     /**
@@ -1283,22 +1301,25 @@ public class BundleManager {
 
     /**
      * Uninstalls a bundle. If the current generation is {@code ACTIVE}, the method stops it first.
-     * A failure of the stop gives a framework {@code ERROR} event. The method tells the resolver to
-     * remove each generation that no bundle uses. A bundle uses a generation if it imports an
-     * export of the generation or of a fragment that is attached to the generation, or if one of
-     * its generations requires the generation through {@code Require-Bundle}. A host uses each
-     * fragment generation that is attached to it. For each removed generation, the method subtracts
-     * one from the reference count of each export that a wire of the generation uses. For each
-     * removed bundle generation, the method also detaches the attached fragments.
+     * A failure of the stop gives a framework {@code ERROR} event. If the calling thread activates
+     * the bundle at this time, the stop fails, and the method uninstalls the bundle. The activation
+     * then fails. The method tells the resolver to remove each generation that no bundle uses. A
+     * bundle uses a generation if it imports an export of the generation or of a fragment that is
+     * attached to the generation, or if one of its generations requires the generation through
+     * {@code Require-Bundle}. A host uses each fragment generation that is attached to it. For each
+     * removed generation, the method subtracts one from the reference count of each export that a
+     * wire of the generation uses. For each removed bundle generation, the method also detaches the
+     * attached fragments.
      *
      * <p>If no bundle uses a generation of the bundle, the method removes the bundle from this
      * bundle manager and from the store. Otherwise, the method marks the bundle store as
-     * uninstalled, and {@link #loadBundles()} removes it at the next launch of the framework. If
-     * the state of the current generation is {@code RESOLVED} after the stop, the method fires an
-     * {@code UNRESOLVED} bundle event. The method then sets the state to {@code UNINSTALLED} and
-     * fires an {@code UNINSTALLED} bundle event. Last, the method fires an {@code UNRESOLVED}
-     * bundle event for each detached fragment that has no host left. The current generation can be
-     * a fragment generation.
+     * uninstalled, and {@link #loadBundles()} removes it at the next launch of the framework. The
+     * method also marks the bundle store if the calling thread holds only the read lock of the
+     * bundle controller. Other threads can read the archive in this case. If the state of the
+     * current generation is {@code RESOLVED} after the stop, the method fires an {@code UNRESOLVED}
+     * bundle event. The method then sets the state to {@code UNINSTALLED} and fires an {@code
+     * UNINSTALLED} bundle event. Last, the method fires an {@code UNRESOLVED} bundle event for each
+     * detached fragment that has no host left. The current generation can be a fragment generation.
      *
      * @param bundle the bundle to uninstall
      * @throws BundleException if the wait for the write lock of the current bundle generation takes
@@ -1323,7 +1344,7 @@ public class BundleManager {
         }
 
         try {
-            if (currentGeneration.getState() == Bundle.ACTIVE) {
+            if (currentGeneration.getState() == Bundle.ACTIVE || isActivating(currentGeneration)) {
                 try {
                     beginStop((BundleGeneration) currentGeneration, 0);
                 } catch (Throwable throwable) {
@@ -1393,8 +1414,10 @@ public class BundleManager {
                 } else {
                     assert false;
                 }
+            }
 
-                removeBundleStore(bundleId);
+            if (remove && !bundleController.holdsOnlyReadLock()) {
+                removeBundleStore(bundleController.getBundleId());
             } else {
                 BundleStore bundleStore = bundleController.getBundleStore();
                 privileged(
@@ -1429,7 +1452,8 @@ public class BundleManager {
      *
      * <p>If the calling thread activates or stops the bundle at this time, the method throws an
      * exception and does not change the bundle. For example, this occurs if the {@code start} or
-     * {@code stop} method of a bundle activator updates its own bundle.
+     * {@code stop} method of a bundle activator updates its own bundle. The same applies if the
+     * calling thread holds only the read lock of the bundle controller.
      *
      * <p>The method takes these steps:
      *
@@ -1459,15 +1483,17 @@ public class BundleManager {
      * keeps the old generation as the current generation and starts it again as step 6 says. Then
      * the method throws the exception. The method fires no {@code UPDATED} event in this case.
      *
-     * <p>The method always closes the input stream. The caller holds the write lock of the bundle.
+     * <p>The method always closes the input stream. The caller holds a lock of the bundle
+     * controller.
      *
      * @param bundle the bundle to update
      * @param inputStream the stream of the new bundle archive, or {@code null}
      * @throws BundleException if the calling thread activates or stops the bundle at this time, if
-     *     the stop of step 1 fails, if the method cannot open the stream, if the new archive is not
-     *     a valid bundle, if an installed bundle of a different bundle has the same symbolic name
-     *     and version, or if the install fails. The method also throws this exception if an
-     *     interrupt stops the wait for the write lock of this bundle manager.
+     *     it holds only the read lock of the bundle controller, if the stop of step 1 fails, if the
+     *     method cannot open the stream, if the new archive is not a valid bundle, if an installed
+     *     bundle of a different bundle has the same symbolic name and version, or if the install
+     *     fails. The method also throws this exception if an interrupt stops the wait for the write
+     *     lock of this bundle manager.
      * @throws SecurityException if the caller does not have {@link AdminPermission#LIFECYCLE} for
      *     the bundle with the new generation
      */
@@ -1518,7 +1544,18 @@ public class BundleManager {
         return NO_RESTART;
     }
 
+    private static boolean isActivating(Generation generation) {
+        return generation instanceof BundleGeneration
+                && ((BundleGeneration) generation).isActivating();
+    }
+
     private void stopForUpdate(Generation generation) throws BundleException {
+        if (generation.getBundleController().holdsOnlyReadLock()) {
+            throw new BundleException(
+                    "Unable to update a bundle while the thread uses it",
+                    BundleException.STATECHANGE_ERROR);
+        }
+
         if (!(generation instanceof BundleGeneration)) {
             return;
         }
