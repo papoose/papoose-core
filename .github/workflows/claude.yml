@@ -1,0 +1,76 @@
+name: Claude
+
+# Runs Claude when a trusted user writes @claude in a PR or issue comment.
+# It uses issue_comment events and not pull_request events, so it also works
+# on PRs from forks. Only the owner, members and collaborators can start it.
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  claude:
+    if: |
+      github.repository_owner == 'papoose' && (
+        (github.event_name != 'pull_request_review' &&
+          contains(github.event.comment.body, '@claude') &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+        (github.event_name == 'pull_request_review' &&
+          contains(github.event.review.body, '@claude') &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Read-only contents: Claude can comment and review but cannot push.
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+      - name: Run Claude
+        id: claude
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          allow_fork_prs: "true"
+          # Do not allow commands that run PR code, such as mvnw test. A
+          # PR from a fork could read the API key from the job.
+          claude_args: |
+            --allowedTools "Skill,Bash(gh issue list:*),Bash(gh issue view:*),Bash(git log:*),Bash(git diff:*)"
+            --append-system-prompt "Follow CLAUDE.md, AGENTS.md and CODING_STANDARDS.md. Where they differ from these instructions, they win. Before you post a review, call the Skill tool with asd-ste100 and check the report. When you finish, remove the todo checklist from the comment. The comment then holds only the report. Post review findings as PR comments."
+      # The action hides the output of Claude. This step shows the skills
+      # that Claude can use at the start. It shows the names of the tools
+      # that Claude used and of the tools that the job denied. For a denied
+      # Bash call, it also shows the command. The command did not run. For
+      # each Skill call, it shows the name of the skill. For each Read call,
+      # it shows the path of the file. The step does not show other tool
+      # inputs, because the log is public.
+      - name: Show tool use
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          echo "Skills available at start:"
+          jq -r '.[] | select(.type == "system" and .subtype == "init") | .skills[]?' "$EXECUTION_FILE"
+          echo "Tools used:"
+          jq -r '.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") | .name' "$EXECUTION_FILE" | sort | uniq -c
+          echo "Tools denied:"
+          jq -r '.[] | select(.type == "result") | .permission_denials[]? | .tool_name' "$EXECUTION_FILE" | sort | uniq -c
+          echo "Denied Bash commands:"
+          jq -r '.[] | select(.type == "result") | .permission_denials[]? | select(.tool_name == "Bash") | .tool_input.command' "$EXECUTION_FILE"
+          echo "Skills used:"
+          jq -r '.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Skill") | .input.skill' "$EXECUTION_FILE"
+          echo "Files read:"
+          jq -r '.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Read") | .input.file_path' "$EXECUTION_FILE"
