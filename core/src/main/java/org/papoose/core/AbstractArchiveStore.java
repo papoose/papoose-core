@@ -41,6 +41,20 @@ import java.util.regex.Pattern;
  * headers, and the getters return the parsed values.
  */
 public abstract class AbstractArchiveStore implements ArchiveStore {
+    /** A path without quotes. A path can end with one {@code /}. */
+    private static final Pattern PATH =
+            Pattern.compile("/|/?[^/\"\\r\\n\\x00]+(?:/[^/\"\\r\\n\\x00]+)*+/?");
+
+    /**
+     * The value of a parameter: an extended token or a quoted string. Inside the quotes, a
+     * backslash escapes the next character.
+     */
+    private static final Pattern ARGUMENT =
+            Pattern.compile(
+                    "[A-Za-z0-9_\\-.]+"
+                            + "|\"[^\"\\\\\\r\\n\\x00]*+"
+                            + "(?:\\\\[^\\r\\n\\x00][^\"\\\\\\r\\n\\x00]*+)*+\"");
+
     private static final Set<String> NATIVE_CODE_PARAMETERS =
             new HashSet<>(
                     Arrays.asList(
@@ -86,7 +100,8 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
      *     a Bundle-ManifestVersion header has no Bundle-SymbolicName header, if the
      *     Bundle-SymbolicName header is not valid, if the Bundle-SymbolicName header or a clause of
      *     the Import-Package, Export-Package or DynamicImport-Package header of a legacy manifest
-     *     has a directive, or if a header has a value that the parse methods reject
+     *     has a directive, if the Import-Package or Export-Package header has a package that starts
+     *     with {@code java.}, or if a header has a value that the parse methods reject
      */
     protected AbstractArchiveStore(
             Papoose framework, long bundleId, int generation, Attributes attributes)
@@ -155,6 +170,8 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                     obtainBundleExportList(this.attributes, bundleSymbolicName, bundleVersion);
             this.bundleImportList = obtainBundleImportList(this.attributes);
         }
+
+        confirmNoJavaPackage(bundleImportList, bundleExportList);
 
         assert this.lazyActivationDescription != null;
     }
@@ -289,26 +306,88 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
     }
 
     /**
-     * Returns the entries of the Bundle-ClassPath header. The method trims each entry. If the
-     * header is absent, the method returns a list with the single entry {@code "."}.
+     * Returns the targets of the entries of the Bundle-ClassPath header, in header order. If the
+     * header is absent, the method returns a list with the single target {@code "."}.
+     *
+     * <p>The entries are separated by {@code ,} and the parts of an entry by {@code ;}, outside
+     * quotes. The first part of an entry is a target. A later part is a parameter if it has {@code
+     * =} or {@code :=} outside quotes, and the text before it is an extended token. The method
+     * ignores the parameters. Each other part is a target. The method removes the white space
+     * around each part, and then the quotes around a target. White space inside the quotes is part
+     * of the target. The target {@code /} becomes {@code .}, and the method removes a leading
+     * {@code /} from each other target.
      *
      * @param headers the main attributes of the bundle manifest
-     * @return the class path entries
-     * @throws BundleException this method does not throw this exception
+     * @return the class path targets
+     * @throws BundleException if the header has a quote that is not closed, an empty entry, an
+     *     empty part, a target after a parameter, a target that does not conform to the path syntax
+     *     of section 1.3.2 of the core specification, a parameter value that is neither an extended
+     *     token nor a quoted string, or an attribute or a directive that occurs more than once in
+     *     an entry. A target can end with one {@code /}, which that syntax does not permit.
      */
     protected static List<String> obtainBundleClasspath(Attributes headers) throws BundleException {
-        List<String> result;
+        List<String> result = new ArrayList<>();
 
-        if (headers.containsKey(Constants.BUNDLE_CLASSPATH)) {
-            String[] tokens = headers.getValue(Constants.BUNDLE_CLASSPATH).split(",");
-            result = new ArrayList<>(tokens.length);
-
-            for (String token : tokens) {
-                result.add(token.trim());
-            }
-        } else {
-            result = new ArrayList<>(1);
+        if (!headers.containsKey(Constants.BUNDLE_CLASSPATH)) {
             result.add(".");
+            return result;
+        }
+
+        String header = headers.getValue(Constants.BUNDLE_CLASSPATH);
+        if (hasUnclosedQuote(header)) {
+            throw new BundleException("Bundle-ClassPath has a quote that is not closed");
+        }
+
+        for (String entry : Util.split(header, ",")) {
+            boolean hasTarget = false;
+            Set<String> directiveNames = new HashSet<>();
+            Set<String> attributeNames = new HashSet<>();
+
+            for (String element : Util.split(entry, ";")) {
+                String part = element.trim();
+                if (part.isEmpty()) {
+                    throw new BundleException("Bundle-ClassPath has an empty part: " + header);
+                }
+
+                int equals = indexOfUnquotedEquals(part);
+                String name = equals < 0 ? "" : part.substring(0, equals).trim();
+                boolean directive = name.endsWith(":");
+                if (directive) {
+                    name = name.substring(0, name.length() - 1).trim();
+                }
+
+                if (hasTarget && SymbolicNameClause.EXTENDED.matcher(name).matches()) {
+                    String argument = part.substring(equals + 1).trim();
+                    if (!ARGUMENT.matcher(argument).matches()) {
+                        throw new BundleException(
+                                "Bundle-ClassPath parameter value is not valid: " + part);
+                    }
+
+                    Set<String> names = directive ? directiveNames : attributeNames;
+                    if (!names.add(name)) {
+                        throw new BundleException("Bundle-ClassPath duplicate parameter: " + part);
+                    }
+                    continue;
+                }
+
+                if (!directiveNames.isEmpty() || !attributeNames.isEmpty()) {
+                    throw new BundleException("Bundle-ClassPath target after a parameter: " + part);
+                }
+
+                String target = unquote(part);
+                if (!PATH.matcher(target).matches()) {
+                    throw new BundleException("Bundle-ClassPath target is not valid: " + part);
+                }
+
+                if ("/".equals(target)) {
+                    target = ".";
+                } else if (target.startsWith("/")) {
+                    target = target.substring(1);
+                }
+
+                result.add(target);
+                hasTarget = true;
+            }
         }
 
         return result;
@@ -436,12 +515,21 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         }
     }
 
+    /**
+     * Returns the index of the first {@code =} outside quotes. Inside quotes, a backslash escapes
+     * the next character.
+     *
+     * @param part the text to search
+     * @return the index, or {@code -1} if the text has no {@code =} outside quotes
+     */
     private static int indexOfUnquotedEquals(String part) {
         boolean quoted = false;
 
         for (int i = 0; i < part.length(); i++) {
             char c = part.charAt(i);
-            if (c == '"') {
+            if (quoted && c == '\\') {
+                i++;
+            } else if (c == '"') {
                 quoted = !quoted;
             } else if (c == '=' && !quoted) {
                 return i;
@@ -449,6 +537,28 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         }
 
         return -1;
+    }
+
+    /**
+     * Returns whether a text has a quote that is not closed. Inside quotes, a backslash escapes the
+     * next character.
+     *
+     * @param value the text to examine
+     * @return {@code true} if the text ends inside quotes
+     */
+    private static boolean hasUnclosedQuote(String value) {
+        boolean quoted = false;
+
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (quoted && c == '\\') {
+                i++;
+            } else if (c == '"') {
+                quoted = !quoted;
+            }
+        }
+
+        return quoted;
     }
 
     private static String unquote(String value) {
@@ -586,6 +696,34 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
         }
     }
 
+    /**
+     * Confirms that no import and no export names a {@code java.*} package.
+     *
+     * @param imports the imports of the bundle
+     * @param exports the exports of the bundle
+     * @throws BundleException if an import or an export names a package that starts with {@code
+     *     java.}
+     */
+    private static void confirmNoJavaPackage(
+            List<ImportDescription> imports, List<ExportDescription> exports)
+            throws BundleException {
+        for (ImportDescription description : imports) {
+            confirmNoJavaPackage(description.getPackageNames(), Constants.IMPORT_PACKAGE);
+        }
+        for (ExportDescription description : exports) {
+            confirmNoJavaPackage(description.getPackageNames(), Constants.EXPORT_PACKAGE);
+        }
+    }
+
+    private static void confirmNoJavaPackage(Set<String> packageNames, String header)
+            throws BundleException {
+        for (String packageName : packageNames) {
+            if (packageName.startsWith("java.")) {
+                throw new BundleException(header + " has the java package " + packageName);
+            }
+        }
+    }
+
     private static BundleException legacyDirectiveException(String header) {
         return new BundleException(
                 "A manifest without "
@@ -678,13 +816,17 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
 
     /**
      * Parses the clauses of the DynamicImport-Package header. The method converts the {@code
-     * version} parameter to a {@link VersionRange}. If a clause has no {@code version} parameter,
-     * the method sets {@link DynamicDescription#DEFAULT_VERSION_RANGE}. The method sets the same
-     * default if a clause has no {@code bundle-version} parameter.
+     * version} and {@code specification-version} parameters to a {@link VersionRange}. If a clause
+     * has no {@code version} parameter, the method uses the {@code specification-version}
+     * parameter. If the clause has neither, the method sets {@link
+     * DynamicDescription#DEFAULT_VERSION_RANGE}. The method sets the same default if a clause has
+     * no {@code bundle-version} parameter. A {@code specification-version} parameter also declares
+     * the {@code version} attribute.
      *
      * @param headers the main attributes of the bundle manifest
      * @return the dynamic import descriptions, or an empty list if the header is absent
-     * @throws BundleException if the parameters of a clause have invalid syntax
+     * @throws BundleException if the parameters of a clause have invalid syntax, or if {@code
+     *     version} and {@code specification-version} do not match
      */
     protected static List<DynamicDescription> obtainBundleDynamicImportList(Attributes headers)
             throws BundleException {
@@ -705,12 +847,28 @@ public abstract class AbstractArchiveStore implements ArchiveStore {
                 Util.parseParameters(dynamicDescription, description, parameters, true, paths);
                 declaredAttributes.addAll(parameters.keySet());
 
+                if (parameters.containsKey("specification-version")) {
+                    declaredAttributes.add(Constants.VERSION_ATTRIBUTE);
+                    String value = (String) parameters.get("specification-version");
+                    VersionRange specificationVersion = VersionRange.parseVersionRange(value);
+                    parameters.put("specification-version", specificationVersion);
+                }
+
                 if (parameters.containsKey("version")) {
                     parameters.put(
                             "version",
                             VersionRange.parseVersionRange((String) parameters.get("version")));
+                } else if (parameters.containsKey("specification-version")) {
+                    parameters.put("version", parameters.get("specification-version"));
                 } else {
                     parameters.put("version", DynamicDescription.DEFAULT_VERSION_RANGE);
+                }
+
+                if (parameters.containsKey("specification-version")
+                        && !parameters
+                                .get("specification-version")
+                                .equals(parameters.get("version"))) {
+                    throw new BundleException("version and specification-version do not match");
                 }
 
                 if (parameters.containsKey("bundle-version")) {

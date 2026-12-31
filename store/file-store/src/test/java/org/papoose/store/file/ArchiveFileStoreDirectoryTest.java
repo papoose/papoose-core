@@ -9,7 +9,9 @@ import static org.junit.Assert.assertTrue;
 
 import org.apache.xbean.classloader.ResourceHandle;
 import org.apache.xbean.classloader.ResourceLocation;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.papoose.core.Papoose;
 import org.papoose.core.spi.ArchiveStore;
 import org.papoose.core.spi.Store;
@@ -25,6 +27,8 @@ import java.util.jar.Manifest;
 
 /** Tests the resource handles that an archive store gives for implicit directories. */
 public class ArchiveFileStoreDirectoryTest {
+    @Rule public final TemporaryFolder storage = new TemporaryFolder();
+
     @Test
     public void directoryWithoutAnEntryHasAHandleThatCanBeRead() throws Exception {
         File root = java.nio.file.Files.createTempDirectory("papoose").toFile();
@@ -43,6 +47,27 @@ public class ArchiveFileStoreDirectoryTest {
         assertTrue(handle.isDirectory());
 
         store.stop();
+    }
+
+    @Test
+    public void classPathDirectoryWithoutAnEntryIsRegistered() throws Exception {
+        Store store = new FileStore(storage.getRoot());
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(2);
+        Papoose framework = new Papoose(store, executor);
+        store.start();
+        try {
+            byte[] bytes = jar();
+            ByteArrayInputStream input = new ByteArrayInputStream(bytes);
+            ArchiveStore archiveStore = store.allocateArchiveStore(framework, 1, input);
+
+            ResourceLocation location = archiveStore.registerClassPathElement("com");
+
+            assertNotNull(location);
+            assertNotNull(location.getResourceHandle("example.txt"));
+        } finally {
+            store.stop();
+            executor.shutdownNow();
+        }
     }
 
     private static byte[] jar() throws Exception {

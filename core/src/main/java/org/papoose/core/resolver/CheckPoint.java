@@ -64,10 +64,16 @@ public class CheckPoint {
 
     /**
      * Creates a check point with a bound host for a bundle generation and one import description.
-     * The constructor adds a wiring to the bound host for each package name of each wire of the
-     * class loader of the bundle generation. The constructor moves the bound host from the unused
-     * candidates to the used candidate bundles, and removes each of its fragments that is in the
-     * unused candidates.
+     * The constructor adds a wiring to the bound host for each wire of the class loader of the
+     * bundle generation, with the package name of the wire. Then it adds a wiring for each wire to
+     * a package of a required bundle, if the bound host has no wiring for that package yet and the
+     * bundle generation and its fragments do not export that package. The source of that wiring is
+     * the generation that gives the package to the required bundle. If that generation is not in
+     * the canonical set, the constructor adds no wiring for the package. The bound host records a
+     * removed import for each package that the bundle generation or a fragment imports and exports,
+     * if the class loader has no wire for the package. The constructor moves the bound host from
+     * the unused candidates to the used candidate bundles, and removes each of its fragments that
+     * is in the unused candidates.
      *
      * @param bundleGeneration the bundle generation of the bound host
      * @param importDescription the import description that supplies the imports of the bound host
@@ -91,17 +97,45 @@ public class CheckPoint {
         try {
             resolving = new BoundHost(bundleGeneration, importDescription);
 
+            Set<String> wired = new HashSet<>();
             BundleClassLoader bundleClassLoader = bundleGeneration.getClassLoader();
             for (Wire wire : bundleClassLoader.getWires()) {
                 Candidate candidateBundle = findCandidate(wire.getBundleGeneration());
                 ExportDescription exportDescription = wire.getExportDescription();
+                CandidateWiring wiring =
+                        new CandidateWiring(
+                                wire.getPackageName(), exportDescription, candidateBundle);
 
-                for (String packageName : exportDescription.getPackageNames()) {
-                    assertTrue(
-                            resolving.addWiring(
-                                    new CandidateWiring(
-                                            packageName, exportDescription, candidateBundle)));
+                assertTrue(resolving.addWiring(wiring));
+                wired.add(wire.getPackageName());
+            }
+
+            Set<String> ownExports = collectOwnExports(bundleGeneration);
+            for (String packageName : collectOwnImports(bundleGeneration)) {
+                if (ownExports.contains(packageName) && !wired.contains(packageName)) {
+                    resolving.removeImport(packageName);
                 }
+            }
+
+            for (Wire wire : bundleClassLoader.getRequiredBundles()) {
+                if (ownExports.contains(wire.getPackageName())) {
+                    continue;
+                }
+
+                BundleGeneration source = findPackageSource(wire);
+                // A refresh can remove the generation from the resolver before it unresolves the
+                // bundle generation of the bound host.
+                if (!unused.contains(new Candidate(source))) {
+                    continue;
+                }
+
+                Candidate candidateBundle = findCandidate(source);
+                ExportDescription exportDescription = wire.getExportDescription();
+                CandidateWiring wiring =
+                        new CandidateWiring(
+                                wire.getPackageName(), exportDescription, candidateBundle);
+
+                resolving.addWiring(wiring);
             }
         } catch (IncompatibleException neverHappens) {
             assert false;
@@ -116,6 +150,77 @@ public class CheckPoint {
         }
 
         checkSingltonViolation(bundleGeneration);
+    }
+
+    /**
+     * Returns the names of the packages that a bundle generation or one of its attached fragments
+     * exports. Packages that the generation exports again from a required bundle are not in the
+     * result.
+     *
+     * @param bundleGeneration the bundle generation
+     * @return a new set of package names
+     */
+    private Set<String> collectOwnExports(BundleGeneration bundleGeneration) {
+        List<ExportDescription> exports =
+                new ArrayList<>(bundleGeneration.getArchiveStore().getExportDescriptions());
+        for (FragmentGeneration fragment : resolving.getFragments()) {
+            exports.addAll(fragment.getArchiveStore().getExportDescriptions());
+        }
+
+        Set<String> result = new HashSet<>();
+        for (ExportDescription description : exports) {
+            result.addAll(description.getPackageNames());
+        }
+
+        return result;
+    }
+
+    /**
+     * Returns the names of the packages that a bundle generation or one of its attached fragments
+     * imports with {@code Import-Package}.
+     *
+     * @param bundleGeneration the bundle generation
+     * @return a new set of package names
+     */
+    private Set<String> collectOwnImports(BundleGeneration bundleGeneration) {
+        List<ImportDescription> imports =
+                new ArrayList<>(bundleGeneration.getArchiveStore().getImportDescriptions());
+        for (FragmentGeneration fragment : resolving.getFragments()) {
+            imports.addAll(fragment.getArchiveStore().getImportDescriptions());
+        }
+
+        Set<String> result = new HashSet<>();
+        for (ImportDescription description : imports) {
+            result.addAll(description.getPackageNames());
+        }
+
+        return result;
+    }
+
+    /**
+     * Returns the generation that gives the package of a wire to a required bundle. If the required
+     * bundle imports the package with the export description of the wire, that is the exporter of
+     * the import. Otherwise it is the required bundle. A required bundle that a refresh unresolved
+     * has no class loader, and the result is then the required bundle.
+     *
+     * @param wire the wire to a package of a required bundle
+     * @return the generation that gives the package
+     */
+    private static BundleGeneration findPackageSource(Wire wire) {
+        BundleGeneration requiredGeneration = wire.getBundleGeneration();
+        BundleClassLoader requiredClassLoader = requiredGeneration.getClassLoader();
+        if (requiredClassLoader == null) {
+            return requiredGeneration;
+        }
+
+        for (Wire importWire : requiredClassLoader.getWires()) {
+            if (importWire.getPackageName().equals(wire.getPackageName())
+                    && importWire.getExportDescription() == wire.getExportDescription()) {
+                return importWire.getBundleGeneration();
+            }
+        }
+
+        return requiredGeneration;
     }
 
     private void collectResolvedSingletons() {

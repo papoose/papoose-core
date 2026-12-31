@@ -10,13 +10,19 @@ import static org.papoose.framework.launch.TestBundles.manifest;
 import static org.papoose.framework.launch.TestBundles.newFramework;
 import static org.papoose.framework.launch.TestBundles.stopAndWait;
 
+import com.acme.fixture.Marker;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleActivator;
 import org.osgi.framework.Constants;
 import org.osgi.framework.launch.Framework;
 
+import java.io.InputStream;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.jar.Manifest;
@@ -75,6 +81,37 @@ public class BundleParentTest {
             assertSame(Bundle.class, importer.loadClass(BUNDLE_CLASS));
         } finally {
             stopAndWait(framework);
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void bootClassPathCodeDoesNotGetAClassOfTheParentThroughABundleClassLoader()
+            throws Exception {
+        String[] parents = {
+            Constants.FRAMEWORK_BUNDLE_PARENT_APP, Constants.FRAMEWORK_BUNDLE_PARENT_FRAMEWORK
+        };
+        for (String parent : parents) {
+            Framework framework = launch(parent, null);
+            try {
+                Manifest manifest = manifest("plain");
+                InputStream jar = jar(manifest, Marker.class);
+                Bundle bundle = framework.getBundleContext().installBundle("test:plain", jar);
+
+                Class<?> marker = bundle.loadClass(Marker.class.getName());
+                ClassLoader classLoader = marker.getClassLoader();
+
+                Class<?>[] interfaces = {BundleActivator.class};
+                InvocationHandler handler = (proxy, method, arguments) -> null;
+
+                try {
+                    Proxy.newProxyInstance(classLoader, interfaces, handler);
+                    fail("The bundle class loader gave " + BundleActivator.class.getName());
+                } catch (IllegalArgumentException expected) {
+                    // The interface is not visible from the bundle class loader.
+                }
+            } finally {
+                stopAndWait(framework);
+            }
         }
     }
 

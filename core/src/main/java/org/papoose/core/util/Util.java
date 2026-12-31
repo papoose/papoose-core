@@ -322,7 +322,8 @@ public final class Util {
     }
 
     /**
-     * Split a string on <i>pattern</i>, making sure that we do not split on quoted sections.
+     * Split a string on <i>pattern</i>, making sure that we do not split on quoted sections. Inside
+     * quotes, a backslash escapes the next character.
      *
      * @param string the string to be split
      * @param pattern the characters to split on
@@ -341,6 +342,9 @@ public final class Util {
                 list.add(builder.toString());
                 builder = new StringBuilder();
                 i += pattern.length() - 1;
+            } else if (inQuotes && string.charAt(i) == '\\' && i + 1 < string.length()) {
+                builder.append(string, i, i + 2);
+                i++;
             } else if (string.charAt(i) == '"') {
                 inQuotes = !inQuotes;
                 builder.append(string.charAt(i));

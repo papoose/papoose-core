@@ -26,6 +26,7 @@ import org.osgi.framework.launch.Framework;
 import org.papoose.core.PapooseConstants;
 import org.papoose.core.PapooseFrameworkFactory;
 
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.jar.Manifest;
@@ -298,6 +299,31 @@ public class ResolvingMetadataTest {
         } catch (ClassNotFoundException expected) {
             // The dynamic import does not match the export.
         }
+    }
+
+    @Test(timeout = 60000)
+    public void dynamicImportWithSpecificationVersionLoadsClass() throws Exception {
+        Manifest exporterManifest = manifest("exporter");
+        exporterManifest
+                .getMainAttributes()
+                .putValue("Export-Package", USED_PACKAGE + ";version=\"1.0.0\"");
+        InputStream exporterJar = jar(exporterManifest, Marker.class);
+        Bundle exporter = context.installBundle("test:exporter", exporterJar);
+
+        Manifest importerManifest = manifest("importer");
+        importerManifest
+                .getMainAttributes()
+                .putValue(
+                        "DynamicImport-Package",
+                        USED_PACKAGE + ";version=\"1.0.0\";specification-version=\"1.0.0\"");
+        Bundle importer = install("test:importer", importerManifest);
+
+        exporter.start();
+        importer.start();
+
+        Class<?> marker = loadMarker(importer);
+
+        assertSame(exporter.loadClass(Marker.class.getName()), marker);
     }
 
     private Bundle installDynamicImporter(String name, String attribute) throws Exception {

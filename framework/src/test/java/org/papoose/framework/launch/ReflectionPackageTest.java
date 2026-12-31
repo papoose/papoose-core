@@ -34,6 +34,7 @@ import org.osgi.framework.ServiceReference;
 import org.osgi.framework.launch.Framework;
 import org.osgi.service.permissionadmin.PermissionAdmin;
 import org.osgi.service.permissionadmin.PermissionInfo;
+import org.papoose.core.BundleClassLoader;
 import org.papoose.core.PapooseConstants;
 
 import java.io.ByteArrayInputStream;
@@ -193,6 +194,29 @@ public class ReflectionPackageTest {
         stopAndWait(framework);
 
         new ReflectionCaller().accept(ReflectionCaller.INSTANCE_METHOD, target);
+    }
+
+    @Test(timeout = 60000)
+    public void loadedAccessorSuperclassStartsNoDynamicImport() throws Exception {
+        launch(new HashMap<>());
+        String packageName = vmPackage();
+        String superclassName = packageName + ".MethodAccessorImpl";
+        Manifest importerManifest = manifest("importer.dynamic");
+        importerManifest.getMainAttributes().putValue("DynamicImport-Package", "*");
+        InputStream importerJar = jar(importerManifest, ReflectionTarget.class);
+        Bundle importer = context.installBundle("test:importer.dynamic", importerJar);
+        Class<?> target = importer.loadClass(ReflectionTarget.class.getName());
+        BundleClassLoader classLoader = (BundleClassLoader) target.getClassLoader();
+        // The JVM records the bundle class loader as an initiating loader of the class.
+        Class<?> superclass = Class.forName(superclassName, false, classLoader);
+
+        Manifest exporterManifest = manifest("exporter");
+        exporterManifest.getMainAttributes().putValue("Export-Package", packageName);
+        Bundle exporter = context.installBundle("test:exporter", jar(exporterManifest));
+        exporter.start();
+
+        assertSame(superclass, classLoader.loadClass(superclassName));
+        assertTrue(classLoader.getWires().isEmpty());
     }
 
     @Test(timeout = 60000)

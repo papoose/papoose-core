@@ -43,6 +43,27 @@ public class ArchiveMemoryStoreDirectoryTest {
         store.stop();
     }
 
+    @Test
+    public void classPathDirectoryWithoutAnEntryIsRegistered() throws Exception {
+        Store store = new MemoryStore(java.time.Clock.systemUTC());
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(2);
+        Papoose framework = new Papoose(store, executor);
+        store.start();
+        try {
+            byte[] bytes = jar();
+            ByteArrayInputStream input = new ByteArrayInputStream(bytes);
+            ArchiveStore archiveStore = store.allocateArchiveStore(framework, 1, input);
+
+            ResourceLocation location = archiveStore.registerClassPathElement("com");
+
+            assertNotNull(location);
+            assertNotNull(location.getResourceHandle("example.txt"));
+        } finally {
+            store.stop();
+            executor.shutdownNow();
+        }
+    }
+
     private static byte[] jar() throws Exception {
         Manifest manifest = new Manifest();
         Attributes attributes = manifest.getMainAttributes();

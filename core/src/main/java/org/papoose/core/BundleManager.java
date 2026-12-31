@@ -568,7 +568,9 @@ public class BundleManager {
      * attaches the fragments of the solution to the generation, in ascending bundle id order. Each
      * attached fragment in the {@code INSTALLED} state goes to the {@code RESOLVED} state and gets
      * a {@code RESOLVED} bundle event. Then the method fires a {@code RESOLVED} bundle event for
-     * the generation.
+     * the generation. Last, the method fires one {@code INFO} framework event for each entry of the
+     * Bundle-ClassPath header of the generation or of an attached fragment that the method cannot
+     * find. The source of the event is the bundle of the header.
      *
      * @param target the bundle to resolve
      * @return {@code true} if the resolution succeeds. {@code false} if the state of the bundle is
@@ -726,6 +728,7 @@ public class BundleManager {
 
         List<ResourceLocation> resourceLocations = new ArrayList<>();
         Map<ResourceLocation, FragmentGeneration> fragmentLocations = new IdentityHashMap<>();
+        List<FrameworkEvent> missingElements = new ArrayList<>();
 
         for (String element : currentStore.getBundleClassPath()) {
             ResourceLocation resourceLocation = currentStore.registerClassPathElement(element);
@@ -741,6 +744,10 @@ public class BundleManager {
             }
             if (resourceLocation != null) {
                 resourceLocations.add(resourceLocation);
+            } else {
+                BundleController host = bundleGeneration.getBundleController();
+                FrameworkEvent event = missingClassPathElementEvent(host, element);
+                missingElements.add(event);
             }
         }
 
@@ -752,6 +759,10 @@ public class BundleManager {
                 if (resourceLocation != null) {
                     fragmentLocations.put(resourceLocation, fragment);
                     resourceLocations.add(resourceLocation);
+                } else {
+                    BundleController owner = fragment.getBundleController();
+                    FrameworkEvent event = missingClassPathElementEvent(owner, element);
+                    missingElements.add(event);
                 }
             }
         }
@@ -793,6 +804,17 @@ public class BundleManager {
         }
         fireBundleEvent(
                 new BundleEvent(BundleEvent.RESOLVED, bundleGeneration.getBundleController()));
+
+        for (FrameworkEvent event : missingElements) {
+            fireFrameworkEvent(event);
+        }
+    }
+
+    private static FrameworkEvent missingClassPathElementEvent(Bundle bundle, String element) {
+        BundleException cause =
+                new BundleException("Bundle-ClassPath entry " + element + " cannot be found");
+
+        return new FrameworkEvent(FrameworkEvent.INFO, bundle, cause);
     }
 
     /**

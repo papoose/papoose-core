@@ -657,6 +657,26 @@ public class SignedBundleTest {
     }
 
     @Test(timeout = 60000)
+    public void unverifiedClassPathDirectoryIsNotUsed() throws Exception {
+        String directory = "META-INF/classes";
+        Manifest manifest = manifest("org.papoose.test.unverified.directory");
+        manifest.getMainAttributes().putValue("Bundle-ClassPath", directory);
+        byte[] signed = sign(bytes(jar(manifest, new LinkedHashMap<>())));
+        byte[] jar = insert(signed, Integer.MAX_VALUE, directory + "/", new byte[1]);
+
+        for (String storeType : STORE_TYPES) {
+            BundleContext context = start(storeType, new HashMap<>());
+
+            Bundle bundle = context.installBundle("test:unverified.directory", stream(jar));
+
+            assertEquals(storeType, 1, bundle.getSignerCertificates(Bundle.SIGNERS_ALL).size());
+            assertNull(storeType, bundle.getResource("/"));
+
+            stop();
+        }
+    }
+
+    @Test(timeout = 60000)
     public void nestedJarWithTwoManifestsWorksInSignedBundle() throws Exception {
         String otherName = "META-INF/MANIFEST.MX";
         Map<String, byte[]> nestedEntries = new LinkedHashMap<>();

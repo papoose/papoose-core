@@ -110,9 +110,11 @@ public interface ArchiveStore {
     Version getBundleVersion();
 
     /**
-     * Returns the entries of the {@code Bundle-ClassPath} manifest header, in header order.
+     * Returns the targets of the entries of the {@code Bundle-ClassPath} manifest header, in header
+     * order. A target has no quotes and no leading {@code /}. The list holds no parameters. The
+     * target {@code "."} is the root of the archive.
      *
-     * @return the class path entries. The list holds only {@code "."} if the manifest has no {@code
+     * @return the class path targets. The list holds only {@code "."} if the manifest has no {@code
      *     Bundle-ClassPath} header.
      */
     List<String> getBundleClassPath();
@@ -190,7 +192,9 @@ public interface ArchiveStore {
      *
      * @param classPathElement an entry of the bundle class path. The value {@code "."} means the
      *     root of the archive.
-     * @return the resource location, or {@code null} if the archive has no entry for the element
+     * @return the resource location, or {@code null} if the archive has no entry for the element.
+     *     An element that has no directory entry is a directory if the archive has an entry below
+     *     it.
      * @throws BundleException if the archive store cannot create the resource location
      */
     ResourceLocation registerClassPathElement(String classPathElement) throws BundleException;

@@ -186,6 +186,15 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
     }
 
     /**
+     * Returns the wires to the packages of the required bundles, in search order.
+     *
+     * @return an unmodifiable view of the wires
+     */
+    public List<Wire> getRequiredBundles() {
+        return Collections.unmodifiableList(requiredBundles);
+    }
+
+    /**
      * Returns the names of the packages that the bundle exports.
      *
      * @return a copy of the package names
@@ -213,10 +222,10 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
      * says.
      *
      * <p>The JVM generates accessor classes for reflective calls. If the search does not find a
-     * superclass of these classes, the boot delegation parent loads the superclass. This applies
-     * for each value of the boot delegation property. If a security manager is installed and the
-     * package of the superclass is not boot delegated, a caller without the permission to access
-     * the package gets a {@link ClassNotFoundException}. The JVM has this permission when it
+     * superclass of these classes, the method loads the superclass from the boot class path. This
+     * applies for each value of the boot delegation property. If a security manager is installed
+     * and the package of the superclass is not boot delegated, a caller without the permission to
+     * access the package gets a {@link ClassNotFoundException}. The JVM has this permission when it
      * generates an accessor class.
      *
      * @param className the name of the class
@@ -252,7 +261,8 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
     /**
      * Loads a class with a name in {@link #ACCESSOR_SUPERCLASSES}. A class that a bundle defines
      * has priority over the class of the JVM. After the JVM generates an accessor class, {@link
-     * #findLoadedClass(String)} returns the superclass of the JVM.
+     * #findLoadedClass(String)} returns the superclass of the JVM. The method then does not search
+     * the bundles.
      *
      * <p>The method also loads the class of the JVM after an update or an uninstall of the bundle,
      * and after a stop of the framework.
@@ -265,10 +275,14 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
      */
     private Class<?> loadAccessorSuperclass(String className, String packageName)
             throws ClassNotFoundException {
+        Class<?> loaded = findLoadedClass(className);
+        if (loaded != null && isBootClass(loaded)) {
+            return loadFromBootClassPath(className, packageName);
+        }
+
         try {
             Class<?> result = delegateLoadClass(className);
-            PrivilegedAction<ClassLoader> definingLoader = result::getClassLoader;
-            if (AccessController.doPrivileged(definingLoader) != null) {
+            if (!isBootClass(result)) {
                 return result;
             }
         } catch (ClassNotFoundException | RuntimeException e) {
@@ -276,6 +290,27 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
             LOGGER.log(Level.FINEST, "Unable to load the accessor superclass from a bundle", e);
         }
 
+        return loadFromBootClassPath(className, packageName);
+    }
+
+    private static boolean isBootClass(Class<?> type) {
+        PrivilegedAction<ClassLoader> definingLoader = type::getClassLoader;
+
+        return AccessController.doPrivileged(definingLoader) == null;
+    }
+
+    /**
+     * Loads a class from the boot class path. If a security manager is installed, the caller must
+     * have the permission to access the package of the class.
+     *
+     * @param className the name of the class
+     * @param packageName the name of the package of the class
+     * @return the class
+     * @throws ClassNotFoundException if the boot class path does not have the class, or if the
+     *     security manager refuses the access to the package
+     */
+    private static Class<?> loadFromBootClassPath(String className, String packageName)
+            throws ClassNotFoundException {
         SecurityManager securityManager = System.getSecurityManager();
         if (securityManager != null) {
             try {
@@ -285,7 +320,12 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
             }
         }
 
-        return framework.getBootDelegationParent().loadClass(className);
+        PrivilegedExceptionAction<Class<?>> bootLoad = () -> Class.forName(className, false, null);
+        try {
+            return AccessController.doPrivileged(bootLoad);
+        } catch (PrivilegedActionException e) {
+            throw (ClassNotFoundException) e.getException();
+        }
     }
 
     @Override
@@ -353,9 +393,11 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
     /**
      * Finds the resources with a name in the class space of the bundle. The method searches the
      * wires of the imported packages, then each required bundle in list order, then the bound class
-     * path, and then the dynamic imports. If a wire of an imported package matches the resource,
-     * the method searches only that wire. The resources of the required bundles come before the
-     * resources of the bound class path.
+     * path, and then the dynamic imports. If a wire of an imported package has the package of the
+     * resource, the method searches only that wire, and finds no resource if the filters of the
+     * wire refuse the resource. The resources of the required bundles come before the resources of
+     * the bound class path. If the bundle exports the package, or a required bundle gives the
+     * package, the search stops before the dynamic imports.
      *
      * <p>A class loader that is in the visited set gives no resources. The method adds this class
      * loader to the set, and does not search a required bundle whose class loader is in the set.
@@ -371,14 +413,18 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
             return Collections.enumeration(Collections.<URL>emptySet());
         }
 
-        String packageName = resourceName.substring(0, Math.max(0, resourceName.lastIndexOf('/')));
+        int separator = Math.max(0, resourceName.lastIndexOf('/'));
+        String packageName = resourceName.substring(0, separator).replace('/', '.');
 
-        for (Wire wire : wires) {
-            if (wire.validFor(resourceName)) {
-                BundleClassLoader exporter = wire.getBundleClassLoader();
-
-                return exporter.delegateHuntResources(resourceName, stopAtFirst, visited);
+        Wire importWire = findWire(wires, packageName);
+        if (importWire != null) {
+            if (!importWire.validFor(resourceName)) {
+                return Collections.enumeration(Collections.<URL>emptySet());
             }
+
+            BundleClassLoader exporter = importWire.getBundleClassLoader();
+
+            return exporter.delegateHuntResources(resourceName, stopAtFirst, visited);
         }
 
         List<URL> urls = new ArrayList<>();
@@ -406,51 +452,35 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
             return Collections.enumeration(urls);
         }
 
-        for (String exportedPackage : exportedPackages) {
-            if (exportedPackage.equals(packageName)) {
-                return Collections.enumeration(Collections.<URL>emptySet());
+        if (stopsBeforeDynamicImports(packageName)) {
+            return Collections.enumeration(Collections.<URL>emptySet());
+        }
+
+        Wire dynamicWire = resolveDynamicWire(packageName);
+        if (dynamicWire == null || !dynamicWire.validFor(resourceName)) {
+            return Collections.enumeration(Collections.<URL>emptySet());
+        }
+
+        BundleClassLoader exporter = dynamicWire.getBundleClassLoader();
+
+        return exporter.delegateHuntResources(resourceName, stopAtFirst, visited);
+    }
+
+    /**
+     * Returns the first wire in a collection that has a package name.
+     *
+     * @param candidates the wires to search
+     * @param packageName the name of the package
+     * @return the wire, or {@code null} if no wire has the package name
+     */
+    private static Wire findWire(Iterable<Wire> candidates, String packageName) {
+        for (Wire wire : candidates) {
+            if (wire.getPackageName().equals(packageName)) {
+                return wire;
             }
         }
 
-        Wire dynamicWire = null;
-        synchronized (dynamicImports) {
-            found:
-            for (DynamicDescription dynamicDescription : dynamicImports) {
-                for (String packagePattern : dynamicDescription.getPackagePatterns()) {
-                    if (packagePattern.length() == 0
-                            || (packagePattern.endsWith("/")
-                                    && packageName.startsWith(packagePattern))
-                            || packageName.equals(packagePattern)) {
-                        BundleController bundleController = bundleGeneration.getBundleController();
-                        ImportDescription importDescription =
-                                new ImportDescription(
-                                        Collections.singleton(packageName),
-                                        dynamicDescription.getParameters(),
-                                        dynamicDescription.getDeclaredAttributes());
-
-                        Wire wire =
-                                bundleController
-                                        .getFramework()
-                                        .getBundleManager()
-                                        .resolve(bundleController, importDescription);
-
-                        if (wire != null) {
-                            wires.add(wire);
-                            dynamicWire = wire;
-                            break found;
-                        }
-                    }
-                }
-            }
-        }
-
-        if (dynamicWire != null) {
-            BundleClassLoader exporter = dynamicWire.getBundleClassLoader();
-
-            return exporter.delegateHuntResources(resourceName, stopAtFirst, visited);
-        }
-
-        return Collections.enumeration(Collections.<URL>emptySet());
+        return null;
     }
 
     @Override
@@ -468,17 +498,19 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
      * Loads a class without boot delegation. The method searches these sources in this order:
      *
      * <ol>
-     *   <li>the classes that this class loader loaded before
+     *   <li>the classes that this class loader defined before
      *   <li>the wires of the imported packages
      *   <li>the wires to the required bundles
      *   <li>the bound class path
      *   <li>the dynamic imports
      * </ol>
      *
-     * <p>If a wire of an imported package matches the class, the method loads the class from that
-     * wire only. If the bundle exports the package of the class, the search stops after the bound
-     * class path. For a dynamic import that matches the package, the method asks the bundle manager
-     * for a wire. The method adds that wire to the wires of this class loader.
+     * <p>If a wire of an imported package has the package of the class, the method loads the class
+     * from that wire only. If the filters of that wire refuse the class, the method throws {@link
+     * ClassNotFoundException}. If the bundle exports the package of the class, or a required bundle
+     * gives the package, the search stops after the bound class path. For a dynamic import that
+     * matches the package, the method asks the bundle manager for a wire. The method adds that wire
+     * to the wires of this class loader.
      *
      * @param className the name of the class
      * @return the class
@@ -571,7 +603,7 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
             throw new ClassNotFoundException(className);
         }
 
-        Class<?> clazz = findLoadedAndDetect(className);
+        Class<?> clazz = findDefinedAndDetect(className);
         if (clazz != null) {
             return clazz;
         }
@@ -579,12 +611,15 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
         String packageName = className.substring(0, Math.max(0, className.lastIndexOf('.')));
 
         String wireCheck = className.replace('.', '/');
-        for (Wire wire : wires) {
-            if (wire.validFor(wireCheck)) {
-                BundleClassLoader exporter = wire.getBundleClassLoader();
-
-                return exporter.delegateLoadClass(className, searchDynamic, visited);
+        Wire importWire = findWire(wires, packageName);
+        if (importWire != null) {
+            if (!importWire.validFor(wireCheck)) {
+                throw new ClassNotFoundException(className);
             }
+
+            BundleClassLoader exporter = importWire.getBundleClassLoader();
+
+            return exporter.delegateLoadClass(className, searchDynamic, visited);
         }
 
         for (Wire wire : requiredBundles) {
@@ -601,7 +636,7 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
         }
 
         synchronized (getClassLoadingLock(className)) {
-            Class<?> loaded = findLoadedAndDetect(className);
+            Class<?> loaded = findDefinedAndDetect(className);
             if (loaded != null) {
                 return loaded;
             }
@@ -615,38 +650,86 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
             }
         }
 
-        for (String exportedPackage : exportedPackages) {
-            if (exportedPackage.equals(packageName)) {
-                throw new ClassNotFoundException("Package " + packageName + " for " + className);
-            }
+        if (stopsBeforeDynamicImports(packageName)) {
+            throw new ClassNotFoundException("Package " + packageName + " for " + className);
         }
 
         if (!searchDynamic) {
             throw new ClassNotFoundException();
         }
 
-        Wire dynamicWire = resolveDynamicWire(packageName, wireCheck);
-        if (dynamicWire != null) {
-            BundleClassLoader exporter = dynamicWire.getBundleClassLoader();
-
-            return exporter.delegateLoadClass(className, true, visited);
+        Wire dynamicWire = resolveDynamicWire(packageName);
+        if (dynamicWire == null || !dynamicWire.validFor(wireCheck)) {
+            throw new ClassNotFoundException();
         }
 
-        throw new ClassNotFoundException();
+        BundleClassLoader exporter = dynamicWire.getBundleClassLoader();
+
+        return exporter.delegateLoadClass(className, true, visited);
     }
 
     /**
-     * Returns a class that this class loader loaded before. If this class loader defined the class
-     * and the class is a trigger of the lazy activation, the method adds this class loader to the
-     * detected class loaders of the current thread.
+     * Returns whether this class loader has a fixed source for a package.
+     *
+     * @param packageName the name of the package
+     * @return {@code true} if this class loader has an import wire for the package, if the bundle
+     *     exports the package, or if a required bundle gives the package
+     */
+    private boolean isWired(String packageName) {
+        return findWire(wires, packageName) != null || stopsBeforeDynamicImports(packageName);
+    }
+
+    /**
+     * Returns whether the search for a package stops before the dynamic imports. The search stops
+     * if the bundle exports the package or if a required bundle gives the package.
+     *
+     * @param packageName the name of the package
+     * @return {@code true} if the dynamic imports do not apply to the package
+     */
+    private boolean stopsBeforeDynamicImports(String packageName) {
+        for (String exportedPackage : exportedPackages) {
+            if (exportedPackage.equals(packageName)) {
+                return true;
+            }
+        }
+
+        return findWire(requiredBundles, packageName) != null;
+    }
+
+    /**
+     * Returns whether a package pattern of a dynamic import matches a package. The empty pattern
+     * matches each package. A pattern that ends with {@code .} matches each package whose name
+     * starts with the pattern.
+     *
+     * @param packagePattern the package pattern of a dynamic import
+     * @param packageName the name of the package
+     * @return {@code true} if the pattern matches the package
+     */
+    private static boolean matchesPattern(String packagePattern, String packageName) {
+        return packagePattern.length() == 0
+                || (packagePattern.endsWith(".") && packageName.startsWith(packagePattern))
+                || packageName.equals(packagePattern);
+    }
+
+    /**
+     * Returns a class that this class loader defined before. If the class is a trigger of the lazy
+     * activation, the method adds this class loader to the detected class loaders of the current
+     * thread.
+     *
+     * <p>{@link #findLoadedClass(String)} also returns a class that a different class loader
+     * defined, if the JVM asked this class loader for the class. This method does not return such a
+     * class.
      *
      * @param className the name of the class
-     * @return the class, or {@code null} if this class loader did not load the class
+     * @return the class, or {@code null} if this class loader did not define the class
      */
-    private Class<?> findLoadedAndDetect(String className) {
+    private Class<?> findDefinedAndDetect(String className) {
         Class<?> loaded = findLoadedClass(className);
+        if (loaded == null || loaded.getClassLoader() != this) {
+            return null;
+        }
 
-        if (loaded != null && loaded.getClassLoader() == this && isActivationTrigger(className)) {
+        if (isActivationTrigger(className)) {
             DETECTED.get().add(this);
         }
 
@@ -654,29 +737,25 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
     }
 
     /**
-     * Returns the wire of a dynamic import for a class. If a wire of this class loader already
-     * gives the class, the method returns that wire. Otherwise the method asks the bundle manager
+     * Returns the wire of a dynamic import for a package. If this class loader already has a wire
+     * for the package, the method returns that wire. Otherwise the method asks the bundle manager
      * for a wire of the first dynamic import that matches the package, and adds that wire to the
      * wires of this class loader. Only one thread at a time runs this method for a class loader.
+     * The caller applies the filters of the wire.
      *
-     * @param packageName the name of the package of the class
-     * @param wireCheck the class name with {@code /} in place of each {@code .}
+     * @param packageName the name of the package
      * @return the wire, or {@code null} if no dynamic import gives a wire
      */
-    private Wire resolveDynamicWire(String packageName, String wireCheck) {
+    private Wire resolveDynamicWire(String packageName) {
         synchronized (dynamicImports) {
-            for (Wire wire : wires) {
-                if (wire.validFor(wireCheck)) {
-                    return wire;
-                }
+            Wire existing = findWire(wires, packageName);
+            if (existing != null) {
+                return existing;
             }
 
             for (DynamicDescription dynamicDescription : dynamicImports) {
                 for (String packagePattern : dynamicDescription.getPackagePatterns()) {
-                    if (packagePattern.length() == 0
-                            || (packagePattern.endsWith(".")
-                                    && packageName.startsWith(packagePattern))
-                            || packageName.equals(packagePattern)) {
+                    if (matchesPattern(packagePattern, packageName)) {
                         BundleController bundleController = bundleGeneration.getBundleController();
                         ImportDescription importDescription =
                                 new ImportDescription(
@@ -709,14 +788,13 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
      * method adds no wire and resolves no bundle.
      *
      * @param packageName the name of the package
-     * @return the bundle generation that exports the package, or {@code null} if this bundle
-     *     exports the package or if no dynamic import gives a wire for the package
+     * @return the bundle generation that exports the package, or {@code null} if this class loader
+     *     has a wire for the package, if this bundle exports the package, if a required bundle
+     *     gives the package, or if no dynamic import gives a wire for the package
      */
     BundleGeneration findDynamicSource(String packageName) {
-        for (String exportedPackage : exportedPackages) {
-            if (exportedPackage.equals(packageName)) {
-                return null;
-            }
+        if (isWired(packageName)) {
+            return null;
         }
 
         BundleController bundleController = bundleGeneration.getBundleController();
@@ -724,9 +802,7 @@ public class BundleClassLoader extends URLClassLoader implements BundleReference
 
         for (DynamicDescription dynamicDescription : dynamicImports) {
             for (String packagePattern : dynamicDescription.getPackagePatterns()) {
-                if (packagePattern.length() == 0
-                        || (packagePattern.endsWith(".") && packageName.startsWith(packagePattern))
-                        || packageName.equals(packagePattern)) {
+                if (matchesPattern(packagePattern, packageName)) {
                     ImportDescription importDescription =
                             new ImportDescription(
                                     Collections.singleton(packageName),

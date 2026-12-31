@@ -171,18 +171,47 @@ class ArchiveFileStore extends AbstractArchiveStore {
             path2locations.put(path, result);
         } else {
             JarEntry entry = findEntry(path);
-            if (entry != null && !isUnverified(entry)) {
-                if (entry.isDirectory()) {
+            if (entry == null) {
+                if (hasVerifiedEntryBelow(path)) {
                     result = new BundleDirectoryResourceLocation(path, resourceLocations.size());
-                } else {
-                    result = new BundleJarResourceLocation(entry, resourceLocations.size());
                 }
+            } else if (entry.isDirectory()) {
+                result = new BundleDirectoryResourceLocation(path, resourceLocations.size());
+            } else if (!isUnverified(entry)) {
+                result = new BundleJarResourceLocation(entry, resourceLocations.size());
+            }
+
+            if (result != null) {
                 resourceLocations.add(result);
                 path2locations.put(path, result);
             }
         }
 
         return result;
+    }
+
+    /**
+     * Returns whether the archive has an entry below a directory path. The archive does not need a
+     * directory entry for the path. If the archive is signed, the signer check must verify an entry
+     * below the path.
+     *
+     * @param path the directory path, with or without a trailing {@code /}
+     * @return {@code true} if the name of such an entry starts with the path and {@code /}
+     */
+    private boolean hasVerifiedEntryBelow(String path) {
+        String prefix = path.endsWith("/") ? path : path + "/";
+
+        Enumeration<JarEntry> entries = archive.entries();
+        while (entries.hasMoreElements()) {
+            JarEntry entry = entries.nextElement();
+            if (entry.getName().startsWith(prefix)) {
+                JarDigests digests = getArchiveDigests();
+
+                return digests == null || digests.containsEntryIn(prefix);
+            }
+        }
+
+        return false;
     }
 
     /**

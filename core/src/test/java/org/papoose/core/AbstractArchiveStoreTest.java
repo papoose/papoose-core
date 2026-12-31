@@ -73,6 +73,155 @@ public class AbstractArchiveStoreTest {
     }
 
     @Test
+    public void dynamicImportSpecificationVersionGivesVersionRange() throws Exception {
+        Attributes headers =
+                headers("DynamicImport-Package", "com.acme;specification-version=\"1.0\"");
+
+        List<DynamicDescription> descriptions =
+                AbstractArchiveStore.obtainBundleDynamicImportList(headers);
+
+        Map<String, Object> parameters = descriptions.get(0).getParameters();
+        VersionRange expected = VersionRange.parseVersionRange("1.0");
+        assertEquals(expected, parameters.get("specification-version"));
+        assertEquals(expected, parameters.get(Constants.VERSION_ATTRIBUTE));
+    }
+
+    @Test(expected = BundleException.class)
+    public void dynamicImportWithDifferentVersionAndSpecificationVersionIsRejected()
+            throws Exception {
+        Attributes headers =
+                headers(
+                        "DynamicImport-Package",
+                        "com.acme;version=\"1.0.0\";specification-version=\"2.0.0\"");
+
+        AbstractArchiveStore.obtainBundleDynamicImportList(headers);
+    }
+
+    @Test
+    public void bundleClassPathEntryWithSeveralTargetsGivesEachTarget() throws Exception {
+        List<String> classPath = bundleClassPath("a.jar;b.jar,.");
+
+        assertEquals(Arrays.asList("a.jar", "b.jar", "."), classPath);
+    }
+
+    @Test
+    public void bundleClassPathSlashTargetGivesRoot() throws Exception {
+        List<String> classPath = bundleClassPath("/,/lib/a.jar");
+
+        assertEquals(Arrays.asList(".", "lib/a.jar"), classPath);
+    }
+
+    @Test
+    public void bundleClassPathQuotedTargetLosesQuotes() throws Exception {
+        List<String> classPath = bundleClassPath("\"lib/a,b.jar\",.");
+
+        assertEquals(Arrays.asList("lib/a,b.jar", "."), classPath);
+    }
+
+    @Test
+    public void bundleClassPathIgnoresParameters() throws Exception {
+        List<String> classPath = bundleClassPath(".;x=1;y:=\"a,b\",lib/a.jar;vendor=acme");
+
+        assertEquals(Arrays.asList(".", "lib/a.jar"), classPath);
+    }
+
+    @Test
+    public void bundleClassPathIgnoresWhitespaceAroundParameterTerminals() throws Exception {
+        List<String> classPath = bundleClassPath("a.jar ; y = 2 ; x := 1 ; z :=3 , b.jar;x :=1");
+
+        assertEquals(Arrays.asList("a.jar", "b.jar"), classPath);
+    }
+
+    @Test
+    public void bundleClassPathDuplicateDirectiveWithWhitespaceIsRejected() {
+        assertHeaderIsRejected(Constants.BUNDLE_CLASSPATH, "a.jar;x:=1;x :=2");
+    }
+
+    @Test
+    public void bundleClassPathTargetWithEqualsAfterPathIsTarget() throws Exception {
+        List<String> classPath = bundleClassPath("lib/a=b.jar;x=1");
+
+        assertEquals(Arrays.asList("lib/a=b.jar"), classPath);
+    }
+
+    @Test
+    public void bundleClassPathParameterWithEscapedQuoteIsAccepted() throws Exception {
+        List<String> classPath = bundleClassPath(".;x=\"a\\\"b\",lib/a.jar;y=\"c\\\\\"");
+
+        assertEquals(Arrays.asList(".", "lib/a.jar"), classPath);
+    }
+
+    @Test
+    public void bundleClassPathFirstPartWithEqualsIsTarget() throws Exception {
+        List<String> classPath = bundleClassPath("a=b.jar,x=1;y=2,.");
+
+        assertEquals(Arrays.asList("a=b.jar", "x=1", "."), classPath);
+    }
+
+    @Test
+    public void bundleClassPathQuotedTargetKeepsSpaces() throws Exception {
+        List<String> classPath = bundleClassPath("\" a.jar\", \"b.jar \"");
+
+        assertEquals(Arrays.asList(" a.jar", "b.jar "), classPath);
+    }
+
+    @Test
+    public void bundleClassPathTargetWithTrailingSlashIsAccepted() throws Exception {
+        List<String> classPath = bundleClassPath("WEB-INF/classes/,\"/lib/\"");
+
+        assertEquals(Arrays.asList("WEB-INF/classes/", "lib/"), classPath);
+    }
+
+    @Test
+    public void bundleClassPathParameterNameCanOccurInEachKindAndEntry() throws Exception {
+        List<String> classPath = bundleClassPath("a.jar;x=1;x:=2,b.jar;x=\"\"");
+
+        assertEquals(Arrays.asList("a.jar", "b.jar"), classPath);
+    }
+
+    @Test
+    public void bundleClassPathWithSyntaxErrorIsRejected() {
+        String[] values = {
+            "",
+            " ",
+            "a.jar,",
+            ",a.jar",
+            "a.jar;;b.jar",
+            "a.jar;x=1;b.jar",
+            "\"\"",
+            "\"a.jar",
+            "a.jar;x=",
+            "a\"b\".jar",
+            "\"a\"b.jar",
+            "lib//a.jar",
+            "classes//",
+            "//",
+            "\"lib//a.jar\"",
+            "a.jar;x=\"b\\\"",
+            ".;x=\"a\"b",
+            ".;x=\"a\"b\"c\"",
+            ".;x=a b",
+            ".;x:=a/b",
+            ".;x=1;x=2",
+            ".;x:=1;x:=2"
+        };
+
+        for (String value : values) {
+            assertHeaderIsRejected(Constants.BUNDLE_CLASSPATH, value);
+        }
+    }
+
+    @Test
+    public void importOfJavaPackageIsRejected() {
+        assertHeaderIsRejected(Constants.IMPORT_PACKAGE, "org.acme,java.lang");
+    }
+
+    @Test
+    public void exportOfJavaPackageIsRejected() {
+        assertHeaderIsRejected(Constants.EXPORT_PACKAGE, "java.lang");
+    }
+
+    @Test
     public void importReadsBundleVersion() throws Exception {
         Attributes headers =
                 headers(Constants.IMPORT_PACKAGE, "com.acme;bundle-version=\"" + RANGE + "\"");
@@ -735,6 +884,12 @@ public class AbstractArchiveStoreTest {
         Attributes headers = headers(Constants.BUNDLE_NATIVECODE, value);
 
         return AbstractArchiveStore.obtainBundleNativeCodeList(headers);
+    }
+
+    private static List<String> bundleClassPath(String value) throws BundleException {
+        Attributes headers = headers(Constants.BUNDLE_CLASSPATH, value);
+
+        return AbstractArchiveStore.obtainBundleClasspath(headers);
     }
 
     private static Map<String, Object> importVersions(TestArchiveStore store) {

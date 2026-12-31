@@ -35,6 +35,7 @@ import java.io.InputStream;
 import java.security.Permission;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 
 /**
@@ -161,6 +162,29 @@ public class ServiceAssignabilityTest {
 
         assertFalse(reference.isAssignableTo(dynamic, SERVICE_CLASS));
         assertEquals(Bundle.INSTALLED, exporterThree.getState());
+    }
+
+    @Test(timeout = 60000)
+    public void referenceIsAssignableWhenARequiredBundleGivesThePackageOfTheRegistrant()
+            throws Exception {
+        Bundle exporterOne = installExporter("exporter.one", SERVICE_PACKAGE, "1.0.0");
+        installExporter("exporter.three", SERVICE_PACKAGE, "3.0.0");
+        Bundle registrant = installImporter("registrant", SERVICE_PACKAGE, "[1.0.0,1.0.0]");
+
+        Manifest requesterManifest = manifest("requester");
+        Attributes requesterAttributes = requesterManifest.getMainAttributes();
+        requesterAttributes.putValue("Require-Bundle", "exporter.one");
+        requesterAttributes.putValue(
+                "DynamicImport-Package", SERVICE_PACKAGE + ";version=\"3.0.0\"");
+        InputStream requesterJar = jar(requesterManifest);
+        Bundle requester = context.installBundle("test:requester", requesterJar);
+
+        registrant.start();
+        requester.start();
+        ServiceReference reference = registerService(registrant, SERVICE_CLASS);
+
+        assertEquals(Bundle.RESOLVED, exporterOne.getState());
+        assertTrue(reference.isAssignableTo(requester, SERVICE_CLASS));
     }
 
     @Test(timeout = 60000)
