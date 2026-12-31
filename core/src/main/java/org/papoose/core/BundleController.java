@@ -45,6 +45,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.jar.Attributes;
@@ -116,9 +117,23 @@ public class BundleController implements Bundle {
         return bundleStore;
     }
 
+    /**
+     * Returns the queue for bundle events and framework events. The queue logs rejected deliveries.
+     */
     synchronized Executor getSerialExecutor() {
         if (serialExecutor == null) {
-            serialExecutor = new SerialExecutor(framework.getExecutorService());
+            SerialExecutor queue = new SerialExecutor(framework.getExecutorService());
+            serialExecutor =
+                    delivery -> {
+                        try {
+                            queue.execute(delivery);
+                        } catch (RejectedExecutionException rejected) {
+                            LOGGER.log(
+                                    Level.WARNING,
+                                    "The executor rejected an event delivery",
+                                    rejected);
+                        }
+                    };
         }
 
         return serialExecutor;
